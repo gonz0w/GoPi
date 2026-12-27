@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"forge/internal/model"
 	"forge/internal/sandbox"
@@ -41,7 +42,43 @@ func TestMain(m *testing.M) {
 			os.Exit(2)
 		}
 		os.Stdout.Write(raw)
+	case "claim":
+		f, err := os.OpenFile("claimed", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err != nil {
+			os.Exit(2)
+		}
+		f.Close()
+		mode, _ := os.ReadFile("mode")
+		s := readyTask()
+		receipt := strings.Repeat("e", 32)
+		epoch, version := 1, 2
+		lease := time.Now().Unix() + 30
+		switch string(mode) {
+		case "lost claim":
+			fmt.Fprint(os.Stderr, "private diagnostic")
+			os.Exit(1)
+		case "wrong claim":
+			s.Task.ID = strings.Repeat("c", 32)
+		case "claim baseline":
+			s.Baseline = strings.Repeat("c", 64)
+		case "claim epoch":
+			epoch++
+		case "claim version":
+			version++
+		case "expired claim":
+			lease = 1
+		case "invalid claim":
+			receipt = "bad"
+		case "changed after claim":
+			if os.WriteFile("work.json", []byte("{}"), 0600) != nil {
+				os.Exit(2)
+			}
+		}
+		json.NewEncoder(os.Stdout).Encode(map[string]any{"receipt": receipt, "task": s.Task.ID, "baseline": s.Baseline, "owner_epoch": epoch, "version": version, "lease_until_unix": lease})
 	case "propose":
+		if arg("--resume-claim") != strings.Repeat("e", 32) {
+			os.Exit(2)
+		}
 		pin := arg("--work")
 		info, err := os.Stat(pin)
 		if err != nil || info.Mode().Perm() != 0600 || pin == filepath.Join(arg("--state"), "work.json") {
@@ -52,6 +89,9 @@ func TestMain(m *testing.M) {
 		}
 		if os.WriteFile("sent", []byte("once"), 0600) != nil {
 			os.Exit(2)
+		}
+		if mode, _ := os.ReadFile("mode"); string(mode) == "missing receipt" {
+			os.Exit(1)
 		}
 		fmt.Fprint(os.Stderr, "private diagnostic publication receipt "+strings.Repeat("f", 32)+" requires recovery")
 		os.Exit(1)
@@ -78,7 +118,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -108,6 +148,7 @@ func TestPublicationBoundary(t *testing.T) {
 			work := filepath.Join(state, "work.json")
 			raw, _ := json.Marshal(map[string]string{"baseline": s.Baseline, "tree": tree})
 			write(work, raw, 0600)
+			write(filepath.Join(state, "mode"), []byte(mode), 0600)
 			switch mode {
 			case "public work":
 				if err := os.Chmod(work, 0644); err != nil {
@@ -193,7 +234,23 @@ func TestPublicationBoundary(t *testing.T) {
 				}
 			}
 			_, statErr := os.Stat(filepath.Join(state, "sent"))
+			_, claimErr := os.Stat(filepath.Join(state, "claimed"))
+			if strings.Contains(mode, "claim") {
+				if claimErr != nil || !os.IsNotExist(statErr) || !strings.Contains(err.Error(), "publication not attempted") {
+					t.Fatal(err, claimErr, statErr)
+				}
+				return
+			}
+			if mode == "missing receipt" {
+				if statErr != nil || !errors.Is(err, unresolved) {
+					t.Fatal(err)
+				}
+				return
+			}
 			if mode != "lost reply" {
+				if !os.IsNotExist(claimErr) {
+					t.Fatal("unexpected claim")
+				}
 				if !os.IsNotExist(statErr) {
 					t.Fatal("unexpected proposal")
 				}

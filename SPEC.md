@@ -276,7 +276,9 @@ Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
 A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
-An ambiguous result stays unresolved until the original publication receipt verifies.
+Forge claims once after checks. A missing or invalid claim reply stops publication and leaves ownership uncertain.
+Only a matching, live claim reply permits publication through `--resume-claim`.
+Once publication starts, an ambiguous result stays unresolved until the original publication receipt verifies.
 A proposal never constitutes acceptance.
 
 A local proposal requires at least one passing named Go test and complete output.

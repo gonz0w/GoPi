@@ -51,7 +51,14 @@ The target and declared reads must match regular files by exact spelling within 
 Use a regular work file owned by your account with mode `0600` and size at most 64 KiB.
 Forge pins a private copy of the work file and checks for changes before advice or submission.
 On cancellation Forge asks Docker to remove the check container. If Docker is unavailable, verify cleanup before retrying.
-The local client claims during submission. The total command budget is five minutes or the grant deadline, whichever comes first.
+Forge runs `local claim` after checks pass. It validates the task, baseline, receipt ID, epoch, version and lease.
+It then uses `local propose --resume-claim` with that receipt. The client verifies the saved request and current ownership.
+The total command budget is five minutes or the grant deadline, whichever comes first.
+
+If Forge reports `publication not attempted`, this invocation stopped before the publication command.
+The claim could still have committed. Inspect task status and the original claim receipt before acting.
+A ready task or missing receipt alone cannot establish rollback. Forge never automatically retries either command.
+A claim receipt cannot recover a publication.
 
 If submission becomes uncertain, keep the private requests directory.
 Use the publication receipt from the error or the original saved request.
