@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -20,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const indexSchemaVersion = 1
+const indexSchemaVersion = 2
 const defaultIndexMaxFileBytes = 2 << 20
 const defaultExternalSweepInterval = 5 * time.Second
 
@@ -139,7 +140,7 @@ func (i *Index) migrate(ctx context.Context) error {
 	if err := i.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return err
 	}
-	if version != 0 && version != indexSchemaVersion {
+	if version < 0 || version > indexSchemaVersion {
 		return fmt.Errorf("unsupported code index schema version %d", version)
 	}
 	statements := []string{
@@ -172,12 +173,29 @@ func (i *Index) migrate(ctx context.Context) error {
 		)`,
 		"CREATE INDEX IF NOT EXISTS refs_name ON refs(name, path)",
 		"CREATE VIRTUAL TABLE IF NOT EXISTS content_fts USING fts5(path UNINDEXED, content)",
-		fmt.Sprintf("PRAGMA user_version=%d", indexSchemaVersion),
 	}
 	for _, statement := range statements {
 		if _, err := i.db.ExecContext(ctx, statement); err != nil {
 			return err
 		}
+	}
+	if version < 2 {
+		// Invalidate both cache checks so the first sweep backfills unchanged files.
+		tx, err := i.db.BeginTx(ctx, nil)
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		for _, stmt := range []string{
+			"ALTER TABLE files ADD COLUMN facts TEXT NOT NULL DEFAULT '[]'",
+			"UPDATE files SET size=-1, hash=''",
+			"PRAGMA user_version=2",
+		} {
+			if _, err := tx.ExecContext(ctx, stmt); err != nil {
+				return err
+			}
+		}
+		return tx.Commit()
 	}
 	return nil
 }
@@ -408,9 +426,9 @@ func (i *Index) updateFile(ctx context.Context, catalog *Catalog, runner executi
 	}
 	sum := sha256.Sum256(content)
 	hash := hex.EncodeToString(sum[:])
-	var oldHash string
-	err = i.db.QueryRowContext(ctx, "SELECT hash FROM files WHERE path=?", relative).Scan(&oldHash)
-	if err == nil && oldHash == hash {
+	var oldHash, oldLang string
+	err = i.db.QueryRowContext(ctx, "SELECT hash,language FROM files WHERE path=?", relative).Scan(&oldHash, &oldLang)
+	if err == nil && oldHash == hash && oldLang == language {
 		_, err = i.db.ExecContext(ctx, "UPDATE files SET language=?,size=?,mtime_ns=? WHERE path=?", language, info.Size(), info.ModTime().UnixNano(), relative)
 		return err
 	}
@@ -439,10 +457,14 @@ func (i *Index) updateFile(ctx context.Context, catalog *Catalog, runner executi
 			return err
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO files(path,language,size,mtime_ns,hash,content,indexed_at)
-		VALUES(?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET language=excluded.language,size=excluded.size,
-		mtime_ns=excluded.mtime_ns,hash=excluded.hash,content=excluded.content,indexed_at=excluded.indexed_at`,
-		relative, language, info.Size(), info.ModTime().UnixNano(), hash, string(content), time.Now().UnixNano()); err != nil {
+	facts, err := json.Marshal(parsed.Facts)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO files(path,language,size,mtime_ns,hash,content,indexed_at,facts)
+		VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET language=excluded.language,size=excluded.size,
+		mtime_ns=excluded.mtime_ns,hash=excluded.hash,content=excluded.content,indexed_at=excluded.indexed_at,facts=excluded.facts`,
+		relative, language, info.Size(), info.ModTime().UnixNano(), hash, string(content), time.Now().UnixNano(), string(facts)); err != nil {
 		return err
 	}
 	for ordinal, symbol := range parsed.Symbols {
