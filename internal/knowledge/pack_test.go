@@ -239,3 +239,15 @@ func TestBudgetRetainsPartialTier(t *testing.T) {
 		t.Fatalf("expected stable prefix, got %v", got)
 	}
 }
+
+func TestBoundRepeatedCitations(t *testing.T) {
+	g := newGraph()
+	g.addNode("file", "a", "a")
+	g.addNode("module", "b", "b")
+	for line := 1; line <= 100; line++ {
+		g.addTriple("file", "a", "imports", "module", "b", citation{Source: "a", Line: line, Confidence: Extracted})
+	}
+	if got := len(g.triples[TripleID("file:a", "imports", "module:b")].evidence); got != 16 {
+		t.Fatalf("citations=%d", got)
+	}
+}

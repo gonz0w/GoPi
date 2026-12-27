@@ -90,3 +90,17 @@ func TestSyntaxBoundedInput(t *testing.T) {
 		t.Fatalf("%v %v", got.Facts, err)
 	}
 }
+
+func TestFactLimits(t *testing.T) {
+	src := "package p\nfunc " + strings.Repeat("a", 257) + "(){g()}\nfunc f(){" + strings.Repeat("g();", 4100) + "}"
+	p, err := parseTreeSitter(t.Context(), "go", "x.go", []byte(src))
+	if err != nil || len(p.Facts) != 4096 || p.Facts[0].Caller != "f" {
+		t.Fatalf("unexpected facts: %d %v", len(p.Facts), err)
+	}
+}
+func TestExcludeURLImports(t *testing.T) {
+	p, err := parseTreeSitter(t.Context(), "javascript", "x.js", []byte("import 'https://user:dummy@example.invalid/mod'; import '//example.invalid/x'; import '@scope/pkg'"))
+	if err != nil || len(p.Facts) != 1 || p.Facts[0].Target != "@scope/pkg" {
+		t.Fatalf("unexpected imports: %d %v", len(p.Facts), err)
+	}
+}

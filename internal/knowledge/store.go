@@ -166,6 +166,6 @@ func (s *Store) putTriple(ctx context.Context, subj, pred, obj string) error {
 // Incremental updates alone cannot certify unchanged files.
 func (s *Store) NeedsRebuild(ctx context.Context) (bool, error) {
 	var needed bool
-	err := s.db.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM graph_features WHERE name='syntax-v1') OR NOT EXISTS(SELECT 1 FROM triples)").Scan(&needed)
+	err := s.db.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM graph_features WHERE name='syntax-v2') OR NOT EXISTS(SELECT 1 FROM triples)").Scan(&needed)
 	return needed, err
 }

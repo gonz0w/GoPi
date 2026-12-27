@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const indexSchemaVersion = 2
+const indexSchemaVersion = 3
 const defaultIndexMaxFileBytes = 2 << 20
 const defaultExternalSweepInterval = 5 * time.Second
 
@@ -179,17 +179,21 @@ func (i *Index) migrate(ctx context.Context) error {
 			return err
 		}
 	}
-	if version < 2 {
+	if version < 3 {
 		// Invalidate both cache checks so the first sweep backfills unchanged files.
 		tx, err := i.db.BeginTx(ctx, nil)
 		if err != nil {
 			return err
 		}
 		defer tx.Rollback()
+		if version < 2 {
+			if _, err := tx.ExecContext(ctx, "ALTER TABLE files ADD COLUMN facts TEXT NOT NULL DEFAULT '[]'"); err != nil {
+				return err
+			}
+		}
 		for _, stmt := range []string{
-			"ALTER TABLE files ADD COLUMN facts TEXT NOT NULL DEFAULT '[]'",
-			"UPDATE files SET size=-1, hash=''",
-			"PRAGMA user_version=2",
+			"UPDATE files SET size=-1, hash='',facts='[]'",
+			"PRAGMA user_version=3",
 		} {
 			if _, err := tx.ExecContext(ctx, stmt); err != nil {
 				return err

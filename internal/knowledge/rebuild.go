@@ -212,6 +212,9 @@ func (g *graph) addTriple(sType, sID, p, oType, oID string, evidence ...citation
 		tr = tripleRec{id: tid, s: s, p: p, o: o}
 	}
 	for _, ev := range evidence {
+		if len(tr.evidence) >= 16 {
+			break
+		}
 		if n := len(tr.evidence); n == 0 || tr.evidence[n-1] != ev {
 			tr.evidence = append(tr.evidence, ev)
 		}
@@ -265,7 +268,7 @@ func (s *Store) Rebuild(ctx context.Context, code CodeSource, life LifeSource) e
 			return fmt.Errorf("knowledge: insert triple: %w", err)
 		}
 	}
-	if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO graph_features(name) VALUES('syntax-v1')"); err != nil {
+	if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO graph_features(name) VALUES('syntax-v2')"); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {

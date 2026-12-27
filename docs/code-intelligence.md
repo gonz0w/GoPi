@@ -26,9 +26,9 @@ and binary files are skipped.
 
 ## Source evidence in the project graph
 
-The code index now uses schema version 2. The first refresh reparses unchanged files once.
+The code index now uses schema version 3. The first refresh reparses unchanged files once.
 The next repository context rebuilds older graphs from the index and workflow records.
-For a downgrade, use a fresh code index. The previous binary rejects schema version 2.
+For a downgrade, use a fresh code index. The previous binary rejects schema version 3.
 
 Tree-sitter records named calls and simple imports for the seven languages above.
 The graph links a named caller or file to a symbol or reference.
@@ -49,7 +49,9 @@ Lifecycle edges cite source record IDs. The graph grants no permissions.
 Pack drops ambiguous edges first, then inferred edges, then extracted edges.
 Within each tier, Pack favors edges that touch seeds and retains the longest prefix that fits.
 It omits paths that depend on removed edges. Explicit seeds remain.
-Forge skips unsupported expressions and target names over 256 bytes.
+Forge skips URL imports, unsupported expressions and caller or target names over 256 bytes.
+It retains up to 4,096 facts per file and the first 16 distinct sites per edge.
+If an upgrade fails, Forge omits the graph context and retries on the next turn.
 It does not resolve runtime dispatch, cross-file bindings or shadowed names.
 
 ## Tools

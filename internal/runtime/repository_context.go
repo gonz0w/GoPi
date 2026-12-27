@@ -45,25 +45,28 @@ type frozenRepositoryContext struct {
 func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.Session, ag agent.Agent, mdl model.Model, prompt string) {
 	budget := rt.repositoryContextBudget()
 	text := ""
-	empty, trimmed := false, false
+	empty, trimmed := true, false
 	generation := ""
 	if rt.Intel != nil {
 		generation = rt.Intel.Generation(ctx)
 	}
 	if store, err := rt.knowledgeStore(ctx); err == nil {
-		if needed, err := store.NeedsRebuild(ctx); err == nil && needed {
-			_ = rt.RebuildKnowledge(ctx)
+		needed, refreshErr := store.NeedsRebuild(ctx)
+		if refreshErr == nil && needed {
+			refreshErr = rt.RebuildKnowledge(ctx)
 		}
-		packed, err := store.Pack(ctx, knowledge.PackRequest{
-			Query:  prompt,
-			Seeds:  rt.packSeeds(ctx),
-			Budget: budget,
-			Hops:   2,
-		})
-		if err == nil {
-			text = packed.Text
-			empty = packed.Empty
-			trimmed = packed.Trimmed
+		if refreshErr == nil {
+			packed, err := store.Pack(ctx, knowledge.PackRequest{
+				Query:  prompt,
+				Seeds:  rt.packSeeds(ctx),
+				Budget: budget,
+				Hops:   2,
+			})
+			if err == nil {
+				text = packed.Text
+				empty = packed.Empty
+				trimmed = packed.Trimmed
+			}
 		}
 	}
 	snapshot := codeintel.NewRepositorySnapshot(text, generation)

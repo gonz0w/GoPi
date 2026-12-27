@@ -7,6 +7,9 @@ import (
 	treesitter "github.com/tree-sitter/go-tree-sitter"
 )
 
+const maxFactsPerFile = 4096
+const maxFactNameBytes = 256
+
 // Fact records syntax only. The graph decides whether a name identifies a definition.
 type Fact struct {
 	Predicate, Target, Caller string
@@ -16,10 +19,14 @@ type Fact struct {
 
 // Only keep bounded names. Never copy argument lists, comments or expressions.
 func factName(n *treesitter.Node, src []byte) string {
-	if n == nil || n.HasError() || n.EndByte()-n.StartByte() > 256 {
+	if n == nil || n.HasError() || n.EndByte()-n.StartByte() > maxFactNameBytes {
 		return ""
 	}
 	name := strings.Trim(n.Utf8Text(src), "\"'`<>")
+	// URL userinfo and query credentials do not belong in graph labels.
+	if strings.Contains(name, "//") || strings.Contains(name, "?") && strings.Contains(name, "/") {
+		return ""
+	}
 	for _, r := range name {
 		if !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("._/@:$-!?+", r) {
 			return ""
@@ -29,6 +36,9 @@ func factName(n *treesitter.Node, src []byte) string {
 }
 
 func appendSyntax(out []Fact, lang string, n *treesitter.Node, src []byte, caller string, callerLine int) []Fact {
+	if len(out) >= maxFactsPerFile || len(caller) > maxFactNameBytes {
+		return out
+	}
 	var target *treesitter.Node
 	call := false
 	switch n.Kind() {
@@ -43,7 +53,7 @@ func appendSyntax(out []Fact, lang string, n *treesitter.Node, src []byte, calle
 		target = n.ChildByFieldName("module_name")
 	case "import_statement":
 		if lang == "python" {
-			for i := uint(0); i < n.NamedChildCount(); i++ {
+			for i := uint(0); i < n.NamedChildCount() && len(out) < maxFactsPerFile; i++ {
 				child := n.NamedChild(i)
 				if child.Kind() == "aliased_import" {
 					child = child.ChildByFieldName("name")

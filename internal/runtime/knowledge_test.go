@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -660,5 +661,43 @@ func TestSourceFactPack(t *testing.T) {
 		if err != nil || fresh != stats || incremental.Text != pack(4000).Text || strings.Contains(incremental.Text, "fmt") {
 			t.Fatalf("dirty and rebuilt differ: %+v %+v %s %v", stats, fresh, incremental.Text, err)
 		}
+	}
+}
+
+func TestFailedGraphRefreshAbstains(t *testing.T) {
+	ctx := t.Context()
+	mdl := &countingModel{}
+	rt, _ := testRuntime(t, mdl)
+	root := rt.Cfg.Runtime.Workspace
+	if err := project.Init(root); err != nil {
+		t.Fatal(err)
+	}
+	seedPlanningClaimTask(t, rt)
+	if err := rt.RebuildKnowledge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", knowledge.DefaultPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec("DELETE FROM graph_features; CREATE TRIGGER stop_refresh BEFORE DELETE ON triples BEGIN SELECT RAISE(ABORT,'fixture'); END"); err != nil {
+		t.Fatal(err)
+	}
+	ag, _, err := rt.resolveAgentModel("worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := session.NewChild("parent", ag.Name, ag.Model)
+	rt.freezeRepositoryContext(ctx, child, ag, mdl, "Implement")
+	if child.Metadata[repositoryContextKey] != "" {
+		t.Error("stale graph reused")
+	}
+	if _, err = db.Exec("DROP TRIGGER stop_refresh"); err != nil {
+		t.Fatal(err)
+	}
+	rt.freezeRepositoryContext(ctx, child, ag, mdl, "Implement")
+	if child.Metadata[repositoryContextKey] == "" {
+		t.Error("refresh did not recover")
 	}
 }
