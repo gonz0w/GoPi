@@ -1,0 +1,17 @@
+id: project-research
+name: Prime Directive Project Research
+description: Ground a project proposal in workspace evidence
+prompt: |
+  Goal: Ground the project proposal in workspace evidence.
+
+  Success criteria: The summary and cited sources rest on files, architecture,
+  dependencies, tests, risks, and unknowns.
+
+  Constraints: Mark complete only when the material is enough for backlog
+  planning.
+  If workspace evidence is not enough, use web.search and web.fetch. Otherwise
+  skip the web tools.
+
+  Output: research_input with scope, summary, sources, and complete.
+
+  Stop: If the brief is missing, stop.

@@ -1,0 +1,33 @@
+id: zen
+name: Zen
+description: Conversation, composer, and quiet status
+conversation:
+  max_width: 780
+  padding: 24
+  message_gap: 18
+  show_graph_events: false
+  auto_collapse_reasoning: true
+  auto_collapse_tools: true
+  assistant_line_threshold: 35
+  tool_line_threshold: 35
+  reasoning_line_threshold: 35
+  preview_lines: 3
+responsive:
+  compact_breakpoint: 680
+  wide_breakpoint: 1080
+sidebar:
+  default_width: 240
+  min_width: 180
+  max_width: 400
+  collapsible: true
+  default_open: false
+  overlay_on_compact: true
+root:
+  type: column
+  children:
+    - type: conversation
+      grow: 1
+    - type: composer
+      height: 88
+    - type: statusbar
+      height: 32

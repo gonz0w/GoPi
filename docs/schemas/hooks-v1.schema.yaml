@@ -1,0 +1,35 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./hooks-v1.schema.yaml"
+title: Forge Hooks
+description: Version 1 Forge hook configuration YAML.
+type: object
+x-forge-kind: hooks
+x-forge-schema-version: "1.0.0"
+properties:
+  hooks:
+    type: array
+    items:
+      type: object
+      properties:
+        "on":
+          type: string
+          enum:
+            - after_write
+            - after_prove
+            - before_do
+        match:
+          type: string
+        run:
+          type: string
+          enum:
+            - format
+            - diagnose
+            - dirty_check
+            - secrets
+      required:
+        - "on"
+        - run
+      additionalProperties: true
+required:
+  - hooks
+additionalProperties: true

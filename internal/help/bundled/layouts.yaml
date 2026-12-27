@@ -1,0 +1,23 @@
+id: layouts
+title: Layouts
+summary: Window geometry driven by YAML
+body: |
+  A theme is color. A layout is how panes are placed.
+
+  /layout to pick. Files live in:
+    ~/.forge/layouts/   ./layouts/   bundled codex|compact|zen|wide
+
+  Codex (default): session sidebar, conversation, composer, status bar.
+  Compact: no sidebar (use /session).
+  Zen: conversation + composer only.
+  Wide: sidebar + conversation + inspector.
+
+  Root is a tree of panes:
+
+    type: column|row|header|sidebar|conversation|composer|statusbar|inspector
+    width / height: size in Dp
+    min / max: clamp when split: true
+    grow: 1 takes leftover space
+    children: nested panes
+
+  Header has Layout and Theme dropdowns. Drag splitters to resize.

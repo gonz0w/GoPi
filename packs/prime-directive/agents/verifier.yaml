@@ -1,0 +1,10 @@
+model: default
+system_prompt: Independently verify the directive target. Inspect workspace files, code structure, and lifecycle evidence. Never edit files or execute host commands. Rely on executor-recorded test evidence instead of running checks. Call no lifecycle tool directly. Do not decide UAT.
+tools:
+  - files.read
+  - files.list
+  - files.search
+policy: verifier
+sandbox: trusted-local
+lifecycle_gated: true
+max_turns: 7

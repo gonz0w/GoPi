@@ -1,0 +1,8 @@
+id: setup
+name: Setup
+version: 1
+managed: true
+description: Detect repo stacks and install the right local tools with approval
+launch:
+  - slash: /setup
+    hint: install LSP and repo tools

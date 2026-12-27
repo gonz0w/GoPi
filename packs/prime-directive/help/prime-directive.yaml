@@ -1,0 +1,30 @@
+id: prime-directive
+title: Prime Directive
+summary: Interview, then plan, implement, and verify
+body: |
+  /status               read lifecycle status and the next authorized action
+  /project [input]      create and interview a project, then begin delivery
+  /go                   resume delivery from persisted lifecycle state
+  /backlog              inspect backlog or manually re-enter backlog work
+  /milestone [action]   inspect milestones or manually retry/cancel work
+  /plan [constraint]    plan the next authorized phase
+  /execute [constraint] execute the next authorized claimed task
+  /verify [constraint]  inspect evidence for the next task or milestone
+  /uat <outcome> <notes> legacy manual acceptance for older project state
+
+  Every workflow reads authoritative lifecycle state and performs one bounded
+  operation. After capture, /project coordinates fresh planning, implementation,
+  and verification operations. /go resumes the same coordinator after interruption.
+  /go recovers a checkpointed task claim when one exists.
+
+  Interview questions are the intent boundary. Review states are committed and
+  advanced automatically by role-bound agents for auditability and crash recovery.
+  Graph nodes claim and settle around one executor task. The executor implements
+  only that claim, owns test execution, and records observed evidence. The
+  read-only verifier independently inspects source artifacts and that recorded
+  evidence. It never runs commands or checks. It returns a verdict that a graph
+  node records. /uat has no agent and forwards only the human's decision to
+  lifecycle.uat.
+
+  Agent turn limits bound one fresh child context, not the project. Exhausted
+  operations roll over through graph checkpoints without carrying chat history.

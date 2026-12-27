@@ -1,0 +1,245 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./theme-v1.schema.yaml"
+title: Forge Theme
+description: Version 1 Forge GUI theme YAML.
+type: object
+x-forge-kind: theme
+x-forge-schema-version: "1.2.0"
+properties:
+  id:
+    type: string
+    minLength: 1
+  name:
+    type: string
+  semantic:
+    $ref: "#/$defs/semantic"
+  motion:
+    $ref: "#/$defs/motion"
+  title:
+    $ref: "#/$defs/style"
+  meta:
+    $ref: "#/$defs/style"
+  status:
+    $ref: "#/$defs/style"
+  error_bar:
+    $ref: "#/$defs/style"
+  prompt:
+    $ref: "#/$defs/style"
+  help:
+    $ref: "#/$defs/style"
+  user:
+    $ref: "#/$defs/style"
+  assistant:
+    $ref: "#/$defs/style"
+  thinking:
+    $ref: "#/$defs/style"
+  tool:
+    $ref: "#/$defs/style"
+  tool_output:
+    $ref: "#/$defs/style"
+  error:
+    $ref: "#/$defs/style"
+  system:
+    $ref: "#/$defs/style"
+  graph:
+    $ref: "#/$defs/style"
+  modal:
+    $ref: "#/$defs/style"
+  modal_title:
+    $ref: "#/$defs/style"
+  modal_selected:
+    $ref: "#/$defs/style"
+  modal_item:
+    $ref: "#/$defs/style"
+  modal_muted:
+    $ref: "#/$defs/style"
+  statusbar:
+    $ref: "#/$defs/style"
+  statusbar_sep:
+    $ref: "#/$defs/style"
+  window:
+    $ref: "#/$defs/style"
+  sidebar:
+    $ref: "#/$defs/style"
+  header:
+    $ref: "#/$defs/style"
+  composer:
+    $ref: "#/$defs/style"
+  divider:
+    $ref: "#/$defs/style"
+required:
+  - id
+additionalProperties: true
+$defs:
+  color:
+    type: string
+    minLength: 1
+  semantic:
+    type: object
+    properties:
+      surfaces:
+        $ref: "#/$defs/surfaces"
+      text:
+        $ref: "#/$defs/text"
+      focus:
+        $ref: "#/$defs/focus"
+      selection:
+        $ref: "#/$defs/selection"
+      code:
+        $ref: "#/$defs/contentSurface"
+      tool:
+        $ref: "#/$defs/contentSurface"
+      awareness:
+        $ref: "#/$defs/awareness"
+      radii:
+        $ref: "#/$defs/radii"
+      spacing:
+        $ref: "#/$defs/spacing"
+      density:
+        $ref: "#/$defs/density"
+    additionalProperties: false
+  surfaces:
+    type: object
+    properties:
+      base:
+        $ref: "#/$defs/color"
+      sunken:
+        $ref: "#/$defs/color"
+      raised:
+        $ref: "#/$defs/color"
+      overlay:
+        $ref: "#/$defs/color"
+      border:
+        $ref: "#/$defs/color"
+    additionalProperties: false
+  text:
+    type: object
+    properties:
+      primary:
+        $ref: "#/$defs/color"
+      secondary:
+        $ref: "#/$defs/color"
+      muted:
+        $ref: "#/$defs/color"
+      accent:
+        $ref: "#/$defs/color"
+      inverse:
+        $ref: "#/$defs/color"
+    additionalProperties: false
+  focus:
+    type: object
+    properties:
+      ring:
+        $ref: "#/$defs/color"
+    additionalProperties: false
+  selection:
+    type: object
+    properties:
+      fg:
+        $ref: "#/$defs/color"
+      bg:
+        $ref: "#/$defs/color"
+    additionalProperties: false
+  contentSurface:
+    type: object
+    properties:
+      fg:
+        $ref: "#/$defs/color"
+      bg:
+        $ref: "#/$defs/color"
+      border:
+        $ref: "#/$defs/color"
+    additionalProperties: false
+  awareness:
+    type: object
+    properties:
+      info:
+        $ref: "#/$defs/color"
+      success:
+        $ref: "#/$defs/color"
+      warning:
+        $ref: "#/$defs/color"
+      error:
+        $ref: "#/$defs/color"
+    additionalProperties: false
+  radii:
+    type: object
+    properties:
+      small:
+        type: integer
+        minimum: 0
+      medium:
+        type: integer
+        minimum: 0
+      large:
+        type: integer
+        minimum: 0
+    additionalProperties: false
+  spacing:
+    type: object
+    properties:
+      xs:
+        type: integer
+        minimum: 0
+      small:
+        type: integer
+        minimum: 0
+      medium:
+        type: integer
+        minimum: 0
+      large:
+        type: integer
+        minimum: 0
+      xl:
+        type: integer
+        minimum: 0
+    additionalProperties: false
+  density:
+    type: object
+    properties:
+      mode:
+        type: string
+        enum: [compact, comfortable, spacious]
+      control_height:
+        type: integer
+        minimum: 0
+      row_height:
+        type: integer
+        minimum: 0
+    additionalProperties: false
+  motion:
+    type: object
+    properties:
+      mode:
+        type: string
+        enum: [full, reduced, none]
+      fast_ms:
+        type: integer
+        minimum: 0
+      normal_ms:
+        type: integer
+        minimum: 0
+      easing:
+        type: string
+        enum: [linear, ease, ease-in, ease-out, ease-in-out]
+    additionalProperties: false
+  style:
+    type: object
+    properties:
+      prefix:
+        type: string
+      fg:
+        type: string
+      bg:
+        type: string
+      prefix_fg:
+        type: string
+      border:
+        type: string
+      bold:
+        type: boolean
+      italic:
+        type: boolean
+      faint:
+        type: boolean
+    additionalProperties: true

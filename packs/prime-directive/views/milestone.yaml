@@ -1,0 +1,60 @@
+id: milestone
+title: Prime Directive Milestones
+intro: "enter detail · m resume milestone work · p plan · e execute · v verify · x retry blocker · c cancel"
+empty: "No milestones. Press m only when /status reports create_milestone."
+modal:
+  width: 76%
+  height: 74%
+  align: center
+source:
+  type: planning
+  entities:
+    - milestone_proposal
+    - milestone
+  id_field: id
+  title: "{{priority}}. {{title}}"
+  subtitle: "{{status}}  {{id}}"
+  sort: priority
+id_prefix: ms
+actions:
+  - id: open
+    key: enter
+    type: detail
+  - id: milestone-operation
+    key: m
+    type: workflow
+    workflow: milestone
+    continue:
+      record_milestone_research: milestone
+      save_roadmap: milestone
+    max_operations: 6
+    next: Inspect /status before another operation
+  - id: plan
+    key: p
+    type: workflow
+    workflow: plan
+    next: Inspect /status before another operation
+  - id: execute
+    key: e
+    type: workflow
+    workflow: execute
+    next: Inspect /status before another operation
+  - id: verify
+    key: v
+    type: workflow
+    workflow: verify
+    next: Inspect /status before another operation
+  - id: resolve
+    key: x
+    type: workflow
+    workflow: milestone
+    input:
+      args: resolve
+    next: Blocker resolution recorded
+  - id: cancel
+    key: c
+    type: workflow
+    workflow: milestone
+    input:
+      args: cancel
+    next: Active milestone cancelled

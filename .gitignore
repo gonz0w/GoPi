@@ -1,0 +1,46 @@
+# Local binaries and release output
+/forge
+/forge-app
+/dist/
+*.exe
+*.app/
+*.apk
+*.aab
+
+# Runtime state and databases
+.forge/
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Debug symbols and coverage
+*.dSYM/
+*.pdb
+*.debug
+*.sym
+coverage.out
+/coverage.*
+/coverage/
+*.cov
+*.coverprofile
+
+# Local tooling and OS files
+.DS_Store
+/tmp/
+
+# Private planning archive and local tools
+/.planning/
+/.gsd/
+/.tools/
+/docs/Forge Product Requirements.pdf
+.env
+.env.*

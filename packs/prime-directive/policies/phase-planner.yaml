@@ -1,0 +1,16 @@
+tools:
+  allow:
+    - files.list
+    - files.search
+    - files.read
+    - code.map
+    - code.outline
+    - code.symbol
+filesystem:
+  read:
+    - workspace/**
+  write: []
+network:
+  default: deny
+limits:
+  runtime_seconds: 300

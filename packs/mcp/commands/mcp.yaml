@@ -1,0 +1,6 @@
+id: mcp
+slash: /mcp
+description: Run one focused request with opt-in MCP access
+kind: agent
+agent: mcp
+prompt: "{{args}}"

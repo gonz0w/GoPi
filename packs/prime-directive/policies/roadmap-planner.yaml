@@ -1,0 +1,10 @@
+tools:
+  allow:
+    - lifecycle.roadmap
+filesystem:
+  read: []
+  write: []
+network:
+  default: deny
+limits:
+  runtime_seconds: 240

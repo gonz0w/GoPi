@@ -1,0 +1,28 @@
+tools:
+  allow:
+    - files.read
+    - files.write
+    - files.patch
+    - code.outline
+    - code.symbol
+    - code.format
+    - code.diagnose
+    - shell.exec
+    - lifecycle.task
+    - lifecycle.loop
+filesystem:
+  read:
+    - workspace/**
+  write:
+    - workspace/**
+commands:
+  deny:
+    - sudo
+    - mount
+    - shutdown
+    - reboot
+    - ssh
+network:
+  default: deny
+limits:
+  runtime_seconds: 600

@@ -1,0 +1,47 @@
+name: execute
+
+state:
+  args:
+    type: string
+    default: ""
+
+nodes:
+  execute-status:
+    type: tool
+    tool: lifecycle.status
+    input:
+      projection: work
+
+  execute-route:
+    type: router
+
+  task-claim:
+    type: tool
+    agent: executor
+    tool: lifecycle.task
+    input:
+      action: claim
+
+  task-loop:
+    type: tool
+    agent: executor
+    tool: lifecycle.loop
+    input:
+      attempt_id: "{{state.attempt.id}}"
+
+edges:
+  - from: START
+    to: execute-status
+  - from: execute-status
+    to: execute-route
+  - from: task-claim
+    to: task-loop
+  - from: task-loop
+    to: END
+
+routes:
+  execute-route:
+    - when: state.next_action.kind == "claim_task"
+      to: task-claim
+    - otherwise:
+        to: END

@@ -1,0 +1,55 @@
+languages:
+  go:
+    globs: ["**/*.go"]
+    outline: go
+    format: ["gofmt", "-w"]
+    diagnose: ["go", "test", "./..."]
+    lsp: gopls
+    ctags_lang: Go
+  typescript:
+    globs: ["**/*.ts", "**/*.tsx"]
+    outline: ctags
+    format: ["npx", "--yes", "prettier", "--write"]
+    diagnose: ["npx", "--yes", "tsc", "--noEmit"]
+    lsp: typescript-language-server
+    ctags_lang: TypeScript
+  javascript:
+    globs: ["**/*.js", "**/*.jsx", "**/*.mjs"]
+    outline: ctags
+    format: ["npx", "--yes", "prettier", "--write"]
+    ctags_lang: JavaScript
+  rust:
+    globs: ["**/*.rs"]
+    outline: ctags
+    format: ["rustfmt"]
+    diagnose: ["cargo", "test"]
+    lsp: rust-analyzer
+    ctags_lang: Rust
+  elixir:
+    globs: ["**/*.ex", "**/*.exs"]
+    outline: ctags
+    format: ["mix", "format"]
+    diagnose: ["mix", "test"]
+    lsp: elixir-ls
+    ctags_lang: Elixir
+  c:
+    globs: ["**/*.c", "**/*.h"]
+    outline: ctags
+    format: ["clang-format", "-i"]
+    diagnose: ["make", "test"]
+    lsp: clangd
+    ctags_lang: C
+  zig:
+    globs: ["**/*.zig"]
+    outline: ctags
+    format: ["zig", "fmt"]
+    diagnose: ["zig", "build", "test"]
+    lsp: zls
+    ctags_lang: Zig
+  python:
+    globs: ["**/*.py"]
+    outline: ctags
+    format: ["ruff", "format"]
+    diagnose: ["pytest", "-q"]
+    lsp: pylsp
+    ctags_lang: Python

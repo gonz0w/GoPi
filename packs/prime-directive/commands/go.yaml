@@ -1,0 +1,40 @@
+id: go
+slash: /go
+description: Resume autonomous delivery from authoritative lifecycle state
+kind: workflow
+workflow: project
+start_actions:
+  - approve_brief
+  - record_project_research
+  - draft_backlog
+  - approve_backlog
+  - create_milestone
+  - record_milestone_research
+  - save_roadmap
+  - approve_roadmap
+  - plan_next_phase
+  - claim_task
+  - verify_task
+  - validate_milestone
+  - resolve_blocker
+  - project_complete
+start_error: No resumable project; use /project to create or finish the interview
+resume_claims: true
+continue:
+  approve_brief: project
+  record_project_research: project
+  draft_backlog: backlog
+  approve_backlog: backlog
+  create_milestone: milestone
+  record_milestone_research: milestone
+  save_roadmap: milestone
+  approve_roadmap: milestone
+  plan_next_phase: plan
+  claim_task: execute
+  verify_task: verify
+  validate_milestone: verify
+  resolve_blocker: milestone
+  project_complete: project
+max_operations: 512
+max_turn_rollovers: 8
+next: Project delivery stopped; use /go to resume from persisted state

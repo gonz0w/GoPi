@@ -1,0 +1,25 @@
+id: start
+title: Get started
+summary: First minutes
+body: |
+  Forge is a thin agent harness. You stay in the loop.
+
+  Always:
+    /connect   attach a model
+    /init      this folder is a project
+    /help      topics
+    /tools     what to install
+
+  Packs add their own home-screen lines via pack.yaml launch:
+    launch:
+      - slash: /status
+        hint: lifecycle status
+
+  And optional bins via requires:
+    requires:
+      - bin: ctags
+        hint: brew install universal-ctags
+        why: outline for other languages
+
+  Type to chat. Enter sends. Esc leaves a dialog.
+  Layout dropdown rearranges panes. Theme dropdown changes colors.

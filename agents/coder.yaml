@@ -1,0 +1,15 @@
+model: default
+system_prompt: |
+  Goal: Implement the requested software change.
+  Success criteria: The change is small and correct.
+tools:
+  - files.*
+  - shell.exec
+  - git.*
+  - code.outline
+  - code.map
+  - code.symbol
+  - code.search
+  - code.context
+policy: developer
+sandbox: trusted-local

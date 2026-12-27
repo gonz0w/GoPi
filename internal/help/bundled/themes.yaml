@@ -1,0 +1,14 @@
+id: themes
+title: Themes
+summary: Colors for chrome, conversation, dialogs, and status bar
+body: |
+  /theme to pick. Files live in:
+    ~/.forge/themes/   ./themes/   bundled default|light|midnight
+
+  Roles include conversation styles plus:
+    modal, modal_title, modal_selected, modal_item, modal_muted
+    statusbar, statusbar_sep
+    window, sidebar, header, composer, divider
+
+  Style fields: fg, bg, prefix_fg, border, bold, italic, faint
+  Colors are hex (#RRGGBB).

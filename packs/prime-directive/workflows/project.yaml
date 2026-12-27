@@ -1,0 +1,192 @@
+name: project
+
+state:
+  args:
+    type: string
+    default: ""
+
+nodes:
+  project-status:
+    type: tool
+    tool: lifecycle.status
+    input:
+      projection: work
+
+  project-route:
+    type: router
+
+  project-start-route:
+    type: router
+
+  project-start:
+    type: tool
+    tool: lifecycle.project
+    input:
+      action: start
+      name: "{{state.args}}"
+
+  project-answer:
+    type: tool
+    tool: lifecycle.project
+    input:
+      action: answer_question
+      question_id: "{{state.next_action.question_id}}"
+      answer: "{{state.args}}"
+
+  project-interview:
+    type: agent
+    agent: interviewer
+    output:
+      name: project_interview
+      repair_attempts: 1
+      schema:
+        type: object
+        additionalProperties: false
+        required: [project_input]
+        properties:
+          project_input:
+            type: object
+            additionalProperties: false
+            required: [action]
+            properties:
+              action:
+                type: string
+                enum: [add_question, save_brief]
+              prompt:
+                type: string
+                minLength: 1
+              body:
+                type: string
+                minLength: 1
+    prompt: |
+      Goal: Ask one question or save a complete brief.
+
+      Questions and answers:
+      {{state.questions}}
+
+      User input:
+      {{state.args}}
+
+      The frozen pack is the neighborhood.
+      Use files and code tools for live bodies.
+
+  project-save:
+    type: tool
+    tool: lifecycle.project
+    input:
+      action: "{{state.project_input.action}}"
+      prompt: "{{state.project_input.prompt}}"
+      body: "{{state.project_input.body}}"
+
+  project-approve:
+    type: tool
+    agent: interviewer
+    tool: lifecycle.project
+    input:
+      action: approve
+
+  project-complete:
+    type: tool
+    agent: project-researcher
+    tool: lifecycle.project
+    input:
+      action: complete
+
+  project-research:
+    type: agent
+    agent: project-researcher
+    output:
+      name: project_research
+      repair_attempts: 1
+      schema:
+        type: object
+        additionalProperties: false
+        required: [research_input]
+        properties:
+          research_input:
+            type: object
+            additionalProperties: false
+            required: [scope, summary, sources, complete]
+            properties:
+              scope:
+                type: string
+                minLength: 1
+              summary:
+                type: string
+                minLength: 1
+              complete:
+                type: boolean
+              sources:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [uri, title, notes]
+                  properties:
+                    uri:
+                      type: string
+                      minLength: 1
+                    title:
+                      type: string
+                      minLength: 1
+                    notes:
+                      type: string
+    prompt: |
+      Goal: Ground this approved project brief in workspace evidence.
+
+      The frozen pack is the neighborhood.
+      Use files and code tools for live bodies.
+
+  project-record-research:
+    type: tool
+    tool: lifecycle.research
+    input:
+      action: project
+      scope: "{{state.research_input.scope}}"
+      summary: "{{state.research_input.summary}}"
+      sources: "{{state.research_input.sources}}"
+      complete: "{{state.research_input.complete}}"
+
+edges:
+  - from: START
+    to: project-status
+  - from: project-status
+    to: project-route
+  - from: project-start
+    to: END
+  - from: project-answer
+    to: END
+  - from: project-interview
+    to: project-save
+  - from: project-save
+    to: END
+  - from: project-approve
+    to: END
+  - from: project-complete
+    to: END
+  - from: project-research
+    to: project-record-research
+  - from: project-record-research
+    to: END
+
+routes:
+  project-route:
+    - when: state.next_action.kind == "start_project"
+      to: project-start-route
+    - when: state.next_action.kind == "answer_question"
+      to: project-answer
+    - when: state.next_action.kind == "save_brief"
+      to: project-interview
+    - when: state.next_action.kind == "approve_brief"
+      to: project-approve
+    - when: state.next_action.kind == "record_project_research"
+      to: project-research
+    - when: state.next_action.kind == "project_complete"
+      to: project-complete
+    - otherwise:
+        to: END
+  project-start-route:
+    - when: state.args != ""
+      to: project-start
+    - otherwise:
+        to: END

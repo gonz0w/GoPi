@@ -1,0 +1,292 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./forge-config-v1.schema.yaml"
+title: Forge Configuration
+description: Version 1 layered Forge configuration YAML.
+type: object
+x-forge-kind: forge-config
+x-forge-schema-version: "1.0.0"
+properties:
+  version:
+    const: 1
+  config:
+    type: object
+    properties:
+      validation:
+        enum: [warn, strict]
+      extension_errors:
+        enum: [warn, error, ignore]
+      missing_env:
+        enum: [empty, error, preserve]
+    additionalProperties: true
+  runtime:
+    $ref: "#/$defs/runtime"
+  models:
+    type: object
+    additionalProperties:
+      $ref: "#/$defs/modelProfile"
+  providers:
+    type: object
+    additionalProperties:
+      $ref: "#/$defs/runtimeProvider"
+  agents:
+    type: object
+    additionalProperties:
+      $ref: "./agent-v1.schema.yaml"
+  policies:
+    type: object
+    additionalProperties:
+      $ref: "./policy-v1.schema.yaml"
+  sandboxes:
+    type: object
+    additionalProperties:
+      $ref: "#/$defs/sandbox"
+  store:
+    type: object
+    properties:
+      path:
+        type: string
+    additionalProperties: true
+  log:
+    type: object
+    properties:
+      level:
+        type: string
+        enum:
+          - debug
+          - info
+          - warn
+          - error
+      format:
+        enum: [text, json]
+      output:
+        enum: [stderr, stdout, file]
+      path:
+        type: string
+      source:
+        type: boolean
+      timestamps:
+        type: boolean
+      redact_keys:
+        type: array
+        items:
+          type: string
+    additionalProperties: true
+  ui:
+    type: object
+    properties:
+      theme:
+        type: string
+      layout:
+        type: string
+    additionalProperties: true
+  sessions:
+    type: object
+    properties:
+      retain:
+        type: integer
+        minimum: 1
+      history_entries:
+        type: integer
+        minimum: 1
+    additionalProperties: true
+  security:
+    type: object
+    properties:
+      trust_project_commands:
+        type: boolean
+    additionalProperties: true
+  tools:
+    type: object
+    properties:
+      files:
+        type: object
+        properties:
+          max_read_bytes:
+            type: integer
+            minimum: 1
+          search:
+            type: object
+            properties:
+              max_matches:
+                type: integer
+                minimum: 1
+              max_file_bytes:
+                type: integer
+                minimum: 1
+              exclude:
+                type: array
+                items:
+                  type: string
+            additionalProperties: true
+        additionalProperties: true
+      codeintel:
+        type: object
+        properties:
+          enabled:
+            type: boolean
+          path:
+            type: string
+          max_file_bytes:
+            type: integer
+            minimum: 1
+          context_tokens:
+            type: integer
+            minimum: 1
+        additionalProperties: true
+      mcp:
+        type: object
+        properties:
+          discover_limit:
+            type: integer
+            minimum: 1
+            maximum: 20
+          timeout:
+            type: string
+          servers:
+            type: object
+            propertyNames:
+              pattern: "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            additionalProperties:
+              $ref: "#/$defs/mcpServer"
+        additionalProperties: true
+    additionalProperties: true
+additionalProperties: true
+$defs:
+  runtime:
+    type: object
+    properties:
+      max_tool_parallelism:
+        type: integer
+        minimum: 1
+      tool_timeout:
+        type: string
+      max_output_bytes:
+        type: integer
+        minimum: 1
+      workspace:
+        type: string
+      graph:
+        type: object
+        properties:
+          max_parallel_nodes:
+            type: integer
+            minimum: 1
+          max_depth:
+            type: integer
+            minimum: 1
+          max_node_executions:
+            type: integer
+            minimum: 1
+          timeout:
+            type: string
+        additionalProperties: true
+      context:
+        type: object
+        properties:
+          max_tokens:
+            type: integer
+            minimum: 1
+          reserve_tokens:
+            type: integer
+            minimum: 0
+        additionalProperties: true
+      retry:
+        type: object
+        properties:
+          model:
+            type: object
+            properties:
+              attempts:
+                type: integer
+                minimum: 1
+              backoff:
+                enum: [constant, exponential]
+              initial:
+                type: string
+              maximum:
+                type: string
+              stream_idle_timeout:
+                type: string
+              jitter:
+                type: number
+                minimum: 0
+                maximum: 1
+            additionalProperties: true
+        additionalProperties: true
+    additionalProperties: true
+  modelProfile:
+    type: object
+    properties:
+      provider:
+        type: string
+        minLength: 1
+      model:
+        type: string
+        minLength: 1
+      base_url:
+        type: string
+        format: uri
+    required:
+      - provider
+      - model
+    additionalProperties: true
+  runtimeProvider:
+    type: object
+    properties:
+      type:
+        type: string
+      dialect:
+        enum: [openai, mtplx, ollama, omlx, vllm]
+      base_url:
+        type: string
+        format: uri
+      api_key:
+        type: string
+    additionalProperties: true
+  sandbox:
+    type: object
+    properties:
+      type:
+        type: string
+        enum:
+          - local
+          - container
+      image:
+        type: string
+      network:
+        type: boolean
+      memory_mb:
+        type: integer
+        minimum: 0
+      cpu:
+        type: number
+        minimum: 0
+      workspace:
+        type: string
+    additionalProperties: true
+  mcpServer:
+    type: object
+    properties:
+      transport:
+        enum: [http, stdio]
+      url:
+        type: string
+        format: uri
+      command:
+        type: array
+        minItems: 1
+        items:
+          type: string
+      workdir:
+        type: string
+      env:
+        type: object
+        additionalProperties:
+          type: string
+      headers:
+        type: object
+        additionalProperties:
+          type: string
+    required:
+      - transport
+    additionalProperties: true

@@ -1,0 +1,19 @@
+name: status
+
+state:
+  args:
+    type: string
+    default: ""
+
+nodes:
+  status-read:
+    type: tool
+    tool: lifecycle.status
+    input:
+      projection: full
+
+edges:
+  - from: START
+    to: status-read
+  - from: status-read
+    to: END

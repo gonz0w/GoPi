@@ -1,0 +1,32 @@
+id: project
+slash: /project
+description: Interview for intent, then autonomously build and verify the entire project
+init_workspace: true
+kind: workflow
+workflow: project
+start_actions:
+  - start_project
+  - answer_question
+  - save_brief
+start_error: Project capture is complete; use /go to continue delivery
+input:
+  args: "{{args}}"
+continue:
+  save_brief: project
+  approve_brief: project
+  record_project_research: project
+  draft_backlog: backlog
+  approve_backlog: backlog
+  create_milestone: milestone
+  record_milestone_research: milestone
+  save_roadmap: milestone
+  approve_roadmap: milestone
+  plan_next_phase: plan
+  claim_task: execute
+  verify_task: verify
+  validate_milestone: verify
+  resolve_blocker: milestone
+  project_complete: project
+max_operations: 512
+max_turn_rollovers: 8
+next: Project workflow finished; use /go to resume after interruption

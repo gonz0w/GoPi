@@ -1,0 +1,8 @@
+model: default
+system_prompt: Plan a small ordered roadmap for the active milestone without calling lifecycle tools or authorizing transitions.
+skills:
+  - roadmap-planning
+  - technical-prose
+policy: roadmap-planner
+sandbox: trusted-local
+max_turns: 8

@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install Gio native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev
+          pkg-config --exists wayland-client wayland-egl xkbcommon xkbcommon-x11 egl glesv2
+      - name: Format check
+        run: make check-format
+      - name: Verify modules and tidy state
+        run: make mod-check
+      - name: Vet
+        run: make vet
+      - name: Test
+        run: make test
+      - name: Race test
+        run: make race
+      - name: Build CLI
+        run: make build-cli VERSION=ci COMMIT="$GITHUB_SHA"
+      - name: Smoke test CLI
+        run: make smoke VERSION=ci COMMIT="$GITHUB_SHA"
+      - name: Build Linux GUI
+        run: make build-gui VERSION=ci COMMIT="$GITHUB_SHA"
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Install native analysis dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev
+      - name: Install pinned govulncheck
+        env:
+          GOBIN: ${{ runner.temp }}/bin
+        run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+      - name: Vulnerability scan
+        run: ${{ runner.temp }}/bin/govulncheck ./...

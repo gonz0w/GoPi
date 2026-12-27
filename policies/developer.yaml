@@ -1,0 +1,27 @@
+tools:
+  allow:
+    - files.*
+    - git.*
+    - shell.exec
+    - agent.run
+    - graph.run
+    - code.*
+    - lifecycle.*
+  deny:
+    - shell.root
+filesystem:
+  read:
+    - workspace/**
+  write:
+    - workspace/**
+commands:
+  deny:
+    - sudo
+    - mount
+    - shutdown
+    - reboot
+    - ssh
+limits:
+  runtime_seconds: 300
+  memory_mb: 4096
+  cpu: 4

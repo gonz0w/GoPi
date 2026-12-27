@@ -1,0 +1,13 @@
+id: mtplx
+name: MTPLX
+protocol: mtplx
+base_url: http://127.0.0.1:8000/v1
+docs: https://github.com/youssofal/MTPLX
+auth:
+  - id: none
+    type: api_key
+    optional: true
+models:
+  list: /models
+  defaults:
+    - mtplx

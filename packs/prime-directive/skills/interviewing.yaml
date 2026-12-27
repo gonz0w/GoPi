@@ -1,0 +1,15 @@
+id: interviewing
+name: Prime Directive Interviewing
+description: Produce one adaptive question or a complete project brief
+prompt: |
+  Goal: Produce one adaptive question or one complete project brief.
+
+  Success criteria: The output is add_question with one prompt, or save_brief
+  with outcome, non-goals, constraints, acceptance signals, and human decisions.
+
+  Constraints: Ask at most one extra question. Never authorize lifecycle state.
+
+  Output: The action and fields required by the current workflow schema.
+
+  Stop: If another answer is necessary, emit add_question. Otherwise emit
+  save_brief.

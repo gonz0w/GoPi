@@ -1,0 +1,251 @@
+<!-- generated-by: gsd-doc-writer -->
+# Forge Product and Engineering Specification
+
+This is the concise authority for current Forge product scope and implementation decisions. It supersedes historical product requirements where they conflict. Go source remains the authority for behavior already implemented; a mismatch between this specification and source is a defect to resolve, not permission to choose either silently.
+
+## Contract labels
+
+- **Requirement** — behavior or scope an accepted implementation must preserve.
+- **Current** — behavior present in this repository.
+- **Limitation** — a known gap or guarantee Forge does not make.
+- **Release gate** — evidence required before private-preview distribution.
+- **Accepted preview risk** — a disclosed limitation tolerated only for private preview.
+
+Related guides distinguish current behavior, hardening contracts, and limitations in `docs/index.md`. Keep requirements and limitations explicit in code review and release notes.
+
+## Product purpose and users
+
+**Requirement:** Forge is a local AI agent runtime for software engineers who need conversational assistance, policy-gated workspace tools, reusable agents, and resumable multi-step automation without operating a separate backend service. It must support both direct human-driven work and bounded autonomous project delivery. (`README.md`, `docs/architecture.md`, `docs/prime-directive.md`)
+
+**Requirement:** The primary user is a developer working in a local repository who controls the user-level configuration and decides whether project-provided executable configuration is trusted. Forge is not a security boundary between mutually hostile users on the same host. (`internal/config/loader.go`, `docs/security/policy-model.md`)
+
+## Release scope and status
+
+**Current target:** private preview. **Current disposition:** **NO-GO** until every gate in [Release acceptance gates](#release-acceptance-gates) has current evidence. The last recorded readiness decision is NO-GO; subsequent source fixes do not change release status without a new review. (`docs/release/PRODUCTION-REVIEW.md`)
+
+| Surface | Private-preview scope | Current evidence and limitation |
+| --- | --- | --- |
+| Headless CLI | macOS and Linux | `cmd/forge` implements `prompt`, named-agent, workflow, resume, and configuration commands. (`cmd/forge/main.go`) |
+| macOS GUI | Included; minimum macOS `12.0` | Gio app and bundle metadata exist, but bundle assembly, release plist generation, signing/notarization, and launch smoke are not CI-gated. (`cmd/forge-app/main.go`, `app/macos/Info.plist`, `.github/workflows/ci.yml`) |
+| Linux GUI | Included | CI compiles it on Ubuntu 24.04; no Wayland/X11 launch smoke is configured. (`Makefile`, `.github/workflows/ci.yml`) |
+| Android | Excluded | A `gogio` recipe exists, but Android is not in private-preview acceptance scope. (`app/android/README.txt`) |
+| Windows, web, hosted multi-user service | Excluded | No release packaging or server entry point exists; runtime assembly is an in-process desktop/CLI application. (`cmd/`, `docs/architecture.md`) |
+
+Go `1.25.0` is the declared build language version. (`go.mod`)
+
+## Functional scope
+
+| Capability | Contract |
+| --- | --- |
+| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
+| Agents and tools | **Requirement/Current:** configure named model, prompt, tools, policy, sandbox, limits, and skills; expose only registered and policy-covered tools. (`internal/config/config.go`, `internal/agent/runner.go`) |
+| Workflows | **Requirement/Current:** execute and resume YAML graphs containing agent, tool, router, join, parallel, and subgraph nodes. (`internal/graph/node.go`, `docs/workflows/specification.md`) |
+| Code intelligence | **Requirement/Current:** maintain a reconstructible tree-sitter/FTS5 repository index and provide bounded repository maps and code tools. (`docs/code-intelligence.md`, `internal/codeintel/`) |
+| MCP | **Requirement/Current:** lazily discover and call configured HTTP or stdio MCP servers through two fixed Forge tools; do not inject every remote schema into model context. (`docs/mcp.md`, `internal/tool/mcp/`) |
+| Project delivery | **Requirement/Current:** coordinate interview, research, backlog, execution, evidence, and verification from transactional project state, with actor-bound authorization for product writes and verification. (`docs/prime-directive.md`, `internal/planning/`, `internal/runtime/runtime.go`) |
+| Customization | **Requirement/Current:** load declarative agents, policies, workflows, packs, providers, themes, layouts, status bars, hooks, setup recipes, and code-intelligence definitions while retaining safety algorithms in Go. (`docs/architecture.md`, `docs/reference/file-locations.md`) |
+| Observability | **Requirement/Current:** publish one in-process event stream consumed by the GUI, headless renderer, and sanitized persistence subscriber. (`internal/event/`, `internal/runtime/runtime.go`, `docs/operations/events.md`) |
+
+Representative supported flows:
+
+```bash
+forge prompt "Explain this repository"
+forge agent coder --prompt "Implement issue #32"
+forge run workflows/implement-feature.yaml --input task="Implement login"
+forge resume <run-id>
+```
+
+(`README.md`, `docs/reference/cli.md`)
+
+## Explicit non-goals
+
+- **Requirement:** no hosted control plane, remote multi-user tenancy, or public HTTP API in this release. Forge remains one local Go process. (`docs/architecture.md`)
+- **Requirement:** no claim that `trusted-local` isolates filesystem, network, CPU, or memory; Docker is the only configured isolation backend. (`internal/sandbox/local.go`, `docs/security/policy-model.md`)
+- **Requirement:** no arbitrary scheduling, policy algorithms, path-containment logic, checkpoint integrity logic, or event-redaction code in YAML. (`docs/architecture.md`)
+- **Requirement:** no exactly-once guarantee for external effects across process crashes. (`docs/operations/persistence.md`)
+- **Requirement:** no persistent MCP sessions, MCP OAuth/resources/prompts/sampling, automatic server installation, or per-remote-tool authorization. (`docs/mcp.md`)
+- **Requirement:** no Forge-side MTPLX cache, speculative-decoding, quantization, draft-model, or server-capacity tuning. (`docs/operations/mtplx-tuning.md`)
+- **Requirement:** no runtime JSON-Schema enforcement for configuration catalogs in version 1; schemas are editor/tooling contracts. (`docs/compatibility.md`, `docs/schemas/README.md`)
+- **Requirement:** embeddings and reranking are not release capabilities until a selected model implements the provider-neutral interfaces. (`internal/model/model.go`, `internal/provider/mtplx/mtplx.go`)
+
+## Architecture boundaries
+
+**Requirement/Current:** `cmd/forge` and `cmd/forge-app` load configuration and construct the same `internal/runtime.Runtime`. That composition root owns model, agent, tool, policy, sandbox, graph, event, pack, connection, code-index, session, and project-lifecycle services. (`internal/runtime/runtime.go`)
+
+```text
+CLI / Gio GUI -> config.Load -> runtime.Runtime
+                                  |-> agent loop -> model provider
+                                  |-> graph executor -> agents/tools/subgraphs
+                                  |-> policy + lifecycle authorization -> sandbox/tool
+                                  `-> event bus -> GUI/CLI + sanitized SQLite persistence
+```
+
+**Requirement:** YAML chooses declarative behavior; Go owns execution and safety invariants. Provider HTTP services, HTTP/stdio MCP servers, Docker, and the local filesystem are external boundaries. There is no internal RPC boundary between UI and runtime. (`docs/architecture.md`, `internal/runtime/runtime.go`)
+
+## Data stores and authorities
+
+| Data | Authority | Contract |
+| --- | --- | --- |
+| Runtime conversations | `store.path`, default `~/.forge/forge.db` | **Current:** SQLite authority for sessions, messages, agent/graph runs, selected events, and checkpoints. (`internal/runtime/runtime.go`, `docs/operations/persistence.md`) |
+| Project lifecycle | `<workspace>/.forge/workflow.db` | **Requirement/Current:** sole authority for project definition, work state, claims, evidence, technical verdicts, and validation. Runtime conversation storage is not authoritative for these records. (`docs/prime-directive.md`, `internal/planning/`) |
+| Code intelligence | `<user-cache>/forge/codeintel/<workspace-hash>.db` by default | **Current:** reconstructible SQLite cache containing indexed source, symbols, references, and FTS5 data; deletion is safe. (`docs/operations/persistence.md`) |
+| Provider connections | `~/.forge/connections.yaml` and `~/.forge/secrets.yaml` | **Current:** metadata and plaintext secrets protected by Unix mode `0600`, not encryption. (`internal/connect/store.go`, `docs/configuration/overview.md`) |
+| User/project behavior | layered YAML and installed packs | **Requirement:** configuration is authoritative only after precedence, trust filtering, merge, and validation. File presence alone does not prove activation. (`internal/config/loader.go`, `docs/configuration/precedence.md`) |
+| UI preferences | `~/.forge/ui.yaml` | **Current:** selected theme/layout; transient scroll, collapse, and inspector state remain in memory. (`internal/gui/prefs.go`, `docs/user-interface.md`) |
+
+## Configuration precedence and trust
+
+**Requirement/Current:** later accepted values win: compiled defaults; user config; user UI and legacy fallback; project config; explicit `--config`; automatic `OPENAI_*` defaults only if no provider exists; project agent/policy sidecars; CLI workspace/model overrides; missing built-ins; then pack agents/policies only for absent names. Map entries replace complete named structs rather than deep-merging them. (`internal/config/loader.go`, `internal/runtime/runtime.go`, `docs/configuration/precedence.md`)
+
+**Trust invariants:** (`internal/config/loader.go`, especially `sanitizeProjectOverlay`; `internal/config/loader_test.go`)
+
+- **Requirement/Current:** user config and an explicit `--config` file are trusted and environment-expanded.
+- **Requirement/Current:** project configuration is untrusted unless `security.trust_project_commands: true` was already set by user config. A project cannot grant trust to itself.
+- **Requirement/Current:** untrusted project files are not environment-expanded and cannot define or replace providers, models, sandboxes, MCP servers, protected agents/policies, network policy, runtime workspace, store/log/index destinations, redaction keys, or security flags.
+- **Requirement/Current:** untrusted project overlays may contribute safe limits/UI values and non-protected read-only agents/policies; executable tools or skills are rejected with source diagnostics.
+- **Requirement/Current:** new configuration fields are denied by default in an untrusted project because the filter rebuilds an explicit safe-field allowlist.
+- **Current:** unknown main-config/sidecar fields warn by default and fail in strict mode. Environment expressions support `${NAME}`, `${NAME:-default}`, and `${NAME:?message}`; Forge does not load `.env` files. (`internal/config/loader.go`, `docs/configuration/overview.md`)
+- **Current:** `forge config effective` recursively clones and redacts sensitive fields, headers/environment maps, URL user information, and all URL query values. (`cmd/forge/main.go`, `cmd/forge/main_test.go`)
+
+## Provider and model contract
+
+- **Requirement/Current:** the minimum provider-neutral model interface is `ID()` plus `Stream(context.Context, model.Request)`. A stream emits text/reasoning deltas, tool-call phases, usage, completion, or error; ending without completion is an error. (`internal/model/model.go`, `internal/model/events.go`, `internal/agent/runner.go`)
+- **Requirement/Current:** optional capability interfaces add exact token counting, capability reporting, embeddings, and reranking. Runtime behavior is selected by implemented interfaces, not inferred from a provider name. (`internal/model/model.go`)
+- **Current:** runtime configuration supports OpenAI-compatible transport for empty/`openai` type or the `openai`, `ollama`, `omlx`, and `vllm` dialect names; `mtplx` adds exact token count, structured-output capability, session/request affinity headers, and cache telemetry. (`internal/runtime/runtime.go`, `internal/provider/mtplx/mtplx.go`)
+- **Current:** connection-catalog protocols are `openai` and `mtplx`; catalog YAML configures discovery/authentication but does not load arbitrary Go protocol implementations. (`internal/connect/proto.go`, `internal/connect/spec.go`)
+- **Requirement/Current:** provider and HTTP MCP endpoints require HTTPS, except credential-free verified loopback HTTP. URL user credentials are rejected. (`internal/config/loader.go`)
+- **Current:** OpenAI-compatible requests use streaming `/chat/completions`, function tools, optional strict JSON-schema response format, and usage reporting. HTTP transport errors, HTTP `429`, HTTP `5xx`, and stream-idle errors are retryable. (`internal/provider/openai/openai.go`, `internal/agent/runner.go`)
+
+## Agent, tool, and graph semantics
+
+### Agent turns
+
+- **Requirement/Current:** an agent runs sequential model turns until a response has no tool calls, cancellation/deadline occurs, or `max_turns` is exhausted; the default maximum is 32. (`internal/agent/runner.go`, `internal/config/loader.go`)
+- **Requirement/Current:** only tool specifications selected by the agent are advertised, and a model call to an unadvertised tool is rejected before registry dispatch. Every dispatched call is independently policy-checked. (`internal/agent/runner.go`, `internal/runtime/runtime.go`)
+- **Requirement/Current:** tool effects are classified as read-only, mutation, command, network, delegation, or lifecycle. Only contiguous read-only calls may execute concurrently, bounded by `runtime.max_tool_parallelism`; all other calls execute serially, and observations are appended in provider response order. Unknown effects default to mutation. (`internal/tool/tool.go`, `internal/tool/registry.go`, `internal/agent/runner.go`)
+- **Requirement/Current:** system instructions and frozen repository context are request prefixes, not persisted user-authored system messages. Context compaction preserves tool exchanges atomically and retains recent user intent when possible. (`internal/agent/runner.go`)
+
+### Tools
+
+- **Requirement/Current:** each tool exposes a stable name, description, JSON input schema, and `Execute` method returning content/data/continuation/truncation/error state. (`internal/tool/tool.go`)
+- **Requirement/Current:** tool allow/deny policy, operation-specific path/command/network checks, and sandbox selection all apply before an effect. Missing or unknown policy fails closed. (`internal/policy/engine.go`, `internal/runtime/runtime.go`)
+- **Requirement/Current:** a `tool.Result` marked `IsError` fails the invocation even if the tool returned no separate Go error. (`internal/runtime/runtime.go`)
+
+### Graphs
+
+- **Requirement/Current:** supported node kinds are `agent`, `tool`, `router`, `join`, `parallel`, and `subgraph`, with reserved `START`/`END`. Ready nodes consume isolated JSON snapshots. (`internal/graph/node.go`, `internal/graph/executor.go`)
+- **Requirement/Current:** objects merge recursively; other values replace. Ordinary ready-node results commit in sorted node-ID order; explicit `parallel` children merge in declared order. (`internal/graph/state.go`, `internal/graph/executor.go`)
+- **Requirement/Current:** agent nodes may require an exact schema-valid JSON object and zero to two tool-free repair attempts. (`docs/workflows/specification.md`, `internal/graph/executor.go`)
+- **Requirement/Current:** persisted graphs reject explicit `parallel` nodes containing agent, tool, or subgraph children because those children are not independently checkpointed. Independent ordinary ready nodes remain parallel and independently committed. (`internal/graph/executor.go`, `internal/graph/executor_test.go`)
+- **Limitation:** parsing validates references, node types, timeouts, defaults, and route structure, but does not prove reachability, route exhaustiveness, or absence of cycles. Run-wide timeout and execution-count limits bound failures at runtime. (`docs/workflows/specification.md`, `internal/graph/executor.go`)
+
+## Retry and recovery guarantees
+
+- **Current:** model requests default to 3 total attempts, exponential backoff from `200ms` capped at `4s`, proportional jitter `0.2`, and a `2m` stream-idle timeout. Only errors marked retryable are retried, and the prior attempt is canceled before delay/retry. (`internal/config/config.go`, `internal/agent/runner.go`)
+- **Current:** an omitted agent timeout is unbounded except for caller cancellation and per-stream idle handling; configured agent timeouts must be positive. (`internal/config/loader.go`, `internal/agent/runner.go`)
+- **Requirement/Current:** graph execution writes pre-dispatch and completion checkpoints. If one ordinary ready node fails, successful siblings are still committed and checkpointed in deterministic order before the run returns; resume does not replay those recorded siblings. (`internal/graph/executor.go`, `internal/graph/executor_test.go`)
+- **Requirement/Current:** resume reloads the latest checkpoint under the original run and rejects a workflow whose recorded content hash changed. Corrupt or incomplete checkpoints fail closed. (`internal/runtime/runtime.go`, `internal/graph/executor.go`, `docs/operations/persistence.md`)
+- **Requirement/Current:** successful child sessions are removed only after successful graph completion; failed/interrupted children remain for diagnosis and resume. (`docs/operations/persistence.md`, `internal/runtime/runtime.go`)
+- **Limitation / accepted preview risk:** checkpoints and external effects are not one transaction. A process crash after an external effect but before its completion checkpoint can repeat that effect. Preview operators must use idempotent operations or stable idempotency keys and reconcile external state before resuming an interrupted effectful workflow. This acceptance expires before public release and must be removed, materially mitigated, or explicitly re-reviewed in the public-release security decision. (`SECURITY.md`, `docs/operations/persistence.md`)
+
+## UI Conversation, Activity, and Details contract
+
+**Conversation — Requirement/Current:** show user input, finalized assistant/reasoning output, meaningful workflow outcomes, and one inline failure notice. Operational model, tool, policy, sandbox, and graph phases belong in Activity, not the transcript. Child-agent draft output must not leak into the parent conversation; only finalized projected turns do. (`internal/gui/transcript.go`, `internal/gui/transcript_test.go`)
+
+**Activity — Requirement/Current:** normalize operational events into one logical item using run, node, request, and call identities. Graph-node, policy, tool, and sandbox phases for one operation must correlate where identifiers permit. Persisted events hydrate historical activity, while persisted messages can restore missing tool output. (`internal/gui/inspector.go`, `internal/gui/commands.go`, `internal/gui/transcript_test.go`)
+
+**Details — Requirement/Current:** selecting Activity opens a drill-down that shows identity/status/timing once, meaningful output once, an event timeline, and remaining normalized structured data without duplicating output or metadata. It must offer Copy, Copy JSON, and Back to activity while restoring the previous list position. (`internal/gui/inspector.go`, `internal/gui/json_view.go`)
+
+**Presentation requirements/current behavior:** completed assistant content uses the Markdown renderer; long assistant/reasoning sections follow layout collapse thresholds; scrolling away disables follow mode until Jump to latest; transient status/notices stay outside Conversation. Compact widths omit sidebar and inspector panes. (`internal/gui/chrome.go`, `internal/gui/markdown.go`, `internal/layout/layout.go`, `docs/user-interface.md`)
+
+**Current limitations:** tables, images, and executable HTML are not rich-rendered; collapse state is not persisted; compact mode hides panes instead of opening drawers; desktop shortcuts are macOS-oriented. (`docs/user-interface.md`)
+
+## Security invariants
+
+- **Requirement/Current:** model output is untrusted. A model can invoke only advertised tools, and every call must pass deny-first/allow-list policy and operation-specific checks. (`internal/agent/runner.go`, `internal/policy/engine.go`)
+- **Requirement/Current:** filesystem operations reject paths outside the workspace, parent traversal, symlink traversal, and non-directory ancestors before policy pattern matching. (`internal/fsx/fsx.go`, `internal/policy/engine.go`)
+- **Requirement/Current:** command execution performs a final command-policy check before sandbox selection. Command-capable agents must name a sandbox. (`internal/runtime/runtime.go`, `internal/config/loader.go`)
+- **Requirement/Current:** untrusted project configuration cannot expand process secrets or select provider/model/network/executable/host-write authorities; trust is user-granted only. (`internal/config/loader.go`, `internal/config/loader_test.go`)
+- **Requirement/Current:** project-lifecycle side effects require both security policy and actor-bound lifecycle authorization; product writes require the caller's current unsettled claim, and verifier authority does not grant product writes. (`internal/runtime/runtime.go`, `docs/security/policy-model.md`)
+- **Requirement/Current:** persisted operational events are recursively sanitized, bounded, terminal-control stripped, and fail closed on oversized/malformed payloads. Tool and sandbox start events store argument/command size and SHA-256, not raw arguments. (`internal/event/sanitize.go`, `internal/runtime/runtime.go`)
+- **Requirement/Current:** source-file writes and patches stage synced same-directory files, rename atomically, and report parent-directory sync failures as possibly already committed. (`internal/fsx/atomic.go`, `internal/codeintel/patch.go`)
+- **Limitation / accepted preview risk:** `trusted-local` executes with the Forge user's host privileges. Command deny matching is token-based defense in depth, and path check/open retains a TOCTOU window. (`internal/sandbox/local.go`, `internal/policy/engine.go`, `docs/security/policy-model.md`)
+- **Limitation / accepted preview risk:** live event subscribers see pre-persistence data, and session messages, runtime databases, lifecycle database, connection secrets, and code-index source are plaintext. File modes reduce accidental access but are not encryption. (`internal/runtime/runtime.go`, `docs/operations/events.md`, `docs/operations/persistence.md`)
+- **Limitation / accepted preview risk:** `mcp.call` authorizes a configured server as a whole, not individual remote tools. (`docs/mcp.md`)
+
+## Performance and resource defaults
+
+These are defaults, not platform capacity promises. (`internal/config/config.go`, `internal/config/loader.go`)
+
+| Setting | Default |
+| --- | --- |
+| Tool-call read concurrency | `4` |
+| Tool timeout / captured output | `5m` / `1 MiB` per stream limit |
+| Graph parallel nodes / nesting | `8` / depth `5` |
+| Graph run bounds | `256` node executions / `1h` |
+| Context | `64,000` maximum, `8,000` reserve, proactive compaction target at 90% of input budget |
+| Model retry | 3 attempts; exponential `200ms`–`4s`; `0.2` jitter; `2m` idle timeout |
+| Default agent | 32 turns; no whole-run timeout unless configured |
+| Default developer policy | 300 seconds, 4096 MiB, 4 CPU; local sandbox enforces only timeout/output, Docker applies resource/network flags |
+| File tools | 1 MiB read; 50 search matches; 1 MiB searched file |
+| Code index | enabled; 2 MiB maximum indexed file; 4,000-token frozen child context |
+| MCP | 8 discovery results; `30s` operation timeout |
+| Session retention/history | 30 root conversations / 30 input entries |
+
+**Limitation:** no supported repository-size, index-latency, memory, database-size, or throughput SLO exists yet; representative scale and concurrency evaluation remains backlog work. (`BACKLOG.md`)
+
+## Compatibility policy
+
+- **Requirement/Current:** supported declarative files use version 1 documented key spelling and meaning. Main config has a top-level integer `version`; schema document versions are separate metadata. (`docs/compatibility.md`, `docs/schemas/`)
+- **Requirement/Current:** unknown config/sidecar fields warn during the compatibility window and fail only in `config.validation: strict`; unknown fields may be ignored and have no implied effect. (`internal/config/loader.go`, `docs/compatibility.md`)
+- **Requirement:** changes that alter accepted YAML meaning require a declared format boundary, migration guidance, preserved old schemas while persisted/distributed files depend on them, and semantic validation where JSON Schema is insufficient. (`docs/compatibility.md`)
+- **Current internal surfaces:** Go package APIs, SQLite table layouts, event payload details, bundled-pack content, and map iteration order are not public compatibility guarantees unless separately documented. (`docs/compatibility.md`)
+- **Limitation:** several non-main catalogs still have weaker diagnostics, and runtime does not execute the supplied JSON Schemas. (`docs/compatibility.md`)
+
+## Definition of done
+
+A product or engineering change is **done** only when all applicable items hold:
+
+1. **Requirement:** behavior matches this specification and updates the nearest authoritative docs/schemas in the same change.
+2. **Requirement:** safety, trust, retry/recovery, persistence, and UI-contract changes have focused regression tests at the owning package boundary.
+3. **Requirement:** `make check`, `make test`, `make race`, `make build`, and `make smoke` pass from a clean tracked checkout. `make test` includes deterministic deployment fault injection and rollback-state comparisons. (`Makefile`, `scripts/test-deploy.sh`)
+4. **Requirement:** configuration changes cover precedence, untrusted-project filtering, unknown-field behavior, and redacted effective output where relevant. (`internal/config/loader_test.go`, `cmd/forge/main_test.go`)
+5. **Requirement:** workflow changes test validation, deterministic merge/checkpoint behavior, partial failure, and resume where relevant. (`internal/graph/executor_test.go`)
+6. **Requirement:** GUI behavior changes preserve Conversation/Activity/Details tests and keyboard/focus behavior. (`internal/gui/transcript_test.go`, `internal/gui/json_view_test.go`, `internal/gui/commands_test.go`)
+7. **Requirement:** completion of local checks does not imply release acceptance; the separate gates below still apply.
+
+## Release acceptance gates
+
+Private preview remains NO-GO until a release review records evidence for all of these:
+
+1. **Release gate:** all definition-of-done commands pass from a clean, committed checkout, with CLI and GUI artifacts produced from the same source revision. The CLI must report linker-injected version, commit, and build date from `internal/buildinfo`; the macOS GUI has no version command and takes its marketing/build versions from the staged app bundle's `Info.plist`. (`Makefile`, `cmd/forge/main.go`, `cmd/forge-app/main.go`, `internal/buildinfo/`, `app/macos/Info.plist`)
+2. **Release gate:** hosted Ubuntu CI passes for the exact release commit, including the blocking `govulncheck` security job. Blocking workflow configuration is necessary but is not evidence that the job ran successfully. (`.github/workflows/ci.yml`)
+3. **Release gate:** a real macOS app bundle has approved `CFBundleShortVersionString` and `CFBundleVersion` plist values and launch-smokes on macOS 12.0 or the declared replacement minimum. Signing/notarization policy must be recorded for the distributed artifact. Do not infer a GUI binary version from the CLI-only build-info mechanism. (`cmd/forge-app/main.go`, `app/macos/Info.plist`, `docs/release/process.md`)
+4. **Release gate:** the Linux GUI artifact launch-smokes under at least one supported Wayland or X11 environment; compile-only CI is insufficient. (`.github/workflows/ci.yml`, `docs/release/PRODUCTION-REVIEW.md`)
+5. **Release gate:** the automated deployment regression passes for the exact release revision and proves that deterministic failures during archive, after archive, during install, and after inventory replacement restore packs and managed inventory. It also injects failures while removing installed packs, restoring archived packs, restoring the prior inventory, and removing a replacement inventory; these cases prove explicit diagnostics and retention of recovery archive/staging material, not successful automatic restoration. Signal delivery and concurrent installers remain untested. Because neither `deploy.sh` nor runtime stock-pack installation has an inter-process lock, every Forge process and every other deployment targeting the same Forge home must be stopped before deployment. (`deploy.sh`, `scripts/test-deploy.sh`, `internal/pack/install.go`, `internal/runtime/runtime.go`)
+6. **Release gate:** security re-review confirms untrusted project allowlisting, environment non-expansion, endpoint validation, effective-config redaction, event persistence sanitization, and atomic-write durability using adversarial tests. (`internal/config/loader_test.go`, `cmd/forge/main_test.go`, `internal/event/sanitize_test.go`, `internal/fsx/fsx_test.go`)
+7. **Release gate:** recovery review confirms successful sibling checkpoints on partial ready-batch failure and rejection of unsafe persisted explicit-parallel children. (`internal/graph/executor.go`, `internal/graph/executor_test.go`)
+8. **Release gate:** release notes disclose every accepted preview risk below and do not claim unsupported isolation, encryption, exactly-once effects, mobile support, or performance SLOs.
+
+## Known accepted preview risks
+
+The following are accepted only for a small, invited private preview and must remain visible to participants:
+
+1. Host-local execution is trusted, not isolated; Docker is required when isolation is needed. (`internal/sandbox/local.go`, `docs/security/policy-model.md`)
+2. Conversations, project state, source index, and connection secrets are plaintext local data without built-in backup, encryption, size limits, or integrity maintenance. (`docs/operations/persistence.md`)
+3. External effects have an at-least-once crash window between effect completion and checkpoint persistence. Operators must use idempotency and reconcile external state before resume; private-preview acceptance expires before public release as recorded in `SECURITY.md`. (`internal/graph/executor.go`, `docs/operations/persistence.md`)
+4. Live UI/CLI event consumers can observe data before persistence redaction; no redactor can guarantee removal of arbitrary secrets from model/tool text. (`internal/runtime/runtime.go`, `docs/operations/events.md`)
+5. Filesystem authorization has check/open TOCTOU exposure, and command deny tokens are defense in depth rather than shell-semantic confinement. (`internal/fsx/fsx.go`, `internal/policy/engine.go`)
+6. MCP authorization is server-wide, and persistent/stateful MCP sessions are unsupported. (`docs/mcp.md`)
+7. Catalog validation and diagnostics are not yet uniform, and version 1 schemas are not runtime-enforced. (`docs/compatibility.md`)
+8. GUI rich rendering and compact-mode ergonomics have the limitations listed in the UI contract. (`docs/user-interface.md`)
+
+These risks are not permission to weaken the corresponding hardening contracts. Expanding audience, data sensitivity, or autonomy requires explicit reconsideration.
+
+## Change control
+
+- **Requirement:** changes to product scope, supported platforms, non-goals, authorities, trust boundaries, security invariants, accepted risks, compatibility, or release gates must update this file and the nearest implementation tests/docs in the same reviewed change.
+- **Requirement:** safety algorithms and concurrency/recovery rules change only through reviewed Go code plus regression tests; YAML may expose validated choices and limits but cannot replace those algorithms. (`docs/architecture.md`, `docs/concurrency.md`)
+- **Requirement:** a compatibility-breaking declarative change requires a new format boundary and migration plan; silently reinterpreting version 1 is prohibited. (`docs/compatibility.md`)
+- **Requirement:** a release-status change requires a dated readiness review with artifact and platform evidence. Source fixes alone cannot change NO-GO to GO. (`docs/release/PRODUCTION-REVIEW.md`)
+- **Requirement:** when source, this specification, and a specialized guide disagree, stop and resolve all three; do not implement from a historical requirement by default.

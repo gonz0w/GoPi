@@ -1,0 +1,144 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./provider-v1.schema.yaml"
+title: Forge Provider Plugin
+description: Version 1 provider catalog plugin YAML.
+type: object
+x-forge-kind: provider
+x-forge-schema-version: "1.0.0"
+properties:
+  id:
+    type: string
+    minLength: 1
+  name:
+    type: string
+  protocol:
+    type: string
+    description: Registered Go protocol adapter.
+    enum:
+      - openai
+      - mtplx
+  base_url:
+    type: string
+    format: uri
+    description: HTTPS endpoint, or an uncredentialed loopback HTTP endpoint. Userinfo is not allowed; selected credentials are also checked at runtime.
+    oneOf:
+      - pattern: '^https://[^/?#@]+(?:[/?#]|$)'
+      - pattern: '^http://(?:[Ll][Oo][Cc][Aa][Ll][Hh][Oo][Ss][Tt]|127\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})(?:\.(?:25[0-5]|2[0-4][0-9]|1?[0-9]{1,2})){2}|\[::1\])(?::[0-9]+)?(?:[/?#]|$)'
+  ask_base_url:
+    type: boolean
+  docs:
+    type: string
+    format: uri
+  auth:
+    type: array
+    items:
+      $ref: "#/$defs/auth"
+  models:
+    $ref: "#/$defs/models"
+  headers:
+    $ref: "#/$defs/headers"
+required:
+  - id
+allOf:
+  - if:
+      properties:
+        base_url:
+          pattern: '^http://'
+      required:
+        - base_url
+    then:
+      properties:
+        headers:
+          maxProperties: 0
+additionalProperties: false
+$defs:
+  positiveDuration:
+    type: string
+    description: Positive Go duration string such as 30s, 1.5m, or 1h30m.
+    pattern: '^(?=.*[1-9])\+?(?:(?:(?:[0-9]+|[1-9][0-9]*\.[0-9]*)ns)|(?:(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:us|µs|μs|ms|s|m|h)))+$'
+  headers:
+    type: object
+    additionalProperties:
+      type: string
+  auth:
+    type: object
+    properties:
+      id:
+        type: string
+      type:
+        type: string
+        enum:
+          - api_key
+          - env
+          - file_token
+          - command
+      env:
+        type: string
+        minLength: 1
+      prompt:
+        type: string
+        minLength: 1
+      path:
+        type: string
+        minLength: 1
+      json_key:
+        type: string
+      command:
+        type: string
+        minLength: 1
+      timeout:
+        type: string
+      max_output_bytes:
+        type: integer
+        minimum: 1
+      optional:
+        type: boolean
+      headers:
+        $ref: "#/$defs/headers"
+    allOf:
+      - if:
+          properties:
+            type:
+              const: env
+          required:
+            - type
+        then:
+          required:
+            - env
+      - if:
+          properties:
+            type:
+              const: file_token
+          required:
+            - type
+        then:
+          required:
+            - path
+      - if:
+          properties:
+            type:
+              const: command
+          required:
+            - type
+        then:
+          properties:
+            timeout:
+              $ref: "#/$defs/positiveDuration"
+          anyOf:
+            - required:
+                - command
+            - required:
+                - prompt
+    additionalProperties: false
+  models:
+    type: object
+    properties:
+      list:
+        type: string
+      defaults:
+        type: array
+        items:
+          type: string
+          minLength: 1
+        uniqueItems: true
+    additionalProperties: false

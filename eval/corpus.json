@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "name": "tiny-multilanguage-v1",
+  "cases": [
+    {
+      "id": "normalize-user-contract",
+      "task": "Update user normalization consistently across the API and worker.",
+      "token_budget": 128,
+      "relevant_files": [
+        "api/user.go",
+        "worker/normalize.py"
+      ],
+      "relevant_symbols": [
+        {
+          "path": "api/user.go",
+          "name": "NormalizeUser"
+        },
+        {
+          "path": "worker/normalize.py",
+          "name": "normalize_user"
+        }
+      ]
+    },
+    {
+      "id": "render-profile",
+      "task": "Render the normalized user profile in the web client.",
+      "token_budget": 96,
+      "relevant_files": [
+        "api/user.go",
+        "web/profile.ts"
+      ],
+      "relevant_symbols": [
+        {
+          "path": "api/user.go",
+          "name": "User"
+        },
+        {
+          "path": "web/profile.ts",
+          "name": "renderProfile"
+        }
+      ]
+    }
+  ]
+}

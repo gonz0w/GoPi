@@ -1,0 +1,48 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./agent-v1.schema.yaml"
+title: Forge Agent
+description: Version 1 standalone Forge agent YAML.
+type: object
+x-forge-kind: agent
+x-forge-schema-version: "1.0.0"
+properties:
+  model:
+    type: string
+    minLength: 1
+  system_prompt:
+    type: string
+  tools:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    uniqueItems: true
+  policy:
+    type: string
+  sandbox:
+    type: string
+  lifecycle_gated:
+    type: boolean
+    description: Require the persisted lifecycle directive to authorize model writes and commands.
+  temperature:
+    type: number
+    minimum: 0
+  max_tokens:
+    type: integer
+    minimum: 0
+  timeout:
+    type: string
+    description: Go duration string such as 30s or 5m.
+    pattern: "^[0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h)([0-9]+(\\.[0-9]+)?(ns|us|ms|s|m|h))*$"
+  max_turns:
+    type: integer
+    minimum: 1
+  skills:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    uniqueItems: true
+required:
+  - model
+additionalProperties: true

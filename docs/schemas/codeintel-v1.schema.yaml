@@ -1,0 +1,42 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./codeintel-v1.schema.yaml"
+title: Forge Code Intelligence
+description: Version 1 Forge language command configuration YAML.
+type: object
+x-forge-kind: codeintel
+x-forge-schema-version: "1.0.0"
+properties:
+  languages:
+    type: object
+    additionalProperties:
+      $ref: "#/$defs/language"
+required:
+  - languages
+additionalProperties: true
+$defs:
+  argv:
+    type: array
+    minItems: 1
+    items:
+      type: string
+  language:
+    type: object
+    properties:
+      globs:
+        type: array
+        items:
+          type: string
+          minLength: 1
+      outline:
+        type: string
+      outline_cmd:
+        $ref: "#/$defs/argv"
+      format:
+        $ref: "#/$defs/argv"
+      diagnose:
+        $ref: "#/$defs/argv"
+      lsp:
+        type: string
+      ctags_lang:
+        type: string
+    additionalProperties: true

@@ -1,0 +1,14 @@
+id: ollama
+name: Ollama
+protocol: openai
+base_url: http://127.0.0.1:11434/v1
+docs: https://ollama.com
+auth:
+  - id: none
+    type: api_key
+    optional: true
+models:
+  list: /models
+  defaults:
+    - llama3.2
+    - qwen2.5-coder

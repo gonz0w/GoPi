@@ -1,0 +1,5 @@
+id: backlog
+slash: /backlog
+description: View the lifecycle backlog or resume autonomous backlog work
+kind: view
+view: backlog

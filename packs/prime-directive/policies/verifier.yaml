@@ -1,0 +1,25 @@
+tools:
+  allow:
+    - files.read
+    - files.list
+    - files.search
+    - lifecycle.checks
+    - lifecycle.verify
+    - lifecycle.milestone
+filesystem:
+  read:
+    - workspace/**
+  write: []
+commands:
+  deny:
+    - sudo
+    - mount
+    - shutdown
+    - reboot
+    - ssh
+network:
+  default: deny
+  allow:
+    - vuln.go.dev
+limits:
+  runtime_seconds: 600

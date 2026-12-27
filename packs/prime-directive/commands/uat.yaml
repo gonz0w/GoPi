@@ -1,0 +1,8 @@
+id: uat
+slash: /uat
+description: Record legacy human UAT for a persisted milestone state
+kind: workflow
+workflow: uat
+input:
+  decision: "{{args}}"
+next: Inspect /status for the resulting lifecycle directive

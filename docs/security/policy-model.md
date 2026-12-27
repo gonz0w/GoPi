@@ -1,0 +1,156 @@
+# Policy Model
+
+## Decision Path
+
+Every model-requested tool call follows this path:
+
+1. The agent's tool patterns determine which tool specifications the model sees.
+2. The runtime publishes `tool.started`.
+3. The policy engine checks tool deny patterns, then the allow list.
+4. The selected tool performs operation-specific path or command checks.
+5. Command execution uses the selected sandbox.
+
+Tool matching supports exact names, `*`, namespace patterns such as `files.*`,
+and trailing prefix wildcards.
+
+For a known policy, deny wins and the allow list is authoritative. An empty
+allow list denies every tool. Missing and unknown policies fail closed.
+
+## Filesystem
+
+File tools call `CheckPath` with `read` or `write`. Missing policies and empty
+operation allow lists deny access. `workspace` in a configured pattern is
+replaced with the effective workspace. A trailing `/**` allows descendants;
+other patterns use `filepath.Match`.
+
+Configured filesystem lists are allow lists. There is no filesystem deny list.
+
+Path resolution rejects traversal that resolves outside the workspace, absolute
+paths outside the workspace, symlink components, and non-directory ancestors,
+including for not-yet-created targets. A path containing `..` is accepted when
+cleaning it still leaves the target inside the workspace. The returned path
+still has the usual check/open TOCTOU limitation.
+
+## Commands
+
+`shell.exec` checks the command string and then runs it through `sh -c` on Unix
+or `cmd /C` on Windows. Command-deny tokenization is regex-substring-based:
+Forge extracts matches of `[A-Za-z0-9_./-]+`, then compares each complete match
+and its basename against `commands.deny`.
+
+**Limitation:** This is not shell parsing. Quoting, expansion, aliases,
+interpreters, scripts, alternate binaries, and shell syntax can bypass semantic
+intent. Command deny lists are defense in depth, not a complete command policy.
+
+## Prime Directive Lifecycle Authority
+
+`policy.Engine` applies the security checks above. It does not decide which
+Prime Directive transition is current. `planning.DirectiveEngine` derives that
+transition from `.forge/workflow.db` and the caller's run, session, agent, and
+role identity. Both engines must authorize an operation.
+
+For an agent declaring `lifecycle_gated: true`, Runtime Go applies lifecycle
+authorization to tools registered with `EffectMutation` or `EffectCommand`.
+Mutations require a caller-owned unsettled task claim. Command-effect tools are
+allowed during claimed execution or authorized task or milestone verification;
+other effect classes do not trigger this lifecycle gate. Authorization does not
+depend on an agent-name prefix.
+
+Prime Directive verification authority is read-only with respect to product
+files. The stock verifier agent exposes only `files.read`, `files.list`, and
+`files.search`, has no skills that can expand those capabilities, cannot execute
+host commands, and its policy has an empty filesystem write allowlist. Bounded
+role-specific graph nodes, not model-requested verifier calls, record task or
+milestone verification. Verifier authority never grants product writes.
+
+Read-only code-intelligence tools are a separate case. A tool such as
+`code.outline` remains `EffectReadOnly` even when a configured outline parser or
+ctags fallback invokes a command. The command-backed parser still runs through
+the scoped runtime's command policy and sandbox, but the outer read-only tool
+does not acquire the lifecycle command-effect gate.
+
+Prime Directive lifecycle mutations used around model work are graph tool nodes
+with an explicit operational role. The role selects policy and creates a
+non-human operational principal bound to the graph run and root session. Child
+agent runs keep separate runtime/session identities for context isolation.
+Their model-requested tools use that graph-bound operational principal for
+lifecycle authorization. Transactional review states are advanced by bounded,
+role-specific tool nodes rather than inherited human authority.
+
+## Sandboxes and Limits
+
+`local` runs as the Forge OS user in a new process group. Timeout cancellation
+kills the Unix process group. It does not isolate filesystem, network, CPU, or
+memory.
+
+`container` invokes Docker with `--rm -i`, mounts the work directory at
+`/workspace`, disables network by default, and applies configured memory and CPU
+flags when non-zero. Additional execution mounts and environment values are
+passed to Docker by Go code.
+
+Policy runtime, memory, CPU, and default network values flow into execution.
+Docker enforces those limits. Local execution enforces runtime and bounded
+output but cannot isolate network, CPU, or memory. Domain-specific
+`network.allow` entries are not enforced.
+
+Every model-scoped runner performs a final command-policy check before sandbox
+selection, even when the calling tool already checked its configured command.
+Sandbox-start events record command size and SHA-256 metadata rather than the
+raw argument vector.
+
+The built-in local sandbox is named `trusted-local` to make that limitation
+explicit. Command-capable agents must name a sandbox, and an empty sandbox name
+is rejected rather than resolving to the first registered backend.
+
+## MCP
+
+MCP tools are opt-in agent capabilities. The two stable Forge schemas remain
+small; remote tool schemas enter conversation history only through a bounded
+`mcp.discover` result. Direct workflow calls add no MCP schema to model context.
+
+HTTP MCP checks the configured host and redirect hosts through `CheckNetwork`.
+Stdio MCP performs the final command-policy check and starts the configured
+command through the agent-selected sandbox. The bidirectional process retains
+only bounded stderr; protocol stdout is not copied into events. Cancellation
+terminates and reaps local process groups. Container cancellation also removes
+the invocation's named Docker container.
+
+Each operation opens and closes its own MCP session. No MCP process remains
+active between calls. Allowing `mcp.call` authorizes all tools exposed by the
+selected configured server; per-remote-tool policy is not implemented.
+
+## Other Executable Configuration
+
+Provider authentication of type `command`, setup installation commands, and
+background hooks execute outside the model tool policy path. Hooks triggered by
+model writes reuse that tool call's command policy and sandbox. Built-in hooks
+have fixed run names; custom hook `run` values do not execute arbitrary text,
+but provider and setup command fields do.
+
+Project `.forge/codeintel.yaml` executable settings are disabled by default.
+They load only when `security.trust_project_commands: true` is explicitly set.
+
+Project `.forge/checks.yaml` is ignored with a warning unless
+`security.trust_project_commands` is already on. A present trusted malformed
+checks catalog must stop activation, matching the hardening rule that
+security-relevant YAML errors must stop activation and produce diagnostics.
+
+## Hardening Contract
+
+The current private-preview threat model, supported-version policy, and
+accepted-risk register are maintained in the root [Security
+Policy](../../SECURITY.md#threat-and-accepted-risk-register).
+
+- Missing or unknown policies must fail closed for all operation checks.
+- Agents that expose tools must name a policy whose allow list covers every
+  exposed tool pattern.
+- Canonical path checks must account for symlinks and enforce a workspace or
+  explicitly approved root even when patterns are configured.
+- Command authorization must operate on the actual execution specification, not
+  only a shell string.
+- Network and resource policy must be enforced or rejected as unsupported.
+- Local execution must be labeled `trusted-local`, never represented as
+  isolation.
+- Security-relevant YAML errors must stop activation and produce diagnostics.
+- Safety algorithms and invariants remain Go code; YAML only supplies policy
+  data.

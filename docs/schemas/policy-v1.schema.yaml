@@ -1,0 +1,72 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./policy-v1.schema.yaml"
+title: Forge Policy
+description: Version 1 standalone Forge policy YAML.
+type: object
+x-forge-kind: policy
+x-forge-schema-version: "1.0.0"
+properties:
+  tools:
+    $ref: "#/$defs/toolRules"
+  filesystem:
+    $ref: "#/$defs/filesystemRules"
+  commands:
+    $ref: "#/$defs/commandRules"
+  network:
+    $ref: "#/$defs/networkRules"
+  limits:
+    $ref: "#/$defs/limits"
+additionalProperties: true
+$defs:
+  stringList:
+    type: array
+    items:
+      type: string
+      minLength: 1
+    uniqueItems: true
+  toolRules:
+    type: object
+    properties:
+      allow:
+        $ref: "#/$defs/stringList"
+      deny:
+        $ref: "#/$defs/stringList"
+    additionalProperties: true
+  filesystemRules:
+    type: object
+    properties:
+      read:
+        $ref: "#/$defs/stringList"
+      write:
+        $ref: "#/$defs/stringList"
+    additionalProperties: true
+  commandRules:
+    type: object
+    properties:
+      deny:
+        $ref: "#/$defs/stringList"
+    additionalProperties: true
+  networkRules:
+    type: object
+    properties:
+      default:
+        type: string
+        enum:
+          - allow
+          - deny
+      allow:
+        $ref: "#/$defs/stringList"
+    additionalProperties: true
+  limits:
+    type: object
+    properties:
+      runtime_seconds:
+        type: integer
+        minimum: 0
+      memory_mb:
+        type: integer
+        minimum: 0
+      cpu:
+        type: number
+        minimum: 0
+    additionalProperties: true

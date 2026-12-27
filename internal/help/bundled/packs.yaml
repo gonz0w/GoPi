@@ -1,0 +1,17 @@
+id: packs
+title: Packs
+summary: YAML bundles for agents, skills, commands, views, help
+body: |
+  A pack is a folder with pack.yaml plus optional:
+    agents/  skills/  policies/  commands/  views/
+    workflows/  help/  statusbar.yaml
+
+  Pack assets install to ~/.forge/packs (leave those files alone).
+  Project lifecycle data lives in .forge/workflow.db.
+  Runtime session data uses ~/.forge/forge.db.
+
+  Commands become slash commands. Views become centered dialogs.
+  Help YAML in help/ is merged into /help.
+  statusbar.yaml appends or overrides bar segments by id.
+
+  Example: /status  /execute  /setup

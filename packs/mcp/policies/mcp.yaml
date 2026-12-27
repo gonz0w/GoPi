@@ -1,0 +1,21 @@
+tools:
+  allow:
+    - mcp.discover
+    - mcp.call
+filesystem:
+  read:
+    - workspace/**
+  write: []
+commands:
+  deny:
+    - sudo
+    - mount
+    - shutdown
+    - reboot
+    - ssh
+network:
+  default: deny
+limits:
+  runtime_seconds: 120
+  memory_mb: 1024
+  cpu: 2

@@ -1,0 +1,12 @@
+id: milestone
+slash: /milestone
+description: View milestones or manually re-enter milestone work
+kind: view
+view: milestone
+subs:
+  resolve:
+    type: action
+    action: resolve
+  cancel:
+    type: action
+    action: cancel

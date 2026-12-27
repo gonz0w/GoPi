@@ -1,0 +1,31 @@
+id: hooks
+title: Hooks
+summary: Named local programs after write / before do / after prove
+body: |
+  Not pack-specific. Capabilities, not raw shell.
+
+  Default:
+    after_write  → format
+    after_prove  → diagnose
+    before_do    → dirty_check
+
+  Override with ~/.forge/hooks.yaml or .forge/hooks.yaml
+  (replace the whole list):
+
+    hooks:
+      - on: after_write
+        match: "*.go"
+        run: format
+      - on: after_write
+        match: "*"
+        run: secrets
+      - on: after_prove
+        run: diagnose
+      - on: before_do
+        run: dirty_check
+
+  run: format | diagnose | dirty_check | secrets
+  format/diagnose use codeintel.yaml per language.
+
+  pgup/pgdown or ctrl+u/d scroll the transcript.
+  up/down on an empty prompt is input history.

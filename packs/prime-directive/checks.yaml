@@ -1,0 +1,20 @@
+checks:
+  - id: gofmt
+    argv: ["make", "check-format"]
+    stage: both
+  - id: vet
+    argv: ["go", "vet", "./..."]
+    stage: both
+  - id: test
+    argv: ["go", "test", "-count=1", "./..."]
+    stage: verify
+  - id: govulncheck
+    argv: ["govulncheck", "./..."]
+    stage: verify
+    hosts: ["vuln.go.dev"]
+  - id: review
+    argv: ["staticcheck", "./..."]
+    stage: verify
+  - id: gosec
+    argv: ["gosec", "./..."]
+    stage: verify

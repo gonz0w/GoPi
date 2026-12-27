@@ -1,0 +1,33 @@
+id: statusbar
+title: Status bar
+summary: Bottom bar tokens, layout, and pack extensions
+body: |
+  The status bar is the line at the bottom of the window (when the
+  layout includes a statusbar pane).
+
+  Default file (bundled) plus overlays:
+    ~/.forge/statusbar.yaml
+    .forge/statusbar.yaml
+    packs/<id>/statusbar.yaml
+
+  Each segment:
+    id: model
+    text: "{{model}}"
+    style: prompt      # may contain tokens such as {{notice.style}}
+    align: left        # left, center, or right
+    hide_on_compact: false
+
+  Bar options:
+    font_size: 12
+    padding: 16
+
+  Set replace: true in ~/.forge/statusbar.yaml to ignore the default
+  and define your own segments from scratch.
+
+  Tokens ({{dot.path}}):
+    {{model}} {{provider}} {{agent}} {{session}}
+    {{tokens}} {{turn}} {{status}} {{status_style}}
+    {{notice.text}} {{notice.tone}} {{notice.style}}
+    {{theme}} {{layout}} {{workspace}} {{project}} {{error}}
+
+  Window geometry is a separate YAML family — see /help layouts.

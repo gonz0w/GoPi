@@ -1,0 +1,103 @@
+# User Interface
+
+Forge's desktop interface is a Gio application. YAML controls visual tokens,
+pane geometry, status-bar segments, and command metadata. Go owns focus,
+interaction state, animation, validation, persistence, and command execution.
+
+## Commands and Composer
+
+Type `/` in an empty composer to open inline command completion. `Cmd-K` opens
+the searchable command palette. Both surfaces use the same catalog of built-in
+and pack commands. Descriptions, aliases, shortcuts, and busy-state rules do
+not drift. Command names are case-insensitive. Quoted arguments are supported.
+A prompt beginning with a literal slash can be sent by prefixing it with `//`.
+
+`Enter` submits. `Shift-Enter` inserts a newline. `Esc` closes the active
+top-level completion or dialog. In a nested Help topic or Details drill-down,
+`Esc` is Back. It returns to the Help list or originating view. Composer history
+preserves the unfinished draft while moving through previous entries. While a
+run is active, unsafe commands are disabled. Cancellation and exit remain
+available.
+
+## Conversation
+
+The transcript groups model output into stable user, assistant, reasoning, and
+workflow sections. Operational tool work is summarized by the finalized agent
+turn and retained in Activity. Completed assistant output renders headings,
+paragraphs, lists, block quotes, links, inline code text, and fenced code
+blocks. Unsupported Markdown degrades to readable text. Code blocks and
+transcript sections expose copy controls.
+
+Assistant and reasoning sections stay expanded below their configured line
+thresholds and can collapse automatically when complete. Bundled layouts use
+35 lines for each section type and auto-collapse longer reasoning. `Show more`
+and `Show less` change local presentation only. Collapse state is not persisted.
+
+While a model response is streaming, Forge buffers its Markdown and shows one
+compact activity row instead of unformatted partial text. The completed response
+then appears through the Markdown renderer. Streaming does not force the
+viewport to the bottom after the user scrolls away. `Jump to latest` restores
+follow mode. The Stop control and activity row animate in full-motion themes.
+They remain static in reduced or disabled motion modes.
+
+## Sessions
+
+The sidebar lists root sessions with pinned sessions first, then most recently
+updated sessions. Search matches session titles and conversation-derived
+fallback titles. A session action menu supports rename, pin or unpin, and
+deletion. Deletion requires the exact displayed title and recursively removes
+child sessions and their persisted data.
+
+The same actions are available through `/rename`, `/pin`, `/unpin`, and
+`/delete`. If the active session is deleted, Forge selects the first remaining
+ordered session or creates a new one.
+
+## Themes, Layouts, and Motion
+
+Themes define semantic colors, radii, spacing, density, and motion. Layouts
+define panes and conversation, sidebar, and responsive options. Invalid custom
+files are skipped with source-aware diagnostics while bundled defaults remain
+available. `/reload-ui` reloads themes, layouts, and the status bar without
+restarting Forge. If the active custom theme or layout becomes invalid, its
+last valid in-memory value remains active. The refreshed catalog is still
+made available.
+
+The status bar is layout-controlled and renders inside the space assigned to its
+YAML node. Its configurable left, center, and right segments can show stable
+context, current activity, and transient notices. Theme, layout, model,
+connection, session, copy, cancellation, and other interface feedback stays out
+of the conversation transcript. Notice colors use the theme's info, success,
+warning, and error awareness tokens.
+
+Graph lifecycle events update current activity without occupying conversation
+space. Meaningful workflow outcomes remain in Conversation. Low-level graph,
+policy, model, sandbox, and tool phases remain in Activity.
+
+## Inspector
+
+The inspector has Activity and Project modes. Activity presents one logical row
+per operation. Graph-node, policy, tool, and sandbox phases are correlated into
+the same item. Selecting a row opens its Details drill-down. Back to activity
+returns to the previous list position.
+
+Details shows identity and timing once, meaningful output when present, the
+operation timeline, and remaining structured fields without repeating output or
+metadata. Complete JSON uses the active theme's code surface, monospace
+indentation, syntax colors, and a dedicated Copy JSON action.
+
+At widths below `responsive.compact_breakpoint`, sidebar and inspector panes
+are omitted so the conversation and composer retain usable space. Bundled
+themes use short opacity and offset transitions for newly opened overlays and
+new transcript sections. `motion.mode: reduced` and `motion.mode: none` bypass
+those transitions.
+
+See `themes/README.txt`, `layouts/README.txt`, and the schemas under
+`docs/schemas/` for the customization fields and search paths.
+
+## Current Limits
+
+- The desktop interface is optimized for macOS keyboard conventions.
+- Tables, images, and executable HTML are not rich-rendered.
+- Per-section collapse state is not persisted between launches.
+- Compact mode hides sidebar and inspector panes rather than presenting them as
+  temporary drawers.

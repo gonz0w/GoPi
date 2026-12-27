@@ -1,0 +1,144 @@
+id: default
+name: Default
+semantic:
+  surfaces:
+    base: "#151412"
+    sunken: "#11100F"
+    raised: "#1D1B18"
+    overlay: "#25221E"
+    border: "#34302A"
+  text:
+    primary: "#E8E3D8"
+    secondary: "#B7AFA1"
+    muted: "#827A70"
+    accent: "#91B39A"
+    inverse: "#151412"
+  focus:
+    ring: "#8FAFC7"
+  selection:
+    fg: "#F2EEE5"
+    bg: "#3B4A50"
+  code:
+    fg: "#D8D1C5"
+    bg: "#11100F"
+    border: "#302C27"
+  tool:
+    fg: "#E3D4B5"
+    bg: "#211D17"
+    border: "#51432E"
+  awareness:
+    info: "#8FAFC7"
+    success: "#91B39A"
+    warning: "#C7A66A"
+    error: "#E2A19B"
+  radii:
+    small: 4
+    medium: 8
+    large: 12
+  spacing:
+    xs: 4
+    small: 8
+    medium: 12
+    large: 16
+    xl: 24
+  density:
+    mode: comfortable
+    control_height: 36
+    row_height: 32
+motion:
+  mode: full
+  fast_ms: 100
+  normal_ms: 180
+  easing: ease-out
+title:
+  fg: "#E8E3D8"
+  bold: true
+meta:
+  fg: "#827A70"
+  faint: true
+status:
+  fg: "#B7AFA1"
+error_bar:
+  fg: "#F87171"
+prompt:
+  fg: "#8FAFC7"
+help:
+  fg: "#827A70"
+  faint: true
+user:
+  prefix: "You"
+  fg: "#E8E3D8"
+  prefix_fg: "#8FAFC7"
+  border: "#6F8FA8"
+assistant:
+  prefix: "Forge"
+  fg: "#E8E3D8"
+  prefix_fg: "#91B39A"
+  border: "#718F79"
+thinking:
+  prefix: "thinking"
+  fg: "#AA98B5"
+  prefix_fg: "#9681A3"
+  border: "#76657F"
+  italic: true
+  faint: true
+tool:
+  prefix: "tool"
+  fg: "#C7A66A"
+  prefix_fg: "#B28E50"
+  border: "#876B3E"
+tool_output:
+  fg: "#A59D91"
+  prefix_fg: "#827A70"
+  border: "#514C45"
+error:
+  prefix: "error"
+  fg: "#E2A19B"
+  prefix_fg: "#D98A83"
+  border: "#A76560"
+system:
+  fg: "#827A70"
+  faint: true
+graph:
+  prefix: "graph"
+  fg: "#9ABDB7"
+  prefix_fg: "#86AAA4"
+  border: "#668783"
+modal:
+  fg: "#E8E3D8"
+  bg: "#25221E"
+  border: "#718F79"
+modal_title:
+  fg: "#91B39A"
+  bold: true
+modal_selected:
+  fg: "#151412"
+  bg: "#91B39A"
+  bold: true
+modal_item:
+  fg: "#E8E3D8"
+modal_muted:
+  fg: "#827A70"
+  faint: true
+statusbar:
+  fg: "#C9C1B4"
+  bg: "#25221E"
+statusbar_sep:
+  fg: "#625B52"
+  bg: "#25221E"
+window:
+  bg: "#151412"
+  fg: "#E8E3D8"
+sidebar:
+  bg: "#1D1B18"
+  fg: "#E8E3D8"
+  border: "#34302A"
+header:
+  bg: "#1D1B18"
+  fg: "#E8E3D8"
+composer:
+  bg: "#1D1B18"
+  fg: "#E8E3D8"
+  border: "#34302A"
+divider:
+  fg: "#34302A"

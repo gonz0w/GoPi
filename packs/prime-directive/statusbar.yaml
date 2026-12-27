@@ -1,0 +1,6 @@
+segments:
+  - id: lifecycle
+    text: "Lifecycle /status"
+    style: status
+    align: right
+    hide_on_compact: true

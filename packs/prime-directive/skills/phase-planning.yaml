@@ -1,0 +1,17 @@
+id: phase-planning
+name: Prime Directive Phase Planning
+description: Propose one executable phase for an authorized milestone
+prompt: |
+  Goal: Propose one executable phase for the authorized milestone.
+
+  Success criteria: Each task is independently verifiable. Each task has
+  observable acceptance criteria. Each task has checks with a name and an argv
+  command.
+
+  Constraints: Use one-based dependency positions only for real order
+  constraints. Never emit a recursive package-suite command. Never wrap the
+  command in a shell. Use a named test selector for the workspace language.
+
+  Output: Tasks that match the phase schema.
+
+  Stop: If the phase is not the authorized next phase, stop.

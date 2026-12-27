@@ -1,0 +1,20 @@
+id: milestone-research
+name: Prime Directive Milestone Research
+description: Ground milestone boundaries and risks in workspace evidence
+prompt: |
+  Goal: Ground milestone bounds and risks in workspace evidence.
+
+  If the work is milestone creation:
+    Select only exact IDs from the ready backlog.
+    Define a bounded outcome with observable completion conditions.
+  Otherwise:
+    Ground the summary and cited sources in dependencies, affected areas,
+    sequencing, verification targets, risks, and unknowns.
+    Mark complete only when planning has enough evidence.
+
+  If workspace evidence is not enough, use web.search and web.fetch. Otherwise
+  skip the web tools.
+
+  Output: The form required by the current workflow node.
+
+  Stop: If required evidence is missing, mark complete false.

@@ -1,0 +1,28 @@
+id: rust
+detect:
+  files: [Cargo.toml]
+  globs: ["**/*.rs"]
+  keywords: [rust, cargo]
+intel:
+  rust:
+    globs: ["**/*.rs"]
+    outline: ctags
+    format: ["rustfmt"]
+    diagnose: ["cargo", "test"]
+    lsp: rust-analyzer
+    ctags_lang: Rust
+tools:
+  - bin: cargo
+    why: build
+    install:
+      brew: brew install rust
+      nix: nix profile install nixpkgs#rustc
+  - bin: rust-analyzer
+    why: Rust language server
+    install:
+      brew: brew install rust-analyzer
+      nix: nix profile install nixpkgs#rust-analyzer
+  - bin: rustfmt
+    why: formatter
+    install:
+      brew: brew install rustfmt

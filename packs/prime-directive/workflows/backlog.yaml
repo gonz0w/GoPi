@@ -1,0 +1,97 @@
+name: backlog
+
+state:
+  args:
+    type: string
+    default: ""
+
+nodes:
+  backlog-status:
+    type: tool
+    tool: lifecycle.status
+    input:
+      projection: work
+
+  backlog-route:
+    type: router
+
+  backlog-curate:
+    type: agent
+    agent: backlog-curator
+    output:
+      name: backlog_draft
+      repair_attempts: 1
+      schema:
+        type: object
+        additionalProperties: false
+        required: [backlog_input]
+        properties:
+          backlog_input:
+            type: object
+            additionalProperties: false
+            required: [items]
+            properties:
+              items:
+                type: array
+                minItems: 1
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [title, notes, area]
+                  properties:
+                    title:
+                      type: string
+                      minLength: 1
+                    notes:
+                      type: string
+                    area:
+                      type: string
+                      minLength: 1
+    prompt: |
+      Goal: Draft the project backlog from the reviewed project material.
+
+      Existing backlog:
+      {{state.backlog}}
+
+      User input:
+      {{state.args}}
+
+      The frozen pack is the neighborhood.
+      Use files and code tools for live bodies.
+      Do not duplicate the existing backlog.
+
+  backlog-draft:
+    type: tool
+    tool: lifecycle.backlog
+    input:
+      action: draft
+      items: "{{state.backlog_input.items}}"
+
+  backlog-approve:
+    type: tool
+    agent: backlog-curator
+    tool: lifecycle.backlog
+    input:
+      action: approve
+      batch_id: "{{state.next_action.batch_id}}"
+
+edges:
+  - from: START
+    to: backlog-status
+  - from: backlog-status
+    to: backlog-route
+  - from: backlog-curate
+    to: backlog-draft
+  - from: backlog-draft
+    to: END
+  - from: backlog-approve
+    to: END
+
+routes:
+  backlog-route:
+    - when: state.next_action.kind == "draft_backlog"
+      to: backlog-curate
+    - when: state.next_action.kind == "approve_backlog"
+      to: backlog-approve
+    - otherwise:
+        to: END

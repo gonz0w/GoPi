@@ -1,0 +1,143 @@
+id: midnight
+name: Midnight
+semantic:
+  surfaces:
+    base: "#100F0E"
+    sunken: "#0C0B0A"
+    raised: "#181614"
+    overlay: "#211E1B"
+    border: "#302B26"
+  text:
+    primary: "#EAE4D9"
+    secondary: "#B9B0A3"
+    muted: "#766F67"
+    accent: "#8EAAA0"
+    inverse: "#100F0E"
+  focus:
+    ring: "#859FAF"
+  selection:
+    fg: "#F2ECE2"
+    bg: "#344249"
+  code:
+    fg: "#D9D1C5"
+    bg: "#0C0B0A"
+    border: "#2A2622"
+  tool:
+    fg: "#D7C59D"
+    bg: "#1D1913"
+    border: "#4A3E2B"
+  awareness:
+    info: "#859FAF"
+    success: "#8EAAA0"
+    warning: "#C8AD76"
+    error: "#FB7185"
+  radii:
+    small: 4
+    medium: 8
+    large: 12
+  spacing:
+    xs: 4
+    small: 8
+    medium: 12
+    large: 16
+    xl: 24
+  density:
+    mode: compact
+    control_height: 34
+    row_height: 30
+motion:
+  mode: full
+  fast_ms: 90
+  normal_ms: 160
+  easing: ease-out
+title:
+  fg: "#D7CFC3"
+  bold: true
+meta:
+  fg: "#766F67"
+  faint: true
+status:
+  fg: "#B9B0A3"
+error_bar:
+  fg: "#FB7185"
+prompt:
+  fg: "#859FAF"
+help:
+  fg: "#766F67"
+  faint: true
+user:
+  prefix: "You"
+  fg: "#EAE4D9"
+  prefix_fg: "#859FAF"
+  border: "#647D8C"
+assistant:
+  prefix: "Forge"
+  fg: "#EAE4D9"
+  prefix_fg: "#8EAAA0"
+  border: "#6C877E"
+thinking:
+  prefix: "thinking"
+  fg: "#A99BB2"
+  prefix_fg: "#93849D"
+  border: "#716477"
+  italic: true
+  faint: true
+tool:
+  prefix: "tool"
+  fg: "#C8AD76"
+  prefix_fg: "#AD915C"
+  border: "#806A43"
+tool_output:
+  fg: "#A69D91"
+  border: "#4C4741"
+error:
+  prefix: "error"
+  fg: "#FDA4AF"
+  prefix_fg: "#FB7185"
+  border: "#F43F5E"
+system:
+  fg: "#766F67"
+  faint: true
+graph:
+  prefix: "graph"
+  fg: "#97B5AE"
+  prefix_fg: "#7F9F97"
+  border: "#617E77"
+modal:
+  fg: "#EAE4D9"
+  bg: "#211E1B"
+  border: "#6C877E"
+modal_title:
+  fg: "#8EAAA0"
+  bold: true
+modal_selected:
+  fg: "#100F0E"
+  bg: "#8EAAA0"
+  bold: true
+modal_item:
+  fg: "#EAE4D9"
+modal_muted:
+  fg: "#766F67"
+  faint: true
+statusbar:
+  fg: "#C8BFB2"
+  bg: "#211E1B"
+statusbar_sep:
+  fg: "#5D554D"
+  bg: "#211E1B"
+window:
+  bg: "#100F0E"
+  fg: "#EAE4D9"
+sidebar:
+  bg: "#181614"
+  fg: "#EAE4D9"
+  border: "#302B26"
+header:
+  bg: "#181614"
+  fg: "#D7CFC3"
+composer:
+  bg: "#181614"
+  fg: "#EAE4D9"
+  border: "#302B26"
+divider:
+  fg: "#302B26"

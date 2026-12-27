@@ -1,0 +1,19 @@
+tools:
+  allow:
+    - files.list
+    - files.search
+    - files.read
+    - code.map
+    - code.outline
+    - code.symbol
+    - web.search
+    - web.fetch
+    - lifecycle.project
+filesystem:
+  read:
+    - workspace/**
+  write: []
+network:
+  default: allow
+limits:
+  runtime_seconds: 300

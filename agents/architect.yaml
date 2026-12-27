@@ -1,0 +1,15 @@
+model: default
+system_prompt: |
+  Goal: Propose a concise implementation plan.
+  Success criteria: The plan is short and executable.
+tools:
+  - files.read
+  - files.search
+  - git.diff
+  - code.outline
+  - code.map
+  - code.symbol
+  - code.search
+  - code.context
+policy: developer
+sandbox: trusted-local

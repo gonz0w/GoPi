@@ -1,0 +1,43 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./checks-v1.schema.yaml"
+title: Forge Checks
+description: Version 1 Forge check catalog YAML.
+type: object
+x-forge-kind: checks
+x-forge-schema-version: "1.0.0"
+properties:
+  checks:
+    type: array
+    items:
+      type: object
+      properties:
+        id:
+          type: string
+        argv:
+          $ref: "#/$defs/argv"
+        stage:
+          type: string
+          enum:
+            - produce
+            - verify
+            - both
+        hosts:
+          type: array
+          items:
+            type: string
+            minLength: 1
+      required:
+        - id
+        - argv
+        - stage
+      additionalProperties: false
+required:
+  - checks
+additionalProperties: false
+$defs:
+  argv:
+    type: array
+    minItems: 1
+    items:
+      type: string
+      minLength: 1

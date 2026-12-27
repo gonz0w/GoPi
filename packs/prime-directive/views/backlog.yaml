@@ -1,0 +1,25 @@
+id: backlog
+title: Prime Directive Backlog
+intro: "enter detail · d resume autonomous backlog work"
+empty: "No backlog items. Press d only when /status reports draft_backlog."
+modal:
+  width: 76%
+  height: 74%
+  align: center
+source:
+  type: planning
+  entity: backlog
+  id_field: id
+  title: "{{priority}}. {{title}}"
+  subtitle: "{{status}}  {{id}}"
+  sort: priority
+id_prefix: bl
+actions:
+  - id: open
+    key: enter
+    type: detail
+  - id: draft
+    key: d
+    type: workflow
+    workflow: backlog
+    next: Inspect /status before another operation

@@ -1,0 +1,17 @@
+model: default
+system_prompt: Ground the requested milestone proposal or research in evidence without editing files or calling lifecycle tools.
+skills:
+  - milestone-research
+  - technical-prose
+tools:
+  - files.list
+  - files.search
+  - files.read
+  - code.map
+  - code.outline
+  - code.symbol
+  - web.search
+  - web.fetch
+policy: milestone-researcher
+sandbox: trusted-local
+max_turns: 10

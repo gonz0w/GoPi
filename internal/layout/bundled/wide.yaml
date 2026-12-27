@@ -1,0 +1,53 @@
+id: wide
+name: Wide
+description: Sessions, conversation, and inspector
+conversation:
+  max_width: 1040
+  padding: 28
+  message_gap: 16
+  show_graph_events: false
+  auto_collapse_reasoning: true
+  auto_collapse_tools: true
+  assistant_line_threshold: 35
+  tool_line_threshold: 35
+  reasoning_line_threshold: 35
+  preview_lines: 4
+responsive:
+  compact_breakpoint: 780
+  wide_breakpoint: 1280
+sidebar:
+  default_width: 232
+  min_width: 180
+  max_width: 400
+  collapsible: true
+  default_open: true
+  overlay_on_compact: true
+root:
+  type: column
+  children:
+    - type: header
+      height: 52
+    - type: row
+      grow: 1
+      children:
+        - type: sidebar
+          id: sessions
+          width: 232
+          min: 180
+          max: 400
+          split: true
+        - type: column
+          grow: 1
+          children:
+            - type: conversation
+              grow: 1
+            - type: composer
+              height: 96
+            - type: statusbar
+              height: 32
+        - type: inspector
+          id: tools
+          width: 268
+          min: 200
+          max: 420
+          split: true

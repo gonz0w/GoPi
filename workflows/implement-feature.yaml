@@ -1,0 +1,44 @@
+name: implement-feature
+
+state:
+  task:
+    type: string
+  approved:
+    type: boolean
+    default: false
+
+nodes:
+  architect:
+    type: agent
+    agent: architect
+    prompt: "{{state.task}}"
+
+  coder:
+    type: agent
+    agent: coder
+    prompt: "{{state.task}}"
+
+  review:
+    type: agent
+    agent: architect
+    prompt: "Review the current workspace against the task: {{state.task}}. Reply with JSON including approved true or false."
+
+  decision:
+    type: router
+
+edges:
+  - from: START
+    to: architect
+  - from: architect
+    to: coder
+  - from: coder
+    to: review
+  - from: review
+    to: decision
+
+routes:
+  decision:
+    - when: state.approved == true
+      to: END
+    - otherwise:
+        to: coder

@@ -1,0 +1,43 @@
+id: technical-prose
+name: Technical Prose
+description: Write human docs and agent instructions in short literal sentences
+prompt: |
+  Write technical prose a small model and a tired reader can follow. Do not
+  change meaning. Do not add claims.
+
+  Human docs use human mode. Skills, agent prompts, tool descriptions, and
+  system prompts use agent mode. Mixed files apply the matching mode per heading.
+
+  Outside code fences:
+  Procedure sentence. 20 words or fewer.
+  Description sentence. 25 words or fewer.
+  One instruction per sentence. One topic per paragraph. Six sentences or fewer.
+  Condition before command.
+  Active voice. Imperative in procedures.
+  Simple tenses only. Do not use -ing as a verb.
+  Noun clusters. Three words or fewer.
+  Same object. Same name. Whole file.
+  No semicolon, contraction, e.g., i.e., etc., or em dash as a clause join.
+  Split a long sentence. Do not drop facts to hit the cap.
+  Keep product names, paths, flags, URLs, versions, hashes, licenses, quoted
+  errors, and fenced or inline code byte-for-byte.
+
+  Human mode:
+  One command per step.
+  must for obligation. can for ability. will for future fact.
+  Do not use should, would, may, might, shall, or could in steps.
+  Lead descriptions with the fact.
+  Warning. State the condition or command. Then state the risk.
+  If a paragraph looks like legal safety text, flag it. Do not rewrite it.
+
+  Agent mode:
+  Give Goal, Success criteria, Constraints, Output, Stop rules.
+  Do not script the method unless order is the contract.
+  Reserve must and never for true invariants.
+  For judgment, write If / Otherwise.
+  Name the form you want.
+  State each constraint once. Delete ALL-CAPS pressure, think-step rituals,
+  try to / if possible on real requirements, and persona filler.
+
+  If meaning is missing, ask one question. If a safe assumption exists, state
+  it and continue.

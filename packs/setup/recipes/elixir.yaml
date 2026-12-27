@@ -1,0 +1,29 @@
+id: elixir
+detect:
+  files: [mix.exs]
+  globs: ["**/*.ex", "**/*.exs"]
+  keywords: [elixir, phoenix]
+intel:
+  elixir:
+    globs: ["**/*.ex", "**/*.exs"]
+    outline: ctags
+    format: ["mix", "format"]
+    diagnose: ["mix", "test"]
+    lsp: elixir-ls
+    ctags_lang: Elixir
+tools:
+  - bin: elixir
+    why: runtime
+    install:
+      brew: brew install elixir
+      apt: sudo apt-get install -y elixir
+      nix: nix profile install nixpkgs#elixir
+  - bin: mix
+    why: build
+    install:
+      brew: brew install elixir
+  - bin: ctags
+    why: outline
+    install:
+      brew: brew install universal-ctags
+      apt: sudo apt-get install -y universal-ctags

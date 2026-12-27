@@ -1,0 +1,125 @@
+# Hermetic Evaluation
+
+## Repository Context
+
+`corpus.json` is the minimal versioned corpus for relevant-file and
+relevant-symbol recall. Paths are relative to `testdata/tiny`. Each case
+sets the token budget that every context strategy must enforce. The fixture is
+deliberately small. It proves the evaluation contract, not representative
+repository quality.
+
+Adapters call `eval.Evaluate` from `forge/internal/eval` and return the files,
+symbols, and token count present in their selected context. The adapter owns the
+token counter so it matches the implementation under test. Evaluation rejects
+over-budget selections and emits sorted JSON with a content-derived
+`determinism_hash` through `eval.MarshalReport`.
+
+Use `eval.Compare` to run multiple adapters against one normalized corpus:
+
+```go
+report, err := eval.Compare(ctx, corpus, []eval.ContextStrategy{
+    {Name: "dumped", Retrieve: dumped},
+    {Name: "packed", Retrieve: packed},
+    {Name: "packed-cards", Retrieve: packedCards},
+    {Name: "packed+skill", Retrieve: packedSkill},
+    {Name: "react", Retrieve: react},
+})
+raw, err := eval.MarshalComparison(report)
+```
+
+Strategies run in sorted name order. Each receives the same sorted cases and
+the same case-specific budget. Reports contain micro-averaged file and symbol
+recall, per-case token use and selections, and canonical hashes. Adapters must
+freeze the repository revision and use one token-counting method across all
+strategies. Do not compare selections produced with different budgets or
+tokenizers.
+
+The locked strategy names are `dumped`, `packed`, `packed-cards`,
+`packed+skill`, and `react`. `packed-cards` is locate Selection of paths and
+symbols at budget. It is not freeze snippet cards. `react` is a synthetic
+fixture scan. It is not `executor.yaml` tools.
+
+This hermetic Compare does not assert packed file-recall beats dumped.
+
+The operator hermetic path is `go test -count=1 ./internal/eval`. There is no
+`forge eval` CLI.
+
+## Workflow Results
+
+Real workflow quality requires a model and cannot be a hermetic CI dependency.
+`eval.WorkflowResult` is the versioned, provider-neutral result schema for
+collecting those runs outside CI and scoring the saved observations later. A
+JSON observation has this shape:
+
+```json
+{
+  "schema_version": 1,
+  "id": "normalize-user-contract/ranked/01",
+  "strategy": "ranked",
+  "completed": true,
+  "tool_calls": [
+    {"name": "code.search", "advertised": true, "outcome": "valid"}
+  ],
+  "repair_count": 0,
+  "turns": 2,
+  "input_tokens": 8120,
+  "cached_input_tokens": 3900,
+  "duration_ms": 2840,
+  "ttft_ms": 146,
+  "context_overflow": false
+}
+```
+
+`completed` is the evaluator's task-success oracle, not merely a process exit.
+A tool-call outcome is `invalid` only when the call is malformed or rejected.
+A valid call whose implementation fails remains `valid`. `advertised` records
+whether the named tool appeared on that call's model request, which matters when
+repair turns disable tools. `repair_count` is the number of extra
+structured-output attempts. Omit `ttft_ms` when no first token timestamp was
+observed. Cached input is a subset of input tokens.
+
+`eval.ScoreWorkflowResults` validates observations, groups them by strategy,
+and returns sorted aggregate metrics:
+
+- workflow-completion and context-overflow rates
+- invalid and unadvertised call rates over all model-requested tool calls
+- total and mean turns, tool calls, repairs, input tokens, cached input tokens,
+  duration, and TTFT
+- cached-input ratio over provider-reported input tokens
+
+Keep corpus revision, model artifact, prompt, tool schemas, token budget,
+sampling parameters, and trial count fixed when comparing results. Check saved
+results into a benchmark artifact only when they are reproducible. CI must
+exercise parsing/scoring with fixtures and must not call a live model.
+
+Live scores are extra-CI. Call `eval.ScoreLive` on collected observations.
+
+Empty observations, a missing file, or a decode error is `not-run`.
+`PackedWins` is false. `SkillAttach` is false.
+
+Missing live work is not a packed win. It does not attach a new skill body.
+
+## Populating From MTPLX
+
+An external MTPLX benchmark harness can subscribe to the event bus before each
+run and then serialize `WorkflowResult`:
+
+| Result field | Event or evaluator source |
+| --- | --- |
+| `completed` | Expected-output checks plus `graph.completed` or an `agent.completed` status of `complete` |
+| `turns` | Count `model.request.completed` events for the evaluated run tree |
+| `tool_calls` | Deduplicate `model.tool_call` by call ID, or use `tool.started`; classify malformed/rejected calls and compare each with the tools on its matching request |
+| `repair_count` | Extra structured-output agent attempts for a node, derived from the workflow specification and run tree |
+| token fields | Sum `provider_usage.input_tokens` and `provider_usage.cached_input_tokens` from `model.request.completed` |
+| `duration_ms` | Wall time around the workflow, or first start to terminal completion/error event |
+| `ttft_ms` | First live `model.text.delta` or `model.reasoning.delta` timestamp minus its `model.request.started` timestamp |
+| `context_overflow` | Terminal error classified as Forge `context_overflow` or the equivalent server rejection |
+
+Persisted events intentionally omit text/reasoning deltas, so TTFT collection
+requires a live subscriber. Events are observability data rather than a stable
+public schema. Keep the conversion in the benchmark harness and store only the
+portable result. See [MTPLX Server Tuning](../docs/operations/mtplx-tuning.md)
+for controlled server experiments.
+
+The hermetic scaffold performs no network access and uses only the Go standard
+library.

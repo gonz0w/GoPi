@@ -1,0 +1,17 @@
+model: default
+system_prompt: Ground the approved brief in workspace evidence without editing files or calling lifecycle tools.
+skills:
+  - project-research
+  - technical-prose
+tools:
+  - files.list
+  - files.search
+  - files.read
+  - code.map
+  - code.outline
+  - code.symbol
+  - web.search
+  - web.fetch
+policy: project-researcher
+sandbox: trusted-local
+max_turns: 10

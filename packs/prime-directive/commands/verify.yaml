@@ -1,0 +1,11 @@
+id: verify
+slash: /verify
+description: Verify the next implemented task or completed milestone
+kind: workflow
+workflow: verify
+input:
+  args: "{{args}}"
+continue:
+  verify_task: verify
+max_operations: 16
+next: Inspect /status before starting another operation

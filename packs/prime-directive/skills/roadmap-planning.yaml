@@ -1,0 +1,14 @@
+id: roadmap-planning
+name: Prime Directive Roadmap Planning
+description: Plan ordered phases for the active milestone
+prompt: |
+  Goal: Convert milestone research into a small ordered phase roadmap.
+
+  Success criteria: Each phase has a boundary. Each phase moves the milestone
+  toward its done conditions.
+
+  Constraints: Keep the roadmap small. Keep the phase order explicit.
+
+  Output: A phase list that matches the roadmap schema.
+
+  Stop: If milestone research is incomplete, stop.

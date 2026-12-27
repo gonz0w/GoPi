@@ -1,0 +1,37 @@
+name: uat
+
+state:
+  decision:
+    type: string
+    default: ""
+
+nodes:
+  uat-status:
+    type: tool
+    tool: lifecycle.status
+    input:
+      projection: directive
+
+  uat-route:
+    type: router
+
+  uat-record:
+    type: tool
+    tool: lifecycle.uat
+    input:
+      decision: "{{state.decision}}"
+
+edges:
+  - from: START
+    to: uat-status
+  - from: uat-status
+    to: uat-route
+  - from: uat-record
+    to: END
+
+routes:
+  uat-route:
+    - when: state.next_action.kind == "record_uat"
+      to: uat-record
+    - otherwise:
+        to: END

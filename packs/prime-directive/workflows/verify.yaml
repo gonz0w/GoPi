@@ -1,0 +1,230 @@
+name: verify
+
+state:
+  args:
+    type: string
+    default: ""
+  verification_input:
+    type: object
+
+nodes:
+  verify-status:
+    type: tool
+    tool: lifecycle.status
+    input:
+      projection: work
+
+  verify-route:
+    type: router
+
+  task-checks:
+    type: tool
+    agent: verifier
+    tool: lifecycle.checks
+    input:
+      action: task
+      task_id: "{{state.next_action.task_id}}"
+
+  task-checks-route:
+    type: router
+
+  task-verify:
+    type: agent
+    agent: verifier
+    output:
+      name: task_verification
+      repair_attempts: 1
+      schema:
+        type: object
+        additionalProperties: false
+        required: [verification_input]
+        properties:
+          verification_input:
+            type: object
+            additionalProperties: false
+            required: [verdict, notes, evidence]
+            properties:
+              verdict:
+                type: string
+                enum: [pass, fail, blocked]
+              notes:
+                type: string
+              evidence:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [kind, content]
+                  properties:
+                    kind:
+                      type: string
+                      minLength: 1
+                    content:
+                      type: string
+                      minLength: 1
+                    uri:
+                      type: string
+                    acceptance_criterion_id:
+                      type: string
+    prompt: |
+      Goal: Verify the exact implemented task in this directive.
+      {{state.next_action}}
+
+      The frozen pack is the neighborhood for this task.
+      Use files and code tools for live bodies.
+      Independently inspect source artifacts and executor-recorded test evidence.
+      Do not run commands or checks.
+      The graph supplies the authoritative task ID.
+
+  task-record-verification:
+    type: tool
+    agent: verifier
+    tool: lifecycle.verify
+    input:
+      action: task
+      task_id: "{{state.next_action.task_id}}"
+      verdict: "{{state.verification_input.verdict}}"
+      notes: "{{state.verification_input.notes}}"
+      evidence: "{{state.verification_input.evidence}}"
+      check_report: "{{state.check_report}}"
+
+  task-record-fail:
+    type: tool
+    agent: verifier
+    tool: lifecycle.verify
+    input:
+      action: task
+      task_id: "{{state.next_action.task_id}}"
+      verdict: fail
+      notes: verify-stage checks did not pass
+      evidence: "{{state.check_report.evidence}}"
+      check_report: "{{state.check_report}}"
+
+  milestone-checks:
+    type: tool
+    agent: verifier
+    tool: lifecycle.checks
+    input:
+      action: milestone
+      milestone_id: "{{state.next_action.milestone_id}}"
+
+  milestone-checks-route:
+    type: router
+
+  milestone-validate:
+    type: agent
+    agent: verifier
+    output:
+      name: milestone_verification
+      repair_attempts: 1
+      schema:
+        type: object
+        additionalProperties: false
+        required: [verification_input]
+        properties:
+          verification_input:
+            type: object
+            additionalProperties: false
+            required: [verdict, notes, evidence]
+            properties:
+              verdict:
+                type: string
+                enum: [pass, fail, blocked]
+              notes:
+                type: string
+              evidence:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [kind, content]
+                  properties:
+                    kind:
+                      type: string
+                      minLength: 1
+                    content:
+                      type: string
+                      minLength: 1
+                    uri:
+                      type: string
+    prompt: |
+      Goal: Validate the exact milestone in this directive.
+      {{state.next_action}}
+
+      The frozen pack is the neighborhood for this milestone.
+      Use files and code tools for live bodies.
+      Independently inspect source artifacts and executor-recorded test evidence.
+      Do not run commands or checks.
+      A passing verdict closes the milestone.
+      Require inspected evidence for every done condition and approved phase
+      before passing.
+      The graph supplies the authoritative milestone ID.
+
+  milestone-record-validation:
+    type: tool
+    agent: verifier
+    tool: lifecycle.verify
+    input:
+      action: milestone
+      milestone_id: "{{state.next_action.milestone_id}}"
+      verdict: "{{state.verification_input.verdict}}"
+      notes: "{{state.verification_input.notes}}"
+      evidence: "{{state.verification_input.evidence}}"
+      check_report: "{{state.check_report}}"
+
+  milestone-record-fail:
+    type: tool
+    agent: verifier
+    tool: lifecycle.verify
+    input:
+      action: milestone
+      milestone_id: "{{state.next_action.milestone_id}}"
+      verdict: fail
+      notes: verify-stage checks did not pass
+      evidence: "{{state.check_report.evidence}}"
+      check_report: "{{state.check_report}}"
+
+edges:
+  - from: START
+    to: verify-status
+  - from: verify-status
+    to: verify-route
+  - from: task-checks
+    to: task-checks-route
+  - from: task-record-fail
+    to: END
+  - from: task-verify
+    to: task-record-verification
+  - from: task-record-verification
+    to: END
+  - from: milestone-checks
+    to: milestone-checks-route
+  - from: milestone-record-fail
+    to: END
+  - from: milestone-validate
+    to: milestone-record-validation
+  - from: milestone-record-validation
+    to: END
+
+routes:
+  verify-route:
+    - when: state.next_action.kind == "verify_task"
+      to: task-checks
+    - when: state.next_action.kind == "validate_milestone"
+      to: milestone-checks
+    - otherwise:
+        to: END
+  task-checks-route:
+    - when: state.check_report.skipped == true
+      to: task-verify
+    - when: state.check_report.all_pass == true
+      to: task-verify
+    - otherwise:
+        to: task-record-fail
+  milestone-checks-route:
+    - when: state.check_report.skipped == true
+      to: milestone-validate
+    - when: state.check_report.all_pass == true
+      to: milestone-validate
+    - otherwise:
+        to: milestone-record-fail

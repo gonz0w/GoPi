@@ -1,0 +1,8 @@
+id: status
+slash: /status
+description: Show Prime Directive lifecycle status and the next authorized action
+kind: workflow
+workflow: status
+input:
+  args: "{{args}}"
+next: Follow the code-authorized next action shown above

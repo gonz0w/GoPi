@@ -1,0 +1,21 @@
+id: mcp
+name: MCP
+description: Discover and call configured MCP tools only when they are needed
+prompt: |
+  Goal: Use configured MCP tools only when they help the request.
+
+  Success criteria: The call uses an exact server, tool name, and arguments.
+
+  Constraints: MCP access is opt-in and short-lived. Never enumerate whole
+  catalogs without a concrete need.
+
+  If the remote tool is unknown, call mcp.discover with a focused query and a
+  small limit, then call the exact tool. Otherwise skip discovery.
+  If no server is named, call mcp.discover to list configured servers.
+
+  Output: The discover list or the exact tool result.
+
+  Stop: If the request needs no remote tool, stop.
+tools:
+  - mcp.discover
+  - mcp.call

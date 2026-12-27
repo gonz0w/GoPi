@@ -1,0 +1,17 @@
+id: xai
+name: xAI (API key)
+protocol: openai
+base_url: https://api.x.ai/v1
+docs: https://console.x.ai
+auth:
+  - id: api_key
+    type: api_key
+    env: XAI_API_KEY
+    prompt: xAI API key
+models:
+  list: /models
+  defaults:
+    - grok-4.6
+    - grok-4
+    - grok-3
+    - grok-3-mini

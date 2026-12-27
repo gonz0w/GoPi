@@ -1,0 +1,26 @@
+id: project
+title: Projects
+summary: /init, project lifecycle data, and user assets
+body: |
+  /init marks this directory as a Forge project by writing .forge/project.yaml.
+
+  ~/.forge            user assets (do not treat as project data)
+    packs/            installed pack YAML; managed stock packs are replaced
+                      as units on startup, unmanaged packs are preserved
+    providers/ themes/ connections, secrets
+    forge.db           runtime sessions, messages, runs, events, checkpoints
+
+  .forge/ in CWD      this project
+    project.yaml      marker
+    workflow.db       sole Prime Directive lifecycle authority
+    config.yaml       optional overrides of ~/.forge/config.yaml
+
+  Stock packs are sourced from the distribution beside the executable (or a
+  macOS bundle Resources directory), not from workspace packs/. Workspace
+  packs are never persisted into the global user catalog.
+
+  Prime Directive plans, claims, evidence, review transitions, validation, and
+  legacy UAT are transactional records in workflow.db. Lifecycle state is not
+  imported from other files.
+
+  Tokens: {{project}} {{initialized}} {{workspace}}

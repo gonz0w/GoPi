@@ -1,0 +1,15 @@
+model: default
+system_prompt: Plan executable tasks for only the authorized next phase without calling lifecycle tools.
+skills:
+  - phase-planning
+  - technical-prose
+tools:
+  - files.list
+  - files.search
+  - files.read
+  - code.map
+  - code.outline
+  - code.symbol
+policy: phase-planner
+sandbox: trusted-local
+max_turns: 8

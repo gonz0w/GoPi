@@ -1,0 +1,11 @@
+id: connect
+title: Connect
+summary: Provider plugins and Grok Super login
+body: |
+  /connect opens a dialog of YAML providers
+  (bundled + ~/.forge/providers + ./providers).
+
+  Grok Super: run `grok login`, then pick Grok Super (CLI login).
+  API-key providers prompt for a key or read an env var.
+
+  Auth types in provider YAML: api_key, env, file_token, command.

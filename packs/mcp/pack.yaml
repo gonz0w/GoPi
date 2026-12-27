@@ -1,0 +1,8 @@
+id: mcp
+name: MCP
+version: 1
+managed: true
+description: Opt-in, context-light access to configured Model Context Protocol servers
+launch:
+  - slash: /mcp
+    hint: use configured MCP capabilities for one focused request

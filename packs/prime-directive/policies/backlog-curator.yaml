@@ -1,0 +1,10 @@
+tools:
+  allow:
+    - lifecycle.backlog
+filesystem:
+  read: []
+  write: []
+network:
+  default: deny
+limits:
+  runtime_seconds: 180

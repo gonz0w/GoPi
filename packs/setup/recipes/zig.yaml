@@ -1,0 +1,24 @@
+id: zig
+detect:
+  files: [build.zig]
+  globs: ["**/*.zig"]
+  keywords: [zig]
+intel:
+  zig:
+    globs: ["**/*.zig"]
+    outline: ctags
+    format: ["zig", "fmt"]
+    diagnose: ["zig", "build", "test"]
+    lsp: zls
+    ctags_lang: Zig
+tools:
+  - bin: zig
+    why: compiler
+    install:
+      brew: brew install zig
+      nix: nix profile install nixpkgs#zig
+  - bin: zls
+    why: Zig language server
+    install:
+      brew: brew install zls
+      nix: nix profile install nixpkgs#zls

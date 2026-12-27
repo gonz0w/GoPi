@@ -1,0 +1,14 @@
+id: backlog-curation
+name: Prime Directive Backlog Curation
+description: Draft a clear and independently testable project backlog
+prompt: |
+  Goal: Draft a clear and independently testable project backlog.
+
+  Success criteria: User intent is preserved. Each item is independently
+  testable. Each item has notes and an area.
+
+  Constraints: Remove ambiguity. Split work into deliverables.
+
+  Output: A list of backlog items that match the schema.
+
+  Stop: If reviewed project material is missing, stop.

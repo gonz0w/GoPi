@@ -1,0 +1,8 @@
+id: execute
+slash: /execute
+description: Execute one authorized claimed task
+kind: workflow
+workflow: execute
+input:
+  args: "{{args}}"
+next: Inspect /status before starting another operation

@@ -1,0 +1,68 @@
+# File Locations
+
+`<workspace>` is `--workspace` when supplied, otherwise the startup working
+directory used for discovery. Config can set the effective runtime workspace as
+described in [precedence](../configuration/precedence.md).
+
+## User Files
+
+| Path | Purpose |
+| --- | --- |
+| `~/.forge/config.yaml` | User Forge config |
+| `~/.forge/ui.yaml` | GUI-written theme/layout preferences |
+| `~/.forge/tui.yaml` | Legacy UI preference fallback |
+| `~/.forge/forge.db` | Default runtime store for sessions, messages, runs, events, and checkpoints |
+| `~/.forge/connections.yaml` | Provider connection metadata |
+| `~/.forge/secrets.yaml` | Provider secrets, plaintext mode `0600` |
+| `~/.forge/packs/<id>/` | Installed packs |
+| `~/.forge/providers/*.{yaml,yml}` | Provider plugin overlays |
+| `~/.forge/themes/*.{yaml,yml}` | Theme overlays |
+| `~/.forge/layouts/*.{yaml,yml}` | Layout overlays |
+| `~/.forge/help/*.{yaml,yml}` | Help topics |
+| `~/.forge/statusbar.yaml` | Statusbar overlay |
+| `~/.forge/hooks.yaml` | Hook list replacement |
+| `~/.forge/codeintel.yaml` | Language configuration overlay |
+| `<user-cache>/forge/codeintel/<workspace-hash>.db` | Default reconstructible source index; platform user-cache root |
+| `~/.forge/setup/managers.yaml` | Setup manager definitions |
+| `~/.forge/setup/recipes/*.{yaml,yml}` | Setup recipes |
+
+## Workspace Files
+
+| Path | Purpose |
+| --- | --- |
+| `.forge/project.yaml` | `/init` project marker and metadata |
+| `.forge/workflow.db` | Sole project lifecycle authority, including plans, claims, evidence, approvals, and milestone UAT |
+| `.forge/knowledge.db` | Derived project graph (nodes/triples). Deleting it is safe; rebuild from codeintel definitions plus `workflow.db`. Not a lifecycle authority. |
+| `.forge/config.yaml` | Project config overlay |
+| `agents/*.{yaml,yml}` | Visible agent sidecars |
+| `.forge/agents/*.{yaml,yml}` | Project agent sidecars |
+| `policies/*.{yaml,yml}` | Visible policy sidecars |
+| `.forge/policies/*.{yaml,yml}` | Project policy sidecars |
+| `workflows/*.{yaml,yml}` | Visible workflows |
+| `.forge/workflows/*.{yaml,yml}` | Project workflows |
+| `providers/*.{yaml,yml}` | Visible provider plugins |
+| `.forge/providers/*.{yaml,yml}` | Project provider plugins |
+| `themes/*.{yaml,yml}` | Visible themes |
+| `.forge/themes/*.{yaml,yml}` | Project themes |
+| `layouts/*.{yaml,yml}` | Visible layouts |
+| `.forge/layouts/*.{yaml,yml}` | Project layouts |
+| `help/*.{yaml,yml}` | Visible help topics |
+| `.forge/help/*.{yaml,yml}` | Project help topics |
+| `.forge/statusbar.yaml` | Project statusbar overlay |
+| `.forge/hooks.yaml` | Project hook list replacement |
+| `.forge/codeintel.yaml` | Project language overlay |
+| `.forge/setup/managers.yaml` | Project setup managers |
+| `.forge/setup/recipes/*.{yaml,yml}` | Project setup recipes |
+| `packs/<id>/` | Stock pack source copied to the user pack directory |
+
+## Pack Files
+
+Each installed pack may contain `pack.yaml`, `agents/`, `policies/`, `skills/`,
+`commands/`, `views/`, `workflows/`, `help/`, `statusbar.yaml`, and setup
+`managers.yaml`/`recipes/` content. Runtime pack loading is from
+`~/.forge/packs`; workspace packs are source material for managed stock-pack
+replacement.
+
+**Limitation:** Most file roots are based on `os.UserHomeDir` and explicit
+workspace paths. The code index uses `os.UserCacheDir`. Some optional read/parse
+failures are silent, so file presence alone does not prove activation.

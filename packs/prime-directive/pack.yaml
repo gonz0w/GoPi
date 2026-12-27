@@ -1,0 +1,22 @@
+id: prime-directive
+name: Prime Directive
+description: Interview-driven autonomous project planning, implementation, and verification
+version: 5
+managed: true
+launch:
+  - slash: /status
+    hint: show lifecycle status and the next authorized action
+  - slash: /project
+    hint: create and interview a new project, then begin delivery
+  - slash: /go
+    hint: resume autonomous delivery from persisted lifecycle state
+  - slash: /backlog
+    hint: open the planning-backed backlog
+  - slash: /milestone
+    hint: open the planning-backed milestones
+  - slash: /plan
+    hint: plan the next authorized phase
+  - slash: /execute
+    hint: execute the next authorized task
+  - slash: /verify
+    hint: verify the next implemented task or milestone

@@ -1,0 +1,25 @@
+id: c
+detect:
+  files: [CMakeLists.txt]
+  globs: ["**/*.c", "**/*.h"]
+  keywords: [clang, cmake]
+intel:
+  c:
+    globs: ["**/*.c", "**/*.h"]
+    outline: ctags
+    format: ["clang-format", "-i"]
+    diagnose: ["make", "test"]
+    lsp: clangd
+    ctags_lang: C
+tools:
+  - bin: clangd
+    why: C language server
+    install:
+      brew: brew install llvm
+      apt: sudo apt-get install -y clangd
+      nix: nix profile install nixpkgs#clang-tools
+  - bin: ctags
+    why: outline
+    install:
+      brew: brew install universal-ctags
+      apt: sudo apt-get install -y universal-ctags

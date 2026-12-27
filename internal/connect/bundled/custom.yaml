@@ -1,0 +1,16 @@
+id: custom
+name: Custom OpenAI-compatible
+protocol: openai
+ask_base_url: true
+auth:
+  - id: none
+    type: api_key
+    optional: true
+  - id: api_key
+    type: api_key
+    prompt: API key
+  - id: command
+    type: command
+    prompt: External auth command
+models:
+  list: /models

@@ -1,0 +1,10 @@
+model: default
+system_prompt: |
+  Goal: Answer the request with configured MCP capabilities only when they help.
+  Success criteria: Discovery stays narrow. Each call names an exact tool.
+  Stop: If the request needs no remote tool, stop.
+skills:
+  - mcp
+policy: mcp
+sandbox: trusted-local
+max_turns: 12

@@ -1,0 +1,38 @@
+id: go
+detect:
+  files: [go.mod]
+  globs: ["**/*.go"]
+  keywords: [golang, go module]
+intel:
+  go:
+    globs: ["**/*.go"]
+    outline: go
+    format: ["gofmt", "-w"]
+    diagnose: ["go", "test", "./..."]
+    lsp: gopls
+    ctags_lang: Go
+tools:
+  - bin: go
+    why: compiler
+    install:
+      brew: brew install go
+      apt: sudo apt-get install -y golang-go
+      nix: nix profile install nixpkgs#go
+  - bin: gopls
+    why: Go language server
+    install:
+      go: go install golang.org/x/tools/gopls@latest
+      brew: brew install gopls
+      nix: nix profile install nixpkgs#gopls
+  - bin: staticcheck
+    why: linter
+    install:
+      go: go install honnef.co/go/tools/cmd/staticcheck@v0.8.1
+  - bin: govulncheck
+    why: known-vuln scanner
+    install:
+      go: go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
+  - bin: gosec
+    why: security scanner
+    install:
+      go: go install github.com/securego/gosec/v2/cmd/gosec@v2.29.0

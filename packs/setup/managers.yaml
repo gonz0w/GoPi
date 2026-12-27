@@ -1,0 +1,32 @@
+managers:
+  - id: nix
+    files: [flake.nix, flake.lock]
+    bin: nix
+    prefer: 40
+  - id: brew
+    bin: brew
+    os: [darwin]
+    prefer: 20
+  - id: apt
+    bin: apt-get
+    os: [linux]
+    prefer: 15
+  - id: asdf
+    bin: asdf
+    prefer: 10
+  - id: npm
+    files: [package.json, package-lock.json, pnpm-lock.yaml]
+    bin: npm
+    prefer: 8
+  - id: cargo
+    files: [Cargo.toml]
+    bin: cargo
+    prefer: 8
+  - id: go
+    files: [go.mod]
+    bin: go
+    prefer: 8
+  - id: mix
+    files: [mix.exs]
+    bin: mix
+    prefer: 8

@@ -1,0 +1,138 @@
+id: light
+name: Light
+semantic:
+  surfaces:
+    base: "#F8FAFC"
+    sunken: "#F1F5F9"
+    raised: "#FFFFFF"
+    overlay: "#FFFFFF"
+    border: "#E5E7EB"
+  text:
+    primary: "#111827"
+    secondary: "#4B5563"
+    muted: "#6B7280"
+    accent: "#047857"
+    inverse: "#F9FAFB"
+  focus:
+    ring: "#2563EB"
+  selection:
+    fg: "#F9FAFB"
+    bg: "#1D4ED8"
+  code:
+    fg: "#1F2937"
+    bg: "#F1F5F9"
+    border: "#D1D5DB"
+  tool:
+    fg: "#78350F"
+    bg: "#FFFBEB"
+    border: "#FDE68A"
+  awareness:
+    info: "#2563EB"
+    success: "#047857"
+    warning: "#B45309"
+    error: "#DC2626"
+  radii:
+    small: 4
+    medium: 8
+    large: 12
+  spacing:
+    xs: 4
+    small: 8
+    medium: 12
+    large: 16
+    xl: 24
+  density:
+    mode: comfortable
+    control_height: 36
+    row_height: 32
+motion:
+  mode: full
+  fast_ms: 100
+  normal_ms: 180
+  easing: ease-out
+title:
+  fg: "#111827"
+  bold: true
+meta:
+  fg: "#6B7280"
+status:
+  fg: "#4B5563"
+error_bar:
+  fg: "#DC2626"
+prompt:
+  fg: "#1D4ED8"
+help:
+  fg: "#6B7280"
+user:
+  prefix: "You"
+  fg: "#111827"
+  prefix_fg: "#2563EB"
+  border: "#2563EB"
+assistant:
+  prefix: "Forge"
+  fg: "#111827"
+  prefix_fg: "#047857"
+  border: "#047857"
+thinking:
+  prefix: "thinking"
+  fg: "#6D28D9"
+  prefix_fg: "#7C3AED"
+  border: "#7C3AED"
+  italic: true
+tool:
+  prefix: "tool"
+  fg: "#B45309"
+  prefix_fg: "#D97706"
+  border: "#D97706"
+tool_output:
+  fg: "#4B5563"
+  border: "#9CA3AF"
+error:
+  prefix: "error"
+  fg: "#991B1B"
+  prefix_fg: "#DC2626"
+  border: "#DC2626"
+system:
+  fg: "#6B7280"
+graph:
+  prefix: "graph"
+  fg: "#0E7490"
+  prefix_fg: "#0891B2"
+  border: "#0891B2"
+modal:
+  fg: "#111827"
+  bg: "#F9FAFB"
+  border: "#047857"
+modal_title:
+  fg: "#047857"
+  bold: true
+modal_selected:
+  fg: "#F9FAFB"
+  bg: "#047857"
+  bold: true
+modal_item:
+  fg: "#111827"
+modal_muted:
+  fg: "#6B7280"
+statusbar:
+  fg: "#111827"
+  bg: "#E5E7EB"
+statusbar_sep:
+  fg: "#9CA3AF"
+  bg: "#E5E7EB"
+window:
+  bg: "#F8FAFC"
+  fg: "#111827"
+sidebar:
+  bg: "#FFFFFF"
+  fg: "#111827"
+  border: "#E5E7EB"
+header:
+  bg: "#FFFFFF"
+  fg: "#111827"
+composer:
+  bg: "#FFFFFF"
+  fg: "#111827"
+  border: "#E5E7EB"
+divider:
+  fg: "#E5E7EB"

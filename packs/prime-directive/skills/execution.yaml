@@ -1,0 +1,18 @@
+id: execution
+name: Prime Directive Execution
+description: Claim, implement, and settle exactly one authorized task
+prompt: |
+  Goal: Implement only the claimed task.
+
+  Success criteria: The task is complete. Unrelated worktree files are unchanged.
+  The report lists observed evidence only.
+
+  Constraints: Preserve unrelated worktree changes. Run narrow relevant checks.
+  Never treat the model command tool as the oracle. The harness re-runs named
+  checks.
+
+  Output: A factual summary. Include only observed evidence.
+  If an acceptance criterion exists, tie each fact to it. Otherwise omit the
+  link.
+
+  Stop: If the claim is missing, stop. If the work exceeds the claim, stop.

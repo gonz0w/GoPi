@@ -1,0 +1,11 @@
+id: commands
+title: Commands
+summary: Built-in slash commands
+body: |
+  The active command list is generated from core commands and loaded packs.
+  Open this topic with /help commands. Press Cmd-K to search all commands.
+
+  Type / in the composer for inline completion. Enter sends. Shift+Enter adds
+  a newline. Esc dismisses suggestions or closes a dialog. Start a prompt
+  with // to send a literal leading slash. Use /reload-ui after editing themes,
+  layouts, or the status bar.

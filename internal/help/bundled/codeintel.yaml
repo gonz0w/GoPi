@@ -1,0 +1,32 @@
+id: codeintel
+title: Code intel
+summary: Outline, map, patch, diagnose — configured per language
+body: |
+  Tools (packs use them when allowed; no extra hookup):
+    code.outline   symbols in a file
+    code.map       compact repo symbol map
+    code.symbol    find a name
+    files.patch    apply a unified diff
+    code.format    configured formatter
+    code.diagnose  configured test/build; up to 20 parsed diagnostics or bounded raw output
+
+  Config (later files override):
+    bundled defaults
+    ~/.forge/codeintel.yaml
+    .forge/codeintel.yaml (only when project commands are trusted)
+
+  Example .forge/codeintel.yaml:
+
+    languages:
+      custom:
+        globs: ["**/*.custom"]
+        outline: command
+        outline_cmd: ["your-symbols"]
+
+  Built-in tree-sitter extraction covers Go, TypeScript/TSX,
+  JavaScript/JSX, Rust, Elixir, C, and Python. Zig uses the ctags fallback.
+  Configured outline commands take precedence. ctags is optional and is only
+  needed for fallback languages or parser fallback. It is not a general
+  requirement. lsp is status-only for now.
+
+  Status bar: {{intel.langs}} {{intel.ctags}} {{intel.lsp}}

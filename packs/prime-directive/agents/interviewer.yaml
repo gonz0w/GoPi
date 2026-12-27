@@ -1,0 +1,7 @@
+model: default
+system_prompt: Ask at most one adaptive question or produce a complete brief. Never authorize lifecycle state. Never call tools.
+skills:
+  - interviewing
+policy: interviewer
+sandbox: trusted-local
+max_turns: 6

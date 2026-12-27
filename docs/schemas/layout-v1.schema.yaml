@@ -1,0 +1,129 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./layout-v1.schema.yaml"
+title: Forge Layout
+description: Version 1 Forge GUI layout tree YAML.
+type: object
+x-forge-kind: layout
+x-forge-schema-version: "1.2.0"
+properties:
+  id:
+    type: string
+    minLength: 1
+  name:
+    type: string
+  description:
+    type: string
+  conversation:
+    $ref: "#/$defs/conversation"
+  responsive:
+    $ref: "#/$defs/responsive"
+  sidebar:
+    $ref: "#/$defs/sidebar"
+  root:
+    $ref: "#/$defs/node"
+required:
+  - id
+  - root
+additionalProperties: true
+$defs:
+  conversation:
+    type: object
+    properties:
+      max_width:
+        type: integer
+        minimum: 0
+      padding:
+        type: integer
+        minimum: 0
+      message_gap:
+        type: integer
+        minimum: 0
+      show_graph_events:
+        type: boolean
+      auto_collapse_reasoning:
+        type: boolean
+      auto_collapse_tools:
+        type: boolean
+      assistant_line_threshold:
+        type: integer
+        minimum: 0
+      tool_line_threshold:
+        type: integer
+        minimum: 0
+      reasoning_line_threshold:
+        type: integer
+        minimum: 0
+      preview_lines:
+        type: integer
+        minimum: 0
+    additionalProperties: false
+  responsive:
+    type: object
+    properties:
+      compact_breakpoint:
+        type: integer
+        minimum: 0
+      wide_breakpoint:
+        type: integer
+        minimum: 0
+    additionalProperties: false
+  sidebar:
+    type: object
+    properties:
+      default_width:
+        type: integer
+        minimum: 0
+      min_width:
+        type: integer
+        minimum: 0
+      max_width:
+        type: integer
+        minimum: 0
+      collapsible:
+        type: boolean
+      default_open:
+        type: boolean
+      overlay_on_compact:
+        type: boolean
+    additionalProperties: false
+  node:
+    type: object
+    properties:
+      type:
+        type: string
+        enum:
+          - column
+          - row
+          - header
+          - sidebar
+          - conversation
+          - composer
+          - statusbar
+          - inspector
+          - spacer
+      id:
+        type: string
+      width:
+        type: integer
+        minimum: 0
+      height:
+        type: integer
+        minimum: 0
+      min:
+        type: integer
+        minimum: 0
+      max:
+        type: integer
+        minimum: 0
+      grow:
+        type: number
+        minimum: 0
+      split:
+        type: boolean
+      children:
+        type: array
+        items:
+          $ref: "#/$defs/node"
+    required:
+      - type
+    additionalProperties: true

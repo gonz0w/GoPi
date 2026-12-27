@@ -1,0 +1,8 @@
+id: plan
+slash: /plan
+description: Plan the next authorized milestone phase
+kind: workflow
+workflow: plan
+input:
+  args: "{{args}}"
+next: Inspect /status before starting execution
