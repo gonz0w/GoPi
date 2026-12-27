@@ -1,5 +1,13 @@
 # Hermetic Evaluation
 
+## Snippet recall
+
+Run `go test -count=1 -v ./internal/eval -run TestSnippetRecallAtCorpusBudgets`.
+The test compares full declaration cards, graph context, snapshot and name selection on the same corpus.
+The card cost includes the JSON citation, signature and body.
+Each case retains its own byte-based token estimate and budget.
+The test measures retrieval alone. Role instructions and acceptance criteria take extra space in a real turn.
+
 ## Repository Context
 
 `corpus.json` is the minimal versioned corpus for relevant-file and
