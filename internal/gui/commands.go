@@ -363,8 +363,13 @@ func (a *App) showPackDetail(t help.Topic) {
 
 func (a *App) startTools() {
 	var b strings.Builder
+	if a.setup != nil {
+		for _, it := range a.setup.Inventory(a.rt.Cfg.Runtime.Workspace, a.rt.Intel) {
+			b.WriteString(it.String() + "\n")
+		}
+	}
 	b.WriteString("Core bins\n")
-	for _, bin := range []string{"ctags", "git", "go"} {
+	for _, bin := range []string{"ctags", "git"} {
 		if msg := need.Missing(bin); msg != "" {
 			b.WriteString("  miss  " + msg + "\n")
 		} else {
@@ -380,11 +385,7 @@ func (a *App) startTools() {
 		} else {
 			b.WriteString("  ctags  " + need.Install("ctags") + "\n")
 		}
-		if len(st.LSP) == 0 {
-			b.WriteString("  lsp    none on PATH\n")
-		} else {
-			b.WriteString("  lsp    " + strings.Join(st.LSP, ", ") + "\n")
-		}
+		b.WriteString("  Language server presence does not start a session.\n")
 	}
 	if a.rt.Packs != nil {
 		reqs := a.rt.Packs.Requires()

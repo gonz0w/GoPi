@@ -7,8 +7,8 @@ intel:
   typescript:
     globs: ["**/*.ts", "**/*.tsx"]
     outline: ctags
-    format: ["npx", "--yes", "prettier", "--write"]
-    diagnose: ["npx", "--yes", "tsc", "--noEmit"]
+    format: ["prettier", "--write"]
+    diagnose: ["tsc", "--noEmit"]
     lsp: typescript-language-server
     ctags_lang: TypeScript
 tools:

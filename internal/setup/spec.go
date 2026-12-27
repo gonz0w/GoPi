@@ -13,10 +13,11 @@ type Manager struct {
 }
 
 type Recipe struct {
-	ID     string         `yaml:"id"`
-	Detect Detect         `yaml:"detect"`
-	Tools  []Tool         `yaml:"tools"`
-	Intel  map[string]any `yaml:"intel"`
+	bundled bool
+	ID      string         `yaml:"id"`
+	Detect  Detect         `yaml:"detect"`
+	Tools   []Tool         `yaml:"tools"`
+	Intel   map[string]any `yaml:"intel"`
 }
 
 type Detect struct {
@@ -32,11 +33,13 @@ type Tool struct {
 }
 
 type Item struct {
-	Stack   string
-	Bin     string
-	Why     string
-	Have    bool
-	Manager string
-	Command string
-	Intel   map[string]any
+	Stack                                   string
+	Bin                                     string
+	Why                                     string
+	Have                                    bool
+	State, Source, Version, Reason, Enabled string
+	argv                                    []string
+	Manager                                 string
+	Command                                 string
+	Intel                                   map[string]any
 }

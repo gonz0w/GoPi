@@ -2,19 +2,17 @@ id: setup
 title: Setup pack
 summary: Detect stacks and install tools after you say yes
 body: |
-  /setup           board of detected tools
-  enter            install a missing bin (asks first)
+  /tools           inspect tools offline
+  /setup           review detected stacks and install plans
+  enter            select a tool or confirm the highlighted choice
   esc              close
 
-  Detection (no model):
-    lockfiles / globs in the repo
-    keywords in README and the planning backlog data
+  Forge checks PATH and Go build metadata without running tools.
+  Only pinned Go tools with an eligible system Go command offer
+  installation. Set GOPROXY=off to disable Go downloads.
 
-  Package manager is picked from packs/setup/managers.yaml
-  (nix if flake.nix, brew on mac, apt on linux, then language native).
+  Check the package, version and manager path before approving.
+  Cancel is the default. Forge verifies the tool on PATH before
+  adding missing languages to .forge/codeintel.yaml.
 
-  Add a stack: drop recipes/<name>.yaml in this pack or
-  ~/.forge/setup/recipes/. Same for managers.yaml.
-
-  After install, stack intel is merged into .forge/codeintel.yaml
-  if that language is not already there.
+  User and workspace setup/recipes files only add discovery hints.

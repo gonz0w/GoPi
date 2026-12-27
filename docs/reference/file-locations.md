@@ -23,8 +23,7 @@ described in [precedence](../configuration/precedence.md).
 | `~/.forge/hooks.yaml` | Hook list replacement |
 | `~/.forge/codeintel.yaml` | Language configuration overlay |
 | `<user-cache>/forge/codeintel/<workspace-hash>.db` | Reconstructible source index with definitions, references and syntax facts. See [cache upgrades](../code-intelligence.md#source-evidence-in-the-project-graph). |
-| `~/.forge/setup/managers.yaml` | Setup manager definitions |
-| `~/.forge/setup/recipes/*.{yaml,yml}` | Setup recipes |
+| `~/.forge/setup/recipes/*.{yaml,yml}` | Additional discovery recipes only |
 
 ## Workspace Files
 
@@ -51,15 +50,14 @@ described in [precedence](../configuration/precedence.md).
 | `.forge/statusbar.yaml` | Project statusbar overlay |
 | `.forge/hooks.yaml` | Project hook list replacement |
 | `.forge/codeintel.yaml` | Project language overlay |
-| `.forge/setup/managers.yaml` | Project setup managers |
-| `.forge/setup/recipes/*.{yaml,yml}` | Project setup recipes |
+| `.forge/setup/recipes/*.{yaml,yml}` | Additional discovery recipes only |
 | `packs/<id>/` | Stock pack source copied to the user pack directory |
 
 ## Pack Files
 
 Each installed pack may contain `pack.yaml`, `agents/`, `policies/`, `skills/`,
 `commands/`, `views/`, `workflows/`, `help/`, `statusbar.yaml`, and setup
-`managers.yaml`/`recipes/` content. Runtime pack loading is from
+content. Forge embeds setup managers and install recipes at build time. Runtime pack loading is from
 `~/.forge/packs`; workspace packs are source material for managed stock-pack
 replacement.
 

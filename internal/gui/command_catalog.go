@@ -41,7 +41,7 @@ var coreCommandCatalog = []CommandSpec{
 	{Slash: "/help", Title: "Help", Description: "Open help or a topic", Category: "General", Arguments: argTopic, Hint: true, BusyAllowed: true},
 	{Slash: "/copy", Title: "Copy last output", Description: "Copy the latest transcript block", Category: "General", Shortcut: "Cmd-C", BusyAllowed: true},
 	{Slash: "/tools", Title: "Tool status", Description: "Show missing tools and install hints", Category: "General", Hint: true, BusyAllowed: true},
-	{Slash: "/setup", Title: "Set up tools", Description: "Detect this repository and install tools", Category: "Workspace"},
+	{Slash: "/setup", Title: "Set up tools", Description: "Inspect offline plans and approve bundled installs", Category: "Workspace"},
 	{Slash: "/init", Title: "Initialize project", Description: "Create .forge in this directory", Category: "Workspace"},
 	{Slash: "/codevium-verify", Title: "Verify Codevium acceptance", Description: "Check a signed receipt, expected proposals and accepted source", Category: "Workspace"},
 	{Slash: "/codevium-submit", Title: "Submit Codevium proposal", Description: "Check Go edits and publish a proposal to Codevium", Category: "Workspace", Hint: true},

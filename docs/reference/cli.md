@@ -5,6 +5,7 @@ Global options include `--config`, `--model`, `--agent`, `--workspace`,
 
 | Command | Purpose |
 | --- | --- |
+| `forge [--workspace DIR] tools` | Inspect detected stacks, tool versions, enabled Go commands and available install plans offline. Use the GUI `/setup` to approve an install. |
 | `forge codevium <action>` | [Prepare work, submit proposals and verify acceptance](../guides/codevium.md) |
 | `forge codevium submit` or `propose` with `--metrics` | [Report timing and token observations on stderr](../guides/codevium.md#measure-the-worker) |
 | `forge` or `forge chat` | Open the GUI |

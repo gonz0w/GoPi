@@ -14,16 +14,12 @@ intel:
 tools:
   - bin: go
     why: compiler
-    install:
-      brew: brew install go
-      apt: sudo apt-get install -y golang-go
-      nix: nix profile install nixpkgs#go
+  - bin: gofmt
+    why: Go formatter
   - bin: gopls
     why: Go language server
     install:
-      go: go install golang.org/x/tools/gopls@latest
-      brew: brew install gopls
-      nix: nix profile install nixpkgs#gopls
+      go: go install golang.org/x/tools/gopls@v0.21.1
   - bin: staticcheck
     why: linter
     install:
@@ -31,7 +27,7 @@ tools:
   - bin: govulncheck
     why: known-vuln scanner
     install:
-      go: go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
+      go: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
   - bin: gosec
     why: security scanner
     install:

@@ -42,7 +42,7 @@ func hint(bin string) (brew, apt, extra string) {
 	case "ctags", "universal-ctags":
 		return "universal-ctags", "universal-ctags", ""
 	case "gopls":
-		return "", "", "go install golang.org/x/tools/gopls@latest"
+		return "", "", "go install golang.org/x/tools/gopls@v0.21.1"
 	case "rust-analyzer":
 		return "rust-analyzer", "rust-analyzer", "rustup component add rust-analyzer"
 	case "zls":
