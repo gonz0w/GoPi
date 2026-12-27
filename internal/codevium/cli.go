@@ -19,7 +19,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 }
 func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 	var metrics bool
-	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS] [--metrics]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics]]")
+	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS] [--context-files PATHS] [--metrics]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics]]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -52,6 +52,7 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 			f.BoolVar(&metrics, "metrics", false, "")
 			f.StringVar(&job.Targets, "targets", "", "")
 			f.StringVar(&job.Intent, "intent", "", "")
+			f.StringVar(&job.ContextFiles, "context-files", "", "")
 			f.StringVar(&job.Reads, "reads", "", "")
 			f.StringVar(&job.Model, "model", "", "")
 			f.IntVar(&job.Port, "port", 0, "")
