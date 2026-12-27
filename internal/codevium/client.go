@@ -62,7 +62,11 @@ func (s Status) allowed(agent, file string) bool {
 	if !fs.ValidPath(file) || !pathPattern.MatchString(file) || !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
 		return false
 	}
-	for _, p := range g.Paths {
+	return s.covers(file)
+}
+
+func (s Status) covers(file string) bool {
+	for _, p := range s.Task.Checkpoint.Grant.Paths {
 		if p == "." || p == file || strings.HasPrefix(file, p+"/") {
 			return true
 		}

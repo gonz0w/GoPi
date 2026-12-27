@@ -61,3 +61,14 @@ func TestBodyOnly(t *testing.T) {
 		t.Fatalf("%s %v", got, err)
 	}
 }
+
+func TestWitnessIsLocationOnly(t *testing.T) {
+	if got := witness("    quota_test.go:42: private text"); got != "quota_test.go:42" {
+		t.Fatal(got)
+	}
+	for _, raw := range []string{"fatal: private error", "/etc/a.go:42: private", "../a.go:1: private", "test.go:0: error"} {
+		if got := witness(raw); got != "" {
+			t.Fatal(got)
+		}
+	}
+}

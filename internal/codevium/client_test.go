@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"forge/internal/model"
+	"forge/internal/sandbox"
 )
 
 // TestMain also serves as a bounded, credential-free local client double.
@@ -56,13 +57,14 @@ func TestMain(m *testing.M) {
 	}
 }
 
-type fixedModel struct{}
+type fixedModel struct{ requests []model.Request }
 
 func (fixedModel) ID() string { return "fixture" }
-func (fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.ModelEvent, error) {
+func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.ModelEvent, error) {
 	if len(r.Tools) != 0 || strings.Contains(r.Messages[1].Content, "UNRELATED") {
 		return nil, errors.New("excess context")
 	}
+	m.requests = append(m.requests, r)
 	ch := make(chan model.ModelEvent, 2)
 	ch <- model.ModelEvent{Type: model.TextDelta, Text: "return n * 2"}
 	ch <- model.ModelEvent{Type: model.CompletedEvent}
@@ -71,7 +73,7 @@ func (fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Model
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -107,13 +109,17 @@ func TestPublicationBoundary(t *testing.T) {
 			}
 			c := localClient{binary: bin, state: state, work: work, agent: "agent-a"}
 			checked := false
-			w := worker{client: c, model: fixedModel{}, check: func(_ context.Context, dir string) error {
+			mdl := &fixedModel{}
+			w := worker{client: c, model: mdl, check: func(_ context.Context, dir string) error {
 				checked = true
 				data, err := os.ReadFile(filepath.Join(dir, "x.go"))
 				if err != nil || !bytes.Contains(data, []byte("n * 2")) {
 					t.Fatal("wrong test input")
 				}
 				write(filepath.Join(dir, "injected"), []byte("test side effect"), 0644)
+				if mode == "repair limit" {
+					return failedTest{"input_test.go:12"}
+				}
 				if mode == "check failure" {
 					return errors.New("checks unavailable")
 				}
@@ -123,15 +129,35 @@ func TestPublicationBoundary(t *testing.T) {
 				}
 				return nil
 			}}
-			_, err = w.propose(t.Context(), assignment{baseline: base, file: "x.go", name: "Double", intent: "double"})
+			a := assignment{baseline: base, file: "x.go", name: "Double", intent: "double"}
+			if mode == "outside read" {
+				a.reads = "other.go"
+				write(filepath.Join(base, "other.go"), original, 0644)
+				tree, err := snapshot(base, t.TempDir())
+				if err != nil {
+					t.Fatal(err)
+				}
+				raw, _ := json.Marshal(map[string]string{"baseline": s.Baseline, "tree": tree})
+				write(work, raw, 0600)
+			}
+			_, err = w.propose(t.Context(), a)
 			if err == nil || strings.Contains(err.Error(), "private diagnostic") {
 				t.Fatal(err)
 			}
 			if got, readErr := os.ReadFile(filepath.Join(base, "x.go")); readErr != nil || !bytes.Equal(got, original) {
 				t.Fatal("baseline modified")
 			}
-			if checked != (mode != "wrong baseline" && mode != "symlink") {
+			if checked != (mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
 				t.Fatal("unexpected check dispatch")
+			}
+			if mode == "repair limit" {
+				if len(mdl.requests) != 2 {
+					t.Fatal("repair count", len(mdl.requests))
+				}
+				a, b := mdl.requests[0].Messages, mdl.requests[1].Messages
+				if len(b) != 4 || a[0].Content != b[0].Content || a[1].Content != b[1].Content || !strings.Contains(b[3].Content, "input_test.go:12") {
+					t.Fatal("prefix or witness mismatch")
+				}
 			}
 			_, statErr := os.Stat(filepath.Join(state, "sent"))
 			if mode != "lost reply" {
@@ -155,5 +181,14 @@ func TestPublicationBoundary(t *testing.T) {
 func TestNoController(t *testing.T) {
 	if Run(t.Context(), []string{"inspect", "--agent", "controller", "--state", "/tmp", "--client", "/bin/true"}, &bytes.Buffer{}) == nil {
 		t.Fatal("controller accepted")
+	}
+}
+
+func TestRequireExecutedTests(t *testing.T) {
+	if testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Package":"empty"}`}) == nil {
+		t.Fatal("no test passed")
+	}
+	if err := testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Test":"TestDouble"}`}); err != nil {
+		t.Fatal(err)
 	}
 }

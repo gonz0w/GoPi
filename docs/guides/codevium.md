@@ -42,7 +42,11 @@ Use a non-secret intent. It reaches both the local model and Codevium.
 The model receives the selected function and cannot invoke tools.
 Forge permits a new body only. Methods, test files, links and multi-file edits are outside this pilot.
 Forge checks the baseline tree before inference and the assignment again before publication.
-Docker runs `go test -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
+Docker runs `go test -json -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
+At least one named test must pass. Empty or truncated test evidence blocks the proposal.
+A failed test with a source location permits one repair on a fresh copy.
+Only the previous answer and the diagnostic location follow the original prompt.
+Every declared read must fit the same grant as the edit.
 The local client claims during submission. The total command budget is five minutes or the grant deadline, whichever comes first.
 
 If submission becomes uncertain, keep the private requests directory.
