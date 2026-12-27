@@ -137,11 +137,10 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if err != nil {
 		return empty, badSource
 	}
-	start, end, err := function(src, a.name)
-	if err != nil || end-start > 16384 {
-		return empty, badEdit
+	fragment, err := functionContext(src, a.name, a.file)
+	if err != nil {
+		return empty, err
 	}
-	fragment := string(src[start:end])
 	var repair []model.Message
 	for attempt := 0; ; attempt++ {
 		body, err := fill(ctx, w.model, a.intent, fragment, repair...)

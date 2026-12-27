@@ -39,7 +39,8 @@ forge codevium propose --client "$BIN/codevium-client" --state "$STATE" --agent 
 Declare extra source dependencies with `--reads path1,path2`.
 The client records the changed path automatically.
 Use a non-secret intent. It reaches both the local model and Codevium.
-The model receives the selected function and cannot invoke tools.
+The model receives the target and cited helpers up to two direct calls away in the same file.
+The source budget is 16 KiB. The model cannot invoke tools or edit helpers.
 Forge permits a new body only. Methods, test files, links and multi-file edits are outside this pilot.
 Forge checks the baseline tree before inference and the assignment again before publication.
 Docker runs `go test -json -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.

@@ -72,3 +72,27 @@ func TestWitnessIsLocationOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestFunctionContext(t *testing.T) {
+	src := []byte(`package demo
+func Entry(n int) int { return first(n) + first(n) }
+func first(n int) int { return second(n) }
+func second(n int) int { return third(n) }
+func third(n int) int { return 3 }
+func unrelated() int { return 42 }
+func shadow(first func(int) int) int { return first(1) }
+`)
+	got, err := functionContext(src, "Entry", "logic.go")
+	if err != nil || strings.Count(got, "func first") != 1 || !strings.Contains(got, "logic.go:4") || !strings.Contains(got, "func second") || strings.Contains(got, "func third") || strings.Contains(got, "unrelated") {
+		t.Fatalf("bounded context: %q %v", got, err)
+	}
+	shadow, err := functionContext(src, "shadow", "logic.go")
+	if err != nil || strings.Contains(shadow, "func first") {
+		t.Fatal("followed a shadowed function")
+	}
+	large := []byte("package p\nfunc Target(){ helper() }\nfunc helper(){ /*" + strings.Repeat("z", 20000) + "*/ }")
+	got, err = functionContext(large, "Target", "large.go")
+	if err != nil || got != "func Target(){ helper() }" {
+		t.Fatal("oversized helper entered the prompt")
+	}
+}

@@ -109,22 +109,80 @@ func snapshot(dir, dest string) (string, error) {
 
 var badEdit = errors.New("expected a changed body for one existing Go function")
 
-func function(src []byte, name string) (int, int, error) {
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "source.go", src, 0)
-	if err != nil {
-		return 0, 0, badEdit
+func targetFunction(src []byte, name string) (*token.FileSet, *ast.FuncDecl, error) {
+	set := token.NewFileSet()
+	file, err := parser.ParseFile(set, "source.go", src, 0)
+	if err != nil || name == "init" || name == "_" {
+		return nil, nil, badEdit
 	}
-	for _, d := range file.Decls {
-		if f, ok := d.(*ast.FuncDecl); ok && f.Name.Name == name && f.Recv == nil && f.Body != nil && name != "init" {
-			return fset.PositionFor(f.Pos(), false).Offset, fset.PositionFor(f.End(), false).Offset, nil
+	var target *ast.FuncDecl
+	for _, decl := range file.Decls {
+		f, ok := decl.(*ast.FuncDecl)
+		if !ok || f.Recv != nil || f.Name.Name != name {
+			continue
 		}
+		if target != nil || f.Body == nil {
+			return nil, nil, badEdit
+		}
+		target = f
 	}
-	return 0, 0, badEdit
+	if target == nil {
+		return nil, nil, badEdit
+	}
+	return set, target, nil
+}
+
+// functionContext follows direct same-file bindings only. Selectors, function
+// values and unresolved calls cannot justify disclosure of a guessed callee.
+func functionContext(src []byte, name, path string) (string, error) {
+	set, target, err := targetFunction(src, name)
+	if err != nil {
+		return "", err
+	}
+	text := func(fn *ast.FuncDecl) string {
+		return string(src[set.PositionFor(fn.Pos(), false).Offset:set.PositionFor(fn.End(), false).Offset])
+	}
+	const limit = 16 << 10
+	var b strings.Builder
+	if target.End()-target.Pos() > limit {
+		return "", badEdit
+	}
+	b.WriteString(text(target))
+	seen := map[*ast.FuncDecl]bool{target: true}
+	layer := []*ast.FuncDecl{target}
+	for range 2 {
+		var next []*ast.FuncDecl
+		for _, fn := range layer {
+			ast.Inspect(fn.Body, func(node ast.Node) bool {
+				call, ok := node.(*ast.CallExpr)
+				if !ok {
+					return true
+				}
+				ident, ok := call.Fun.(*ast.Ident)
+				if !ok || ident.Obj == nil {
+					return true
+				}
+				callee, ok := ident.Obj.Decl.(*ast.FuncDecl)
+				if !ok || callee.Body == nil || seen[callee] {
+					return true
+				}
+				seen[callee] = true
+				header := fmt.Sprintf("\n\nRead-only helper at %s:%d\n", path, set.PositionFor(callee.Pos(), false).Line)
+				if b.Len()+len(header)+int(callee.End()-callee.Pos()) <= limit {
+					b.WriteString(header)
+					b.WriteString(text(callee))
+					next = append(next, callee)
+				}
+				return true
+			})
+		}
+		layer = next
+	}
+	return b.String(), nil
 }
 
 func replaceBody(src []byte, name, body string) ([]byte, error) {
-	start, end, err := function(src, name)
+	set, target, err := targetFunction(src, name)
 	if err != nil {
 		return nil, err
 	}
@@ -135,12 +193,9 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	if err != nil || len(parsed.Decls) != 1 || fs.PositionFor(parsed.End(), false).Offset != len(wrapper) {
 		return nil, badEdit
 	}
-	fset := token.NewFileSet()
-	file, err := parser.ParseFile(fset, "fragment.go", append([]byte("package p\n"), src[start:end]...), 0)
-	if err != nil {
-		return nil, badEdit
-	}
-	brace := fset.PositionFor(file.Decls[0].(*ast.FuncDecl).Body.Lbrace, false).Offset - len("package p\n")
+	start := set.PositionFor(target.Pos(), false).Offset
+	end := set.PositionFor(target.End(), false).Offset
+	brace := set.PositionFor(target.Body.Lbrace, false).Offset - start
 	code, err := format.Source([]byte(string(src[start:start+brace]) + "{\n" + body + "\n}"))
 	old, _ := format.Source([]byte(string(src[start:start+brace]) + "{\n" + strings.TrimSpace(string(src[start+brace+1:end-1])) + "\n}"))
 	if err != nil || bytes.Equal(code, old) {

@@ -270,6 +270,7 @@ A proposal never constitutes acceptance.
 
 A local proposal requires at least one passing named Go test and complete output.
 A failed check with a source location permits one local repair.
+Forge follows up to two same-file call edges for helper context within 16 KiB.
 The original intent and snippet stay fixed. Only the previous answer and failure location follow.
 Additional declared reads must remain inside the current task grant.
 
