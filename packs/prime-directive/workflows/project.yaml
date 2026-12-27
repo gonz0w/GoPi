@@ -134,8 +134,7 @@ nodes:
     prompt: |
       Goal: Ground this approved project brief in workspace evidence.
 
-      The frozen pack is the neighborhood.
-      Use files and code tools for live bodies.
+      Use the frozen IDs and criteria to scope this work.
 
   project-record-research:
     type: tool

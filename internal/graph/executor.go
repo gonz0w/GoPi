@@ -393,6 +393,9 @@ func (e *Executor) dispatchNode(ctx context.Context, g *Graph, node Node, st Sta
 		var validationErr error
 		for attempt := 0; attempt <= node.Output.RepairAttempts; attempt++ {
 			request := AgentOutputRequest{Name: node.Output.Name, Schema: node.Output.Schema, Repair: attempt > 0}
+			if report := st.Get("check_report"); report != nil {
+				request.CheckReport, _ = json.Marshal(report)
+			}
 			text, err := e.Agents(WithAgentOutput(ctx, request), node.Agent, prompt)
 			if err != nil {
 				return nil, err

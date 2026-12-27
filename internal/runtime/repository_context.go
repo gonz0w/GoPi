@@ -18,6 +18,7 @@ import (
 	"forge/internal/model"
 	"forge/internal/planning"
 	"forge/internal/session"
+	"forge/internal/specloop"
 )
 
 const repositoryContextMetadataVersion = 1
@@ -50,7 +51,11 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 	if rt.Intel != nil {
 		generation = rt.Intel.Generation(ctx)
 	}
-	if store, err := rt.knowledgeStore(ctx); err == nil {
+	var snippets []codeintel.Card
+	if roleText, cards, handled := rt.roleContext(ctx, ag, budget); handled {
+		text, snippets = roleText, cards
+		empty = text == ""
+	} else if store, err := rt.knowledgeStore(ctx); err == nil {
 		needed, refreshErr := store.NeedsRebuild(ctx)
 		if refreshErr == nil && needed {
 			refreshErr = rt.RebuildKnowledge(ctx)
@@ -94,6 +99,23 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 			metadata.ExactTokens = &exact
 			metadata.TokenCountMode = "exact"
 		}
+	}
+	if len(snippets) > 0 {
+		metadata.SelectedPaths = nil
+		seen := map[string]bool{}
+		for _, card := range snippets {
+			if !strings.Contains(metadata.Text, card.Text()) {
+				continue
+			}
+			if !seen[card.Symbol.File] {
+				metadata.SelectedPaths = append(metadata.SelectedPaths, card.Symbol.File)
+				seen[card.Symbol.File] = true
+			}
+			if ag.Name == "executor" {
+				specloop.RecordSnippet(ctx, card.Symbol.File, card.Symbol.Name)
+			}
+		}
+		metadata.Empty = metadata.Text == ""
 	}
 	child.Metadata[repositoryContextKey] = metadata.Text
 	if raw, err := json.Marshal(metadata); err == nil {

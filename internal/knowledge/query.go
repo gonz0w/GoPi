@@ -229,3 +229,27 @@ func (s *Store) TriplesAmong(ctx context.Context, ids []string) ([]Hop, error) {
 	}
 	return out, nil
 }
+
+// Callees follows at most two named call edges. The extractor only binds
+// unique definitions in the caller's file. References have no binding.
+func (s *Store) Callees(ctx context.Context, path, name string, line int) ([]string, error) {
+	id := NodeID("symbol", symbolID(path, name, line))
+	rows, err := s.db.QueryContext(ctx, `WITH RECURSIVE calls(id,depth) AS (
+SELECT ?,0 UNION SELECT t.o,c.depth+1 FROM calls c JOIN triples t ON t.s=c.id
+WHERE t.p='calls' AND c.depth<2 AND t.o LIKE 'symbol:%')
+SELECT n.label FROM calls c JOIN nodes n ON n.id=c.id
+WHERE c.depth>0 AND n.id<>? AND instr(n.id,?)=1 GROUP BY n.id ORDER BY min(c.depth),n.id LIMIT 8`, id, id, NodeID("symbol", path+"#"))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}

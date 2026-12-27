@@ -574,6 +574,15 @@ func (rt *Runtime) maintainKnowledgeAfterTool(ctx context.Context, call model.To
 	for _, path := range paths {
 		if rErr := rt.Intel.RefreshPath(ctx, path); rErr != nil {
 			slog.Warn("knowledge maintain failed", "tool", call.Name, "error", rErr)
+			continue
+		}
+		// A full write can introduce declarations absent from the initial pack.
+		if _, claimed := specloop.ExecutionTask(ctx); claimed && call.Name == "files.write" {
+			if syms, err := rt.Intel.SymbolsFor(ctx, path); err == nil {
+				for _, sym := range syms {
+					specloop.RecordSnippet(ctx, sym.File, sym.Name)
+				}
+			}
 		}
 	}
 	if mErr := rt.MaintainKnowledgeCode(ctx, paths); mErr != nil {

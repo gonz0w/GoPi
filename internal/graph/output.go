@@ -10,9 +10,10 @@ import (
 )
 
 type AgentOutputRequest struct {
-	Name   string
-	Schema map[string]any
-	Repair bool
+	CheckReport json.RawMessage
+	Name        string
+	Schema      map[string]any
+	Repair      bool
 }
 
 type agentOutputKey struct{}

@@ -25,6 +25,7 @@ type parsedFile struct {
 	Symbols    []Symbol
 	References []Reference
 	Facts      []Fact
+	spans      []declarationSpan
 }
 
 type definition struct {
@@ -116,6 +117,7 @@ func parseTreeSitter(ctx context.Context, language, path string, source []byte) 
 				caller = name
 				callerLine = int(def.name.StartPosition().Row) + 1
 			}
+			out.spans = append(out.spans, spanOf(node))
 			out.Symbols = append(out.Symbols, Symbol{
 				Name: name, Kind: def.kind, File: path, Line: int(def.name.StartPosition().Row) + 1,
 			})

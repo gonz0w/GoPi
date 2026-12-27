@@ -66,12 +66,14 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		maxDistinct = defaultMaxDistinctFailures
 	}
 	seen := map[string]struct{}{}
+	scope := &executionScope{task: claim.Task}
+	execCtx := context.WithValue(ctx, scopeKey{}, scope)
 	var last []planning.Evidence
 	for i := 0; i <= maxRepairs; i++ {
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
-		_, execErr := c.RunExecutor(ctx, "executor", implementPrompt(claim, i > 0, last))
+		_, execErr := c.RunExecutor(execCtx, "executor", implementPrompt(claim, i > 0, last))
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
@@ -85,6 +87,9 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		last = report.Evidence
 		if report.AllPass {
 			summary := "named checks passed"
+			scope.mu.Lock()
+			report.Evidence = append(report.Evidence, scope.snippets...)
+			scope.mu.Unlock()
 			if _, err := c.Planning.SettleAttempt(ctx, actor, planning.AttemptSettlement{
 				AttemptID:      claim.Attempt.ID,
 				Summary:        summary,
