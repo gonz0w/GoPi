@@ -16,7 +16,7 @@ Use the [GitHub work profile](.agent-temper/profiles/github.md) and the selected
 
 ### Constraints
 
-- **Language**: Go 1.25+ for all executable behavior — the language of choice; do not add a second app language
+- **Language**: Go 1.26.12+ for all executable behavior — the language of choice; do not add a second app language
 - **Config**: YAML catalogs for agents, policies, workflows, packs, providers, themes, layouts — extensibility without Go changes
 - **Simplicity**: New knobs only if they earn their complexity; prefer fewer, sharper extension points
 - **Lifecycle authority**: `.forge/workflow.db` is the sole Prime Directive SoT; runtime history stays in `~/.forge/forge.db`

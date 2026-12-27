@@ -31,7 +31,7 @@ Related guides distinguish current behavior, hardening contracts, and limitation
 | Android | Excluded | A `gogio` recipe exists, but Android is not in private-preview acceptance scope. (`app/android/README.txt`) |
 | Windows, web, hosted multi-user service | Excluded | No release packaging or server entry point exists; runtime assembly is an in-process desktop/CLI application. (`cmd/`, `docs/architecture.md`) |
 
-Go `1.25.0` is the declared build language version. (`go.mod`)
+Go `1.26.12` is the declared build language version. (`go.mod`)
 
 ## Functional scope
 

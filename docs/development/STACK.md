@@ -5,7 +5,7 @@
 ## Languages
 
 **Primary:**
-- Go 1.25.0 - Entire product: CLI (`cmd/forge`), GUI (`cmd/forge-app`), runtime, tools, providers, persistence, and tests. Module path is `forge` in `go.mod`.
+- Go 1.26.12 - Entire product: CLI (`cmd/forge`), GUI (`cmd/forge-app`), runtime, tools, providers, persistence, and tests. Module path is `forge` in `go.mod`.
 
 **Secondary:**
 - YAML - User-facing catalogs and configuration: agents, policies, workflows, packs, themes, layouts, providers, hooks, and schemas under `docs/schemas/`.
@@ -17,7 +17,7 @@ Do not add a second application language. Keep executable behavior in Go and dec
 ## Runtime
 
 **Environment:**
-- Go toolchain `>= 1.25.0` as declared by `go.mod`. Local checkouts may run newer toolchains (development docs mention Go 1.27.0); CI reads the version from `go.mod` via `actions/setup-go`.
+- Go toolchain `>= 1.26.12` as declared by `go.mod`. Local checkouts may run newer toolchains (development docs mention Go 1.27.0); CI reads the version from `go.mod` via `actions/setup-go`.
 - CGO enabled for GUI and code-intelligence builds. `docs/release/process.md` states Gio executables use CGO and the repo has no cross-compilation path.
 - Standard library `net/http` for outbound provider, MCP, and web-tool traffic. No inbound HTTP server.
 
@@ -109,7 +109,7 @@ Do not add a third-party OpenAI SDK. Provider HTTP is hand-rolled in `internal/p
 ## Platform Requirements
 
 **Development:**
-- Go `>= 1.25.0`, Git, Bash, and a C toolchain.
+- Go `>= 1.26.12`, Git, Bash, and a C toolchain.
 - Linux GUI builds need: `gcc`, `pkg-config`, `libwayland-dev`, `libx11-xcb-dev`, `libxkbcommon-x11-dev`, `libgles2-mesa-dev`, `libegl1-mesa-dev`, `libffi-dev` (installed by `.github/workflows/ci.yml`).
 - Docker is optional and only required to exercise `sandboxes.*.type: container` (`internal/sandbox/container.go` shells out to `docker`).
 - Commands: `go mod download`, `make check`, `make test`, `make build`. Output: `dist/forge` and `dist/forge-app`.

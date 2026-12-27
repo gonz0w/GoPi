@@ -5,7 +5,7 @@
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
 `*_test.go` files under `cmd/forge` and `internal/`; there is no separate test
-framework or test-runner dependency. The module declares Go `1.25.0` in
+framework or test-runner dependency. The module declares Go `1.26.12` in
 `go.mod`.
 
 Download the module dependencies before running the suite:

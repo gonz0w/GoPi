@@ -25,11 +25,11 @@ forge codevium inspect --client "$BIN/codevium-client" --state "$STATE" --agent 
 ```
 
 The example assumes that the grant covers `quota.go`.
-The module must support offline Go 1.25 tests in Docker.
+The module must support offline Go 1.26.12 tests in Docker.
 Fetch the pinned image before the first run.
 
 ```sh
-docker pull golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+docker pull golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe
 forge codevium propose --client "$BIN/codevium-client" --state "$STATE" --agent agent-a \
   --baseline "$BASE" --file quota.go --function Double --intent "Return twice the input" \
   --model "$MODEL" --port "$PORT"

@@ -27,7 +27,7 @@ type worker struct {
 	check  func(context.Context, string) error
 }
 
-const goImage = "golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59"
+const goImage = "golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe"
 
 func checkGo(ctx context.Context, dir string) error {
 	box := sandbox.NewContainer("codevium", config.Sandbox{Image: goImage}, dir)
