@@ -24,6 +24,36 @@ Directories `.git`, `.forge`, `node_modules`, `vendor`, `dist`, `build`, and
 `target` are not indexed. Files larger than `tools.codeintel.max_file_bytes`
 and binary files are skipped.
 
+## Source evidence in the project graph
+
+The code index now uses schema version 3. The first refresh reparses unchanged files once.
+The next repository context rebuilds older graphs from the index and workflow records.
+For a downgrade, use a fresh code index. The previous binary rejects schema version 3.
+
+Tree-sitter records named calls and simple imports for the seven languages above.
+The graph links a named caller or file to a symbol or reference.
+Imports link files to module names. Reference and module names include the language.
+Files without a grammar retain full-text search and contribute no call or import edges.
+
+Pack cites the source path, line and confidence for each call or import.
+For example, `[main.go:3 INFERRED]` identifies the call site.
+Repeated calls on separate lines share one edge and keep both citations.
+Lifecycle edges cite source record IDs. The graph grants no permissions.
+
+| Confidence | Evidence |
+| --- | --- |
+| `EXTRACTED` | An import or a direct call name from syntax. The name alone identifies no definition. |
+| `INFERRED` | A direct call matches one definition in the same file by name. |
+| `AMBIGUOUS` | A selector or multiple same-file definitions leave the target uncertain. |
+
+Pack drops ambiguous edges first, then inferred edges, then extracted edges.
+Within each tier, Pack favors edges that touch seeds and retains the longest prefix that fits.
+It omits paths that depend on removed edges. Explicit seeds remain.
+Forge skips URL imports, unsupported expressions and caller or target names over 256 bytes.
+It retains up to 4,096 facts per file and the first 16 distinct sites per edge.
+If an upgrade fails, Forge omits the graph context and retries on the next turn.
+It does not resolve runtime dispatch, cross-file bindings or shadowed names.
+
 ## Tools
 
 - `code.outline` returns definitions from one file.

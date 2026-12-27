@@ -22,7 +22,7 @@ described in [precedence](../configuration/precedence.md).
 | `~/.forge/statusbar.yaml` | Statusbar overlay |
 | `~/.forge/hooks.yaml` | Hook list replacement |
 | `~/.forge/codeintel.yaml` | Language configuration overlay |
-| `<user-cache>/forge/codeintel/<workspace-hash>.db` | Default reconstructible source index; platform user-cache root |
+| `<user-cache>/forge/codeintel/<workspace-hash>.db` | Reconstructible source index with definitions, references and syntax facts. See [cache upgrades](../code-intelligence.md#source-evidence-in-the-project-graph). |
 | `~/.forge/setup/managers.yaml` | Setup manager definitions |
 | `~/.forge/setup/recipes/*.{yaml,yml}` | Setup recipes |
 
@@ -32,7 +32,7 @@ described in [precedence](../configuration/precedence.md).
 | --- | --- |
 | `.forge/project.yaml` | `/init` project marker and metadata |
 | `.forge/workflow.db` | Sole project lifecycle authority, including plans, claims, evidence, approvals, and milestone UAT |
-| `.forge/knowledge.db` | Derived project graph (nodes/triples). Deleting it is safe; rebuild from codeintel definitions plus `workflow.db`. Not a lifecycle authority. |
+| `.forge/knowledge.db` | Derived project graph (nodes/triples). Deleting it is safe; rebuild from codeintel definitions and cited facts plus `workflow.db`. Not a lifecycle authority. |
 | `.forge/config.yaml` | Project config overlay |
 | `agents/*.{yaml,yml}` | Visible agent sidecars |
 | `.forge/agents/*.{yaml,yml}` | Project agent sidecars |

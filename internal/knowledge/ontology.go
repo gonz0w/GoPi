@@ -20,10 +20,14 @@ var nodeTypes = map[string]struct{}{
 	"decision":             {},
 	"file":                 {},
 	"symbol":               {},
+	"module":               {},
+	"reference":            {},
 	"package":              {},
 }
 
 var predicates = map[string]struct{}{
+	"calls":         {},
+	"imports":       {},
 	"contains":      {},
 	"in_package":    {},
 	"part_of":       {},

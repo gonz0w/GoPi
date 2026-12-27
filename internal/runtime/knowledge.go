@@ -52,7 +52,7 @@ func (rt *Runtime) MaintainKnowledgeCode(ctx context.Context, dirty []string) er
 	var symbols []knowledge.CodeSymbol
 	if rt.Intel != nil {
 		adapter := runtimeCodeAdapter{catalog: rt.Intel}
-		allFiles, err := adapter.Files(ctx)
+		files, err = adapter.graphFiles(ctx, dirty...)
 		if err != nil {
 			return err
 		}
@@ -63,11 +63,6 @@ func (rt *Runtime) MaintainKnowledgeCode(ctx context.Context, dirty []string) er
 		dirtySet := make(map[string]struct{}, len(dirty))
 		for _, path := range dirty {
 			dirtySet[path] = struct{}{}
-		}
-		for _, f := range allFiles {
-			if _, ok := dirtySet[f.Path]; ok {
-				files = append(files, f)
-			}
 		}
 		for _, sy := range allSymbols {
 			if _, ok := dirtySet[sy.File]; ok {
@@ -99,10 +94,12 @@ func (rt *Runtime) MaintainKnowledgeLife(ctx context.Context) error {
 	}
 	var files []knowledge.IndexedFile
 	if rt.Intel != nil {
-		var filesErr error
-		files, filesErr = runtimeCodeAdapter{catalog: rt.Intel}.Files(ctx)
+		metadata, filesErr := rt.Intel.Files(ctx)
 		if filesErr != nil {
 			return filesErr
+		}
+		for _, f := range metadata {
+			files = append(files, knowledge.IndexedFile{Path: f.Path, Language: f.Language, Hash: f.Hash})
 		}
 	}
 	return store.MaintainLife(ctx, snap, files)
@@ -131,13 +128,21 @@ func (a runtimeCodeAdapter) Files(ctx context.Context) ([]knowledge.IndexedFile,
 	if a.catalog == nil {
 		return nil, nil
 	}
-	files, err := a.catalog.Files(ctx)
+	return a.graphFiles(ctx)
+}
+
+func (a runtimeCodeAdapter) graphFiles(ctx context.Context, paths ...string) ([]knowledge.IndexedFile, error) {
+	files, err := a.catalog.GraphFiles(ctx, paths...)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]knowledge.IndexedFile, 0, len(files))
 	for _, f := range files {
-		out = append(out, knowledge.IndexedFile{Path: f.Path, Language: f.Language, Hash: f.Hash})
+		file := knowledge.IndexedFile{Path: f.Path, Language: f.Language, Hash: f.Hash}
+		for _, fact := range f.Facts {
+			file.Facts = append(file.Facts, knowledge.CodeFact(fact))
+		}
+		out = append(out, file)
 	}
 	return out, nil
 }

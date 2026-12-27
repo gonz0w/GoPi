@@ -187,3 +187,67 @@ func TestPackEmptyDoesNotDump(t *testing.T) {
 		}
 	}
 }
+
+func TestPackSharedEvidence(t *testing.T) {
+	ctx := t.Context()
+	store := openTestStore(t)
+	makeFile := func(path string) IndexedFile {
+		return IndexedFile{Path: path, Language: "go", Facts: []CodeFact{
+			{Predicate: "imports", Target: "fmt", Line: 2},
+			{Predicate: "calls", Target: "fmt.Print", Line: 4, Indirect: true},
+			{Predicate: "calls", Target: "fmt.Print", Line: 5, Indirect: true},
+		}}
+	}
+	a, b := makeFile("a.go"), makeFile("b.go")
+	if err := store.Rebuild(ctx, fakeCodeSource{files: []IndexedFile{a, b}}, fakeLifeSource{}); err != nil {
+		t.Fatal(err)
+	}
+	if needed, err := store.NeedsRebuild(ctx); err != nil || needed {
+		t.Fatal("missing rebuild marker", err)
+	}
+	if _, err := store.db.Exec("DELETE FROM graph_features"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.MaintainCode(ctx, nil, nil, []string{"a.go"}); err != nil {
+		t.Fatal(err)
+	}
+	if needed, err := store.NeedsRebuild(ctx); err != nil || !needed {
+		t.Fatal("partial update marked legacy graph current", err)
+	}
+	req := PackRequest{Seeds: []string{"file:b.go", "reference:go:fmt.Print"}}
+	full, err := store.Pack(ctx, req)
+	if err != nil || !strings.Contains(full.Text, "b.go:4 AMBIGUOUS") || !strings.Contains(full.Text, "b.go:5 AMBIGUOUS") || strings.Contains(full.Text, "a.go") || !strings.Contains(full.Text, "Paths:") {
+		t.Fatal(full.Text, err)
+	}
+	req.Budget = full.Estimated - 1
+	small, err := store.Pack(ctx, req)
+	if err != nil || strings.Contains(small.Text, "--calls-->") || strings.Contains(small.Text, "Paths:") || !strings.Contains(small.Text, "--imports-->") {
+		t.Fatal(small.Text, err)
+	}
+	if _, err := store.db.Exec("UPDATE triples SET provenance='invalid' WHERE p='imports'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Pack(ctx, req); err == nil {
+		t.Fatal("corrupt provenance accepted")
+	}
+}
+
+func TestBudgetRetainsPartialTier(t *testing.T) {
+	rows := []tripleRec{{id: "a"}, {id: "b"}, {id: "c"}}
+	got := applyBudget(rows, nil, 2, nil, func(ts []tripleRec) string { return strings.Repeat("abcd", len(ts)) })
+	if len(got) != 2 || got[0].id != "a" || got[1].id != "b" {
+		t.Fatalf("expected stable prefix, got %v", got)
+	}
+}
+
+func TestBoundRepeatedCitations(t *testing.T) {
+	g := newGraph()
+	g.addNode("file", "a", "a")
+	g.addNode("module", "b", "b")
+	for line := 1; line <= 100; line++ {
+		g.addTriple("file", "a", "imports", "module", "b", citation{Source: "a", Line: line, Confidence: Extracted})
+	}
+	if got := len(g.triples[TripleID("file:a", "imports", "module:b")].evidence); got != 16 {
+		t.Fatalf("citations=%d", got)
+	}
+}

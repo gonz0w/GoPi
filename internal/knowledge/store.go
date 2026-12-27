@@ -124,6 +124,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		"CREATE INDEX IF NOT EXISTS triples_o ON triples(o, p)",
 		"CREATE INDEX IF NOT EXISTS triples_p ON triples(p)",
 		"CREATE VIRTUAL TABLE IF NOT EXISTS node_fts USING fts5(id UNINDEXED, label)",
+		"CREATE TABLE IF NOT EXISTS graph_features (name TEXT PRIMARY KEY)",
 		fmt.Sprintf("PRAGMA user_version=%d", knowledgeSchemaVersion),
 	}
 	for _, statement := range statements {
@@ -159,4 +160,12 @@ func (s *Store) putTriple(ctx context.Context, subj, pred, obj string) error {
 	tid := TripleID(subj, pred, obj)
 	_, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?,'[]')`, tid, subj, pred, obj)
 	return err
+}
+
+// NeedsRebuild also covers graphs populated before syntax evidence existed.
+// Incremental updates alone cannot certify unchanged files.
+func (s *Store) NeedsRebuild(ctx context.Context) (bool, error) {
+	var needed bool
+	err := s.db.QueryRowContext(ctx, "SELECT NOT EXISTS(SELECT 1 FROM graph_features WHERE name='syntax-v2') OR NOT EXISTS(SELECT 1 FROM triples)").Scan(&needed)
+	return needed, err
 }

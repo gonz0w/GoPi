@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -581,4 +582,122 @@ func seedPlanningVerifyTask(t *testing.T, rt *Runtime) (taskID, evidenceID strin
 	}
 	t.Fatal("no evidence for settled task")
 	return "", ""
+}
+
+func TestSourceFactPack(t *testing.T) {
+	ctx := t.Context()
+	root := t.TempDir()
+	if err := project.Init(root); err != nil {
+		t.Fatal(err)
+	}
+	cat := codeintel.Load(root)
+	if err := cat.OpenIndex(ctx, codeintel.IndexOptions{Path: filepath.Join(t.TempDir(), "index.db")}); err != nil {
+		t.Fatal(err)
+	}
+	rt := &Runtime{Cfg: &config.Config{Runtime: config.RuntimeConfig{Workspace: root}}, Events: event.NewBus(), Intel: cat}
+	defer rt.Close()
+	update := func(src string) {
+		t.Helper()
+		path := filepath.Join(root, "main.go")
+		var err error
+		if src == "" {
+			err = os.Remove(path)
+		} else {
+			err = os.WriteFile(path, []byte(src), 0644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := cat.MarkDirty("main.go"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update("package main\nimport \"fmt\"\nfunc A(){ B(); fmt.Println(1); B() }\nfunc B(){}\n")
+	rebuild := func() {
+		t.Helper()
+		if err := rt.RebuildKnowledge(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rebuild()
+	pack := func(budget int) knowledge.PackResult {
+		t.Helper()
+		got, err := rt.Knowledge.Pack(ctx, knowledge.PackRequest{Seeds: []string{"file:main.go", "symbol:main.go#A@3"}, Budget: budget})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	full := pack(4000)
+	for _, want := range []string{"--imports-->", "--calls--> symbol:main.go#B@4", "main.go:2 EXTRACTED", "main.go:3 INFERRED", "main.go:3 AMBIGUOUS"} {
+		if !strings.Contains(full.Text, want) {
+			t.Fatalf("missing %q in %s", want, full.Text)
+		}
+	}
+	less := pack(full.Estimated - 1)
+	if !less.Trimmed || strings.Contains(less.Text, "Println") || !strings.Contains(less.Text, "INFERRED") {
+		t.Fatal(less.Text)
+	}
+	least := pack(less.Estimated - 1)
+	if strings.Contains(least.Text, "--calls-->") || !strings.Contains(least.Text, "--imports-->") {
+		t.Fatal(least.Text)
+	}
+	rebuild()
+	if pack(4000).Text != full.Text {
+		t.Fatal("unstable rebuild")
+	}
+	for _, src := range []string{"package main\nimport \"log\"\nfunc A(){log.Print(2)}\n", ""} {
+		update(src)
+		if err := rt.MaintainKnowledgeCode(ctx, []string{"main.go"}); err != nil {
+			t.Fatal(err)
+		}
+		incremental := pack(4000)
+		stats, err := rt.Knowledge.Stats(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rebuild()
+		fresh, err := rt.Knowledge.Stats(ctx)
+		if err != nil || fresh != stats || incremental.Text != pack(4000).Text || strings.Contains(incremental.Text, "fmt") {
+			t.Fatalf("dirty and rebuilt differ: %+v %+v %s %v", stats, fresh, incremental.Text, err)
+		}
+	}
+}
+
+func TestFailedGraphRefreshAbstains(t *testing.T) {
+	ctx := t.Context()
+	mdl := &countingModel{}
+	rt, _ := testRuntime(t, mdl)
+	root := rt.Cfg.Runtime.Workspace
+	if err := project.Init(root); err != nil {
+		t.Fatal(err)
+	}
+	seedPlanningClaimTask(t, rt)
+	if err := rt.RebuildKnowledge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", knowledge.DefaultPath(root))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err = db.Exec("DELETE FROM graph_features; CREATE TRIGGER stop_refresh BEFORE DELETE ON triples BEGIN SELECT RAISE(ABORT,'fixture'); END"); err != nil {
+		t.Fatal(err)
+	}
+	ag, _, err := rt.resolveAgentModel("worker")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := session.NewChild("parent", ag.Name, ag.Model)
+	rt.freezeRepositoryContext(ctx, child, ag, mdl, "Implement")
+	if child.Metadata[repositoryContextKey] != "" {
+		t.Error("stale graph reused")
+	}
+	if _, err = db.Exec("DROP TRIGGER stop_refresh"); err != nil {
+		t.Fatal(err)
+	}
+	rt.freezeRepositoryContext(ctx, child, ag, mdl, "Implement")
+	if child.Metadata[repositoryContextKey] == "" {
+		t.Error("refresh did not recover")
+	}
 }

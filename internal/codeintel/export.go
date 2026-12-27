@@ -2,6 +2,7 @@ package codeintel
 
 import (
 	"context"
+	"encoding/json"
 	"sort"
 )
 
@@ -80,6 +81,50 @@ func (c *Catalog) SymbolsFor(ctx context.Context, path string) ([]Symbol, error)
 	}
 	if out == nil {
 		out = []Symbol{}
+	}
+	return out, rows.Err()
+}
+
+type GraphFile struct {
+	FileMeta
+	Facts []Fact
+}
+
+// GraphFiles returns syntax facts for the supplied relative paths, or all files
+// when no paths are specified. File bodies remain in the index.
+func (c *Catalog) GraphFiles(ctx context.Context, paths ...string) ([]GraphFile, error) {
+	if c == nil || c.index == nil {
+		return []GraphFile{}, nil
+	}
+	if err := c.index.ensureFresh(ctx, c, c.runner); err != nil {
+		return nil, err
+	}
+	query := "SELECT path,language,hash,facts FROM files"
+	var args []any
+	if len(paths) > 0 {
+		data, err := json.Marshal(paths)
+		if err != nil {
+			return nil, err
+		}
+		query += " WHERE path IN (SELECT value FROM json_each(?))"
+		args = append(args, string(data))
+	}
+	rows, err := c.index.db.QueryContext(ctx, query+" ORDER BY path", args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []GraphFile{}
+	for rows.Next() {
+		var f GraphFile
+		var data string
+		if err := rows.Scan(&f.Path, &f.Language, &f.Hash, &data); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(data), &f.Facts); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
 	}
 	return out, rows.Err()
 }
