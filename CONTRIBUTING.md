@@ -55,7 +55,7 @@ make test
 - `make build && make smoke` for CLI, GUI, runtime assembly, packaging, or release-facing changes.
 - Focused `go test` commands while iterating. Report both focused and required-suite results in the pull request.
 
-The pull request must pass the repository CI workflow. Review the vulnerability-scan result as security evidence even while that CI job is configured as non-blocking.
+The pull request must pass the repository CI workflow. Both tests and the vulnerability scan must pass.
 
 ## Security Review Triggers
 

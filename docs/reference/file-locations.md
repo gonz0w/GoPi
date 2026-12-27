@@ -66,3 +66,12 @@ replacement.
 **Limitation:** Most file roots are based on `os.UserHomeDir` and explicit
 workspace paths. The code index uses `os.UserCacheDir`. Some optional read/parse
 failures are silent, so file presence alone does not prove activation.
+
+## Codevium
+
+`forge codevium` reads the installed client's private state and defaults to `work.json` there.
+It creates temporary source, candidate and test copies under the system temporary directory.
+Normal return removes those copies. Inspect interrupted runs for private `forge-agent-*` directories.
+Keep the original Codevium request files until their outcomes are resolved.
+The optional [advice profile](../guides/codevium.md#optional-frontier-advice) lives at `~/.forge/codevium-advice.yaml`.
+The private file `~/.forge/advice-<task>.used` reserves one request before dispatch.

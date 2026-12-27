@@ -154,3 +154,22 @@ Policy](../../SECURITY.md#threat-and-accepted-risk-register).
 - Security-relevant YAML errors must stop activation and produce diagnostics.
 - Safety algorithms and invariants remain Go code; YAML only supplies policy
   data.
+
+## Codevium commands
+
+The operator runs the [local adapter](../guides/codevium.md) directly.
+It does not load project configuration or expose a client tool to models.
+A current grant and explicit target permit only a change within one Go function.
+The adapter rejects links, scope violations and changed task versions.
+It verifies the local source tree against the work file before inference.
+The trusted client verifies the baseline and the server enforces authority at submission.
+
+Tests run on a separate writable copy inside a network-disabled Docker container.
+This protects the proposed tree from test writes. Local test success cannot establish independent acceptance.
+Keep client binaries, profiles, temporary directories and Docker access under operator control.
+A missing or failed check cannot authorize a proposal.
+
+Remote advice requires a private user approval and explicit invocation.
+The provider receives a fixed prompt and a topic from a closed list.
+The model cannot set the endpoint, spend limit or request scope.
+Only the operator can configure the profile. Keep the one-use marker after a lost reply.

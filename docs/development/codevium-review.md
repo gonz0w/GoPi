@@ -1,6 +1,6 @@
 # GoPi as a Codevium coding agent
 
-Review date 2026-12-27. Scope covers the Forge working tree at d83f47d plus local changes and Codevium at 8308f38.
+Historical review on 2026-12-27 before the public import. See the [current operator guide](../guides/codevium.md) for implemented behavior.
 This assessment proposes changes. It grants no deployment or model access.
 
 ## Decision
