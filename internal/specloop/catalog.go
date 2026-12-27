@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"forge/internal/ferr"
@@ -174,26 +175,23 @@ func (c *Catalog) ForStage(stage string) []planning.PlannedCheck {
 	return out
 }
 
-// Union merges catalog produce rows with task checks. Catalog order is preserved;
-// a task row with the same Name replaces the catalog row in place; task-only names append.
-func Union(catalog, task []planning.PlannedCheck) []planning.PlannedCheck {
-	out := make([]planning.PlannedCheck, 0, len(catalog)+len(task))
-	index := make(map[string]int, len(catalog)+len(task))
-	for _, row := range catalog {
-		cmd := append([]string(nil), row.Command...)
-		hosts := append([]string(nil), row.Hosts...)
-		index[row.Name] = len(out)
-		out = append(out, planning.PlannedCheck{Name: row.Name, Command: cmd, Hosts: hosts})
-	}
-	for _, row := range task {
-		cmd := append([]string(nil), row.Command...)
-		hosts := append([]string(nil), row.Hosts...)
-		if i, ok := index[row.Name]; ok {
-			out[i] = planning.PlannedCheck{Name: row.Name, Command: cmd, Hosts: hosts}
-			continue
+// Union preserves catalog order and rejects changes to an existing check.
+func Union(catalog, task []planning.PlannedCheck) ([]planning.PlannedCheck, error) {
+	var out []planning.PlannedCheck
+	seen := make(map[string]planning.PlannedCheck)
+	for _, group := range [][]planning.PlannedCheck{catalog, task} {
+		for _, row := range group {
+			if prior, ok := seen[row.Name]; ok {
+				if !slices.Equal(prior.Command, row.Command) || !slices.Equal(prior.Hosts, row.Hosts) {
+					return nil, ferr.Lifecycle("checks", "conflicting named checks")
+				}
+				continue
+			}
+			row.Command = slices.Clone(row.Command)
+			row.Hosts = slices.Clone(row.Hosts)
+			seen[row.Name] = row
+			out = append(out, row)
 		}
-		index[row.Name] = len(out)
-		out = append(out, planning.PlannedCheck{Name: row.Name, Command: cmd, Hosts: hosts})
 	}
-	return out
+	return out, nil
 }

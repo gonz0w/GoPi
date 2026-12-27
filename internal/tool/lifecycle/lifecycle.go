@@ -1047,7 +1047,10 @@ func (t checksTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Ru
 		if err != nil {
 			return failed(err)
 		}
-		checks = specloop.Union(t.catalog.ForStage("verify"), task.Checks)
+		checks, err = specloop.Union(t.catalog.ForStage("verify"), task.Checks)
+		if err != nil {
+			return failed(err)
+		}
 	case "milestone":
 		action, err := authorizedAction(ctx, service, actor, planning.ActionValidateMilestone)
 		if err != nil {
@@ -1175,7 +1178,7 @@ func requiredVerifyChecks(ctx context.Context, service planning.API, catalog *sp
 		if err != nil {
 			return nil, err
 		}
-		return specloop.Union(catalog.ForStage("verify"), task.Checks), nil
+		return specloop.Union(catalog.ForStage("verify"), task.Checks)
 	case "milestone":
 		return catalog.ForStage("verify"), nil
 	default:

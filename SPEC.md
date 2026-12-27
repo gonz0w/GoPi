@@ -249,3 +249,11 @@ These risks are not permission to weaken the corresponding hardening contracts. 
 - **Requirement:** a compatibility-breaking declarative change requires a new format boundary and migration plan; silently reinterpreting version 1 is prohibited. (`docs/compatibility.md`)
 - **Requirement:** a release-status change requires a dated readiness review with artifact and platform evidence. Source fixes alone cannot change NO-GO to GO. (`docs/release/PRODUCTION-REVIEW.md`)
 - **Requirement:** when source, this specification, and a specialized guide disagree, stop and resolve all three; do not implement from a historical requirement by default.
+
+## Named check integrity
+
+Executor errors block the attempt. Cancellation stops the loop without settlement.
+A failed repair cannot use an earlier check result to settle.
+Produce and verify reject conflicting definitions for the same check name.
+Only identical command arguments and host lists can share a name.
+Trusted catalog layer selection precedes this rule.

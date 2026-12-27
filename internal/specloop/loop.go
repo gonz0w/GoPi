@@ -48,7 +48,10 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 	actor := planning.Actor{
 		RunID: principal.RunID, SessionID: principal.SessionID, AgentID: principal.AgentID, Human: principal.Human,
 	}
-	checks := Union(c.Catalog.ForStage("produce"), claim.Task.Checks)
+	checks, err := Union(c.Catalog.ForStage("produce"), claim.Task.Checks)
+	if err != nil {
+		return c.block(ctx, actor, claim.Attempt.ID, "conflicting named checks", "blocked", 0, nil)
+	}
 	if len(checks) == 0 {
 		return c.block(ctx, actor, claim.Attempt.ID, "named checks missing", "blocked", 0, []planning.Evidence{{
 			Kind: "check", Content: "named checks missing",
@@ -65,8 +68,20 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 	seen := map[string]struct{}{}
 	var last []planning.Evidence
 	for i := 0; i <= maxRepairs; i++ {
-		_, _ = c.RunExecutor(ctx, "executor", implementPrompt(claim, i > 0, last))
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		_, execErr := c.RunExecutor(ctx, "executor", implementPrompt(claim, i > 0, last))
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		if execErr != nil {
+			return c.block(ctx, actor, claim.Attempt.ID, "executor failed", "blocked", i, last)
+		}
 		report := RunChecks(ctx, rt, checks)
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
 		last = report.Evidence
 		if report.AllPass {
 			summary := "named checks passed"
