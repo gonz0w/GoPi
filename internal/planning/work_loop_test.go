@@ -45,3 +45,28 @@ func TestBlockAttemptFromClaimed(t *testing.T) {
 		t.Fatalf("blocked attempt settled: %v", err)
 	}
 }
+
+func TestBeginLoopRejectsReplay(t *testing.T) {
+	s := openTestService(t)
+	ctx := t.Context()
+	_, items := readyProject(t, s, "Feature")
+	m, _ := activeWithRoadmap(t, s, items, 1)
+	if _, err := s.PlanNextPhase(ctx, PhasePlan{MilestoneID: m.ID, Tasks: oneTask("task")}); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := s.ClaimNextTask(ctx, agent)
+	if err != nil || claim == nil {
+		t.Fatal(err)
+	}
+	other := agent
+	other.SessionID += "other"
+	if _, err := s.BeginLoop(ctx, other, claim.Attempt.ID); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+	if _, err := s.BeginLoop(ctx, agent, claim.Attempt.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.BeginLoop(ctx, agent, claim.Attempt.ID); !errors.Is(err, ErrConflict) {
+		t.Fatal(err)
+	}
+}

@@ -822,3 +822,25 @@ func TestRunMarksTurnZeroRetryFailureSafeToResume(t *testing.T) {
 		t.Fatalf("error=%#v", err)
 	}
 }
+
+func TestSingleFill(t *testing.T) {
+	for _, name := range []string{"files.write", "denied"} {
+		sess := session.New("executor", "fake")
+		sess.Add(model.Message{Role: "user", Content: "edit"})
+		exec := &fakeExec{specs: []model.ToolSpec{{Name: "files.write"}}}
+		calls := 0
+		mdl := &model.Fake{Handler: func(model.Request) []model.ModelEvent {
+			calls++
+			return []model.ModelEvent{{Type: model.ToolCallEnd, ToolCall: &model.ToolCall{ID: "1", Name: name, Arguments: json.RawMessage(`{}`)}}, {Type: model.CompletedEvent}}
+		}}
+		err := Run(t.Context(), Params{Agent: Agent{Name: "executor"}, Session: sess, Tools: exec, Events: event.NewBus(), Model: mdl, SingleFill: true})
+		if calls != 1 || (err == nil) != (name == "files.write") || len(sess.Messages) != 3 {
+			t.Fatalf("%s: %d %v %+v", name, calls, err, sess.Messages)
+		}
+	}
+	retry := &retryOnceModel{}
+	err := Run(t.Context(), Params{Agent: Agent{Name: "executor"}, Session: session.New("executor", "retry"), Events: event.NewBus(), Model: retry, Attempts: 3, SingleFill: true})
+	if err == nil || retry.calls != 1 {
+		t.Fatal(err, retry.calls)
+	}
+}

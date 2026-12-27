@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"sync"
 
+	"forge/internal/model"
 	"forge/internal/planning"
 )
 
@@ -12,6 +13,7 @@ import (
 type scopeKey struct{}
 type executionScope struct {
 	task     planning.Task
+	fill     Fill
 	mu       sync.Mutex
 	snippets []planning.Evidence
 }
@@ -39,4 +41,31 @@ func RecordSnippet(ctx context.Context, path, name string) {
 	if len(s.snippets) < 64 {
 		s.snippets = append(s.snippets, planning.Evidence{Kind: "snippet", URI: path, Content: name})
 	}
+}
+
+// Fill belongs to one synchronous executor invocation and its optional repair.
+// It never crosses a claim boundary or becomes workflow state.
+type Fill struct {
+	Failure          Location
+	Prefix, Metadata string
+	Recent           []model.Message
+	Omitted          int
+}
+
+func ExecutionFill(ctx context.Context) *Fill {
+	s, _ := ctx.Value(scopeKey{}).(*executionScope)
+	if s == nil {
+		return nil
+	}
+	return &s.fill
+}
+
+func SnippetRefs(ctx context.Context) []planning.Evidence {
+	s, ok := ctx.Value(scopeKey{}).(*executionScope)
+	if !ok {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]planning.Evidence(nil), s.snippets...)
 }

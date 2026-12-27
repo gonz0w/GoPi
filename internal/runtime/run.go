@@ -18,6 +18,7 @@ import (
 	"forge/internal/model"
 	"forge/internal/policy"
 	"forge/internal/session"
+	"forge/internal/specloop"
 	"forge/internal/store"
 	"forge/internal/tool"
 )
@@ -268,6 +269,7 @@ func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, 
 		rt.Events.Publish(event.ToConversation(event.NewChild(event.RepositoryContextFrozen, "codeintel", runID, parentRunID, sess.ID, data), conversationSessionID))
 	}
 	err = agent.Run(ctx, agent.Params{
+		SingleFill:            ag.Name == "executor" && specloop.ExecutionFill(ctx) != nil,
 		Agent:                 ag,
 		Session:               sess,
 		Model:                 mdl,

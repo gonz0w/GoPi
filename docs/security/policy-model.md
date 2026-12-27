@@ -64,6 +64,10 @@ and skips missing files and symlinks. It withholds verifier context when the rep
 does not match the current task or milestone. The graph runs checks and records verdicts.
 The verifier has no product write permission.
 
+The workflow database reserves each loop once for the current claim owner.
+A diagnostic can select a declaration only through the executor read policy.
+A failed tool batch cannot settle the claim.
+
 The stock executor can write, patch, format and diagnose files.
 It has no shell, read or navigation tools. The graph retains the lifecycle
 operations that claim work and run named checks.

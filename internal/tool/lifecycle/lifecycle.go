@@ -74,7 +74,7 @@ func (t loopTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Runt
 	if action.AttemptID != in.AttemptID {
 		return failed(ferr.Lifecycle("scope", "only the caller-owned attempt may be looped"))
 	}
-	claimed, err := service.ClaimNextTask(ctx, actor)
+	claimed, err := service.BeginLoop(ctx, actor, in.AttemptID)
 	if err != nil {
 		return failed(err)
 	}
@@ -84,11 +84,6 @@ func (t loopTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Runt
 	coord := t.loop
 	coord.Planning = service
 	coord.IdempotencyKey = in.IdempotencyKey
-	if coord.RunExecutor == nil {
-		coord.RunExecutor = func(context.Context, string, string) (string, error) {
-			return "", nil
-		}
-	}
 	result, err := coord.Run(ctx, *claimed, rt)
 	if err != nil {
 		return failed(err)
