@@ -73,7 +73,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -117,7 +117,7 @@ func TestPublicationBoundary(t *testing.T) {
 					t.Fatal("wrong test input")
 				}
 				write(filepath.Join(dir, "injected"), []byte("test side effect"), 0644)
-				if mode == "repair limit" {
+				if mode == "repair limit" || mode == "advice" {
 					return failedTest{"input_test.go:12"}
 				}
 				if mode == "check failure" {
@@ -140,7 +140,13 @@ func TestPublicationBoundary(t *testing.T) {
 				raw, _ := json.Marshal(map[string]string{"baseline": s.Baseline, "tree": tree})
 				write(work, raw, 0600)
 			}
+			if mode == "advice" {
+				w.advice = &advisor{policy: approval{Task: s.Task.ID, Topic: "integer-boundaries", Endpoint: "https://example.invalid/v1", Model: "fixture", MaxTokens: 120, Expires: s.Task.Checkpoint.Grant.Deadline}, remote: &fixedModel{}}
+			}
 			_, err = w.propose(t.Context(), a)
+			if mode == "advice" && (len(mdl.requests) != 3 || !w.advice.used || len(w.advice.remote.(*fixedModel).requests) != 1) {
+				t.Fatal("unexpected local or remote budget")
+			}
 			if err == nil || strings.Contains(err.Error(), "private diagnostic") {
 				t.Fatal(err)
 			}

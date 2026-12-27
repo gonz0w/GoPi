@@ -14,7 +14,7 @@ import (
 
 // Run is an operator entry point. No flags come from the target repository.
 func Run(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS]]")
+	usage := errors.New("usage: forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice]]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -28,6 +28,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 	f.StringVar(&c.work, "work", "", "")
 	var name, receipt string
 	var port int
+	var advice bool
 	switch args[0] {
 	case "inspect":
 	case "recover":
@@ -39,6 +40,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 		f.StringVar(&a.reads, "reads", "", "")
 		f.StringVar(&a.intent, "intent", "", "")
 		f.StringVar(&name, "model", "", "")
+		f.BoolVar(&advice, "advice", false, "")
 		f.IntVar(&port, "port", 0, "")
 	default:
 		return usage
@@ -66,6 +68,12 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 			return usage
 		}
 		w := worker{client: c, model: openai.NewLoopback(name, uint16(port)), check: checkGo}
+		if advice {
+			w.advice, err = loadAdvisor()
+			if err != nil {
+				return err
+			}
+		}
 		result, err = w.propose(ctx, a)
 	}
 	if err != nil {

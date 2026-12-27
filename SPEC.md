@@ -272,3 +272,8 @@ A local proposal requires at least one passing named Go test and complete output
 A failed check with a source location permits one local repair.
 The original intent and snippet stay fixed. Only the previous answer and failure location follow.
 Additional declared reads must remain inside the current task grant.
+
+Remote advice requires the operator flag, a private unexpired task approval and a credential.
+One task can reserve one remote request per local home. The output budget is at most 512 tokens.
+After the local repair fails with a location, Forge can send only an approved topic and a fixed prompt.
+A remote answer permits one final local candidate with the same checks and scope.

@@ -258,3 +258,12 @@ options, MCP capability granularity, race-resistant filesystem operations, Docke
 trust guidance, external-effect replay recovery, data retention/backup handling,
 and security testing of hostile workspace inputs. Private-preview acceptance must
 not silently carry forward into a public release.
+
+## Codevium adapter
+
+Treat the installed client, operator directory, Docker daemon and local inference server as trusted.
+Never run the client or model server from the source export.
+Use an isolated host for hostile code. Docker receives only the disposable test copy.
+Keep the state directory private. The model has no shell or client access.
+Use [advice approval](docs/guides/codevium.md#optional-frontier-advice) only with an authorized provider.
+Advice uses direct HTTPS without redirects. Keep credentials outside source and approval files.

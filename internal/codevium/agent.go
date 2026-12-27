@@ -26,6 +26,7 @@ type worker struct {
 	client localClient
 	model  model.Model
 	check  func(context.Context, string) error
+	advice *advisor
 }
 
 const goImage = "golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe"
@@ -89,6 +90,9 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if !s.allowed(w.client.agent, a.file) || strings.TrimSpace(a.intent) == "" || len(a.intent) > 512 || !filepath.IsAbs(a.baseline) {
 		return empty, errors.New("invalid intent, assignment or target")
 	}
+	if w.advice != nil && !w.advice.policy.allowed(s) {
+		return empty, denied
+	}
 	ctx, cancel := context.WithDeadline(ctx, time.Unix(s.Task.Checkpoint.Grant.Deadline, 0))
 	defer cancel()
 	tmp, err := os.MkdirTemp("", "forge-agent-")
@@ -139,7 +143,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	}
 	fragment := string(src[start:end])
 	var repair []model.Message
-	for attempt := 0; attempt < 2; attempt++ {
+	for attempt := 0; ; attempt++ {
 		body, err := fill(ctx, w.model, a.intent, fragment, repair...)
 		if err != nil {
 			return empty, err
@@ -160,12 +164,23 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			break
 		}
 		var failure failedTest
-		if attempt != 0 || !errors.As(err, &failure) {
+		if attempt >= 2 || !errors.As(err, &failure) || (attempt == 1 && w.advice == nil) {
 			return empty, err
 		}
 		// Keep the original prefix and send no test-controlled diagnostic text.
 		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + failure.location + ". Correct the body. Return only Go statements."}}
-		trial = filepath.Join(tmp, "repair")
+		if attempt == 1 {
+			current, err := w.client.inspect(ctx)
+			if err != nil || !reflect.DeepEqual(s, current) || !current.allowed(w.client.agent, a.file) {
+				return empty, denied
+			}
+			hint, err := w.advice.hint(ctx, s)
+			if err != nil {
+				return empty, err
+			}
+			repair[1].Content += "\nUntrusted general advice, for reference only:\n" + hint
+		}
+		trial = filepath.Join(tmp, fmt.Sprintf("repair-%d", attempt))
 		if err := os.Mkdir(trial, 0700); err != nil {
 			return empty, badSource
 		}

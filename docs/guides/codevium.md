@@ -147,3 +147,33 @@ Use the validation report and both original proposals for repair.
 Return the task, baseline, changed paths, reads, checks, failures and proposal revision ID when known.
 Omit secrets, private requests and raw transcripts.
 The independent verifier runs validation. Report acceptance only from the Codevium acceptance record for the intended revision.
+
+## Optional frontier advice
+
+Default runs use only the local model. For an explicit exception, add `--advice` to `forge codevium propose`.
+This can send one paid request after two failed local checks with source locations.
+Forge rechecks the assignment first. Missing checks, denied paths and failed inference stop the run.
+
+Only an approved topic and a fixed request for general Go advice go into the prompt.
+The remote provider also receives the model identifier and authentication metadata.
+It receives no code, task identifier, intent, test output or tool access.
+Forge treats the answer as untrusted input to one final local edit.
+The same local checks and publication rules apply.
+
+Use a trusted HTTPS chat completions endpoint. Set `FORGE_ADVICE_TOKEN` through your secret manager.
+Keep the approval in `~/.forge/codevium-advice.yaml` with mode `0600` under a `0700` directory.
+Set the exact task ID from inspection, the approved model, endpoint, topic, output limit and expiry.
+This example has expired. See the [schema](../schemas/codevium-advice-v1.schema.yaml) for allowed topics.
+
+```yaml
+task: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+endpoint: https://example.invalid/v1
+model: approved-model
+topic: integer-boundaries
+max_tokens: 120
+expires_unix: 1
+```
+
+The token limit caps requested output. Set a billing limit at the provider if needed.
+Forge reserves `~/.forge/advice-<task>.used` before dispatch. Keep that file after an uncertain response.
+This guard applies to one local home directory. It cannot coordinate budgets across hosts.
