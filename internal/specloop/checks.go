@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"io/fs"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -16,7 +17,25 @@ import (
 
 const checkOutputLimit = 8 << 10
 
+type Location struct {
+	Path string
+	Line int
+}
+
+var sourceLine = regexp.MustCompile(`(?m)^[ \t]*(?:\./)?([a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*\.[a-zA-Z0-9]+):([1-9][0-9]{0,8})(?:[: \t]|\r?$)`)
+
+func failureLocation(output string) Location {
+	for _, m := range sourceLine.FindAllStringSubmatch(output, 32) {
+		if len(m[1]) <= 512 && fs.ValidPath(m[1]) {
+			line, _ := strconv.Atoi(m[2])
+			return Location{Path: m[1], Line: line}
+		}
+	}
+	return Location{}
+}
+
 type Report struct {
+	Failure       Location
 	AllRan        bool
 	AllPass       bool
 	Evidence      []planning.Evidence
@@ -43,6 +62,10 @@ func RunChecks(ctx context.Context, rt tool.Runtime, checks []planning.PlannedCh
 			continue
 		}
 		if !pass {
+			if report.Failure.Line == 0 {
+				_, output, _ := strings.Cut(strings.TrimPrefix(ev.Content, check.Name), "\n")
+				report.Failure = failureLocation(output)
+			}
 			report.AllPass = false
 			if hash != "" {
 				report.FailingHashes = append(report.FailingHashes, hash)

@@ -509,6 +509,7 @@ type API interface {
 	ApproveRoadmap(context.Context, string, Actor) (Roadmap, error)
 	PlanNextPhase(context.Context, PhasePlan) (Phase, error)
 	ClaimNextTask(context.Context, Actor) (*ClaimedTask, error)
+	BeginLoop(context.Context, Actor, string) (*ClaimedTask, error)
 	ListOpenClaims(context.Context) ([]Claim, error)
 	ReleaseClaim(context.Context, string, Actor) error
 	SettleAttempt(context.Context, Actor, AttemptSettlement) (Attempt, error)

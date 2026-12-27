@@ -93,7 +93,7 @@ func TestLoopPassesAfterRepair(t *testing.T) {
 			return "implemented", nil
 		},
 	}
-	rt := &fakeRuntime{exits: []int{1, 0}}
+	rt := &fakeRuntime{exits: []int{1, 0}, stderrs: []string{"main.go:2:3: invalid"}}
 	claim := planning.ClaimedTask{
 		Task: planning.Task{
 			ID: "task-1",
@@ -281,11 +281,11 @@ func TestLoopExhaustsRepairBudget(t *testing.T) {
 	ctx := authz.WithPrincipal(context.Background(), authz.Principal{
 		AgentID: "executor", SessionID: "session-1", RunID: "run-1",
 	})
-	result, err := coord.Run(ctx, claim, &fakeRuntime{})
+	result, err := coord.Run(ctx, claim, &fakeRuntime{stderrs: []string{"main.go:1: fail", "main.go:1: fail"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if executorCalls != 3 {
+	if executorCalls != 2 {
 		t.Fatalf("executor calls=%d", executorCalls)
 	}
 	if planner.settles != 0 {
@@ -309,12 +309,12 @@ func TestLoopBlocksOnDistinctHashes(t *testing.T) {
 		RunExecutor: func(context.Context, string, string) (string, error) {
 			return "implemented", nil
 		},
-		MaxRepairs: 2,
+		MaxDistinctFailures: 2,
 	}
 	rt := &fakeRuntime{stderrs: []string{
-		"FAIL: TestAlpha assertion one",
-		"FAIL: TestBeta assertion two",
-		"FAIL: TestGamma assertion three",
+		"main.go:1: FAIL: TestAlpha assertion one",
+		"main.go:1: FAIL: TestBeta assertion two",
+		"main.go:1: FAIL: TestGamma assertion three",
 	}}
 	claim := planning.ClaimedTask{
 		Task: planning.Task{
@@ -354,8 +354,8 @@ func TestLoopSameHashDoesNotStrikeOut(t *testing.T) {
 		},
 	}
 	rt := &fakeRuntime{stderrs: []string{
-		"2026-08-31T16:00:00Z FAIL: TestUnit assertion failed 0.3s",
-		"2026-08-31T16:00:01Z FAIL: TestUnit assertion failed 1.2s",
+		"2026-08-31T16:00:00Z FAIL: TestUnit assertion failed 0.3s\nmain.go:3: failed",
+		"2026-08-31T16:00:01Z FAIL: TestUnit assertion failed 1.2s\nmain.go:3: failed",
 		"2026-08-31T16:00:02Z FAIL: TestUnit assertion failed 0.8s",
 	}}
 	claim := planning.ClaimedTask{
@@ -371,7 +371,7 @@ func TestLoopSameHashDoesNotStrikeOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if executorCalls != 3 {
+	if executorCalls != 2 {
 		t.Fatalf("executor calls=%d", executorCalls)
 	}
 	if planner.settles != 0 {
@@ -556,6 +556,7 @@ func TestFailedExecutorCannotSettle(t *testing.T) {
 			rt := &fakeRuntime{exits: []int{0}}
 			if mode == "repair" {
 				rt.exits = []int{1, 0}
+				rt.stderrs = []string{"main.go:2: invalid"}
 			}
 			calls := 0
 			c := Coordinator{Planning: p, RunExecutor: func(context.Context, string, string) (string, error) {
@@ -591,5 +592,18 @@ func TestFailedExecutorCannotSettle(t *testing.T) {
 				t.Fatalf("result=%+v err=%v", got, err)
 			}
 		})
+	}
+}
+
+func TestNoBlindRepair(t *testing.T) {
+	for _, output := range []string{"no location", "../private.go:2: fail", "/tmp/out.go:1: fail", "x.go:0: fail", "x.go:9999999999999: fail"} {
+		p := &fakePlanner{}
+		calls := 0
+		c := Coordinator{Planning: p, RunExecutor: func(context.Context, string, string) (string, error) { calls++; return "", nil }}
+		ctx := authz.WithPrincipal(t.Context(), authz.Principal{AgentID: "executor", SessionID: "s", RunID: "r"})
+		got, err := c.Run(ctx, planning.ClaimedTask{Task: planning.Task{Checks: []planning.PlannedCheck{{Name: "unit", Command: []string{"go", "test"}}}}}, &fakeRuntime{exits: []int{1, 0}, stderrs: []string{output}})
+		if err != nil || calls != 1 || got.Status != "blocked" || p.settles != 0 {
+			t.Fatalf("%s: %d %+v %v", output, calls, got, err)
+		}
 	}
 }

@@ -867,7 +867,11 @@ func (rt *Runtime) sessionLock(id string) *sync.Mutex {
 
 func (rt *Runtime) runNamedAgent(ctx context.Context, name, prompt string) (string, error) {
 	sess := sessionFromContext(ctx)
-	if info, ok := graph.ExecutionFromContext(ctx); ok {
+	fill := specloop.ExecutionFill(ctx)
+	if fill != nil && name != "executor" {
+		return "", fmt.Errorf("unexpected claim agent")
+	}
+	if info, ok := graph.ExecutionFromContext(ctx); ok || fill != nil {
 		ag, mdl, err := rt.resolveAgentModel(name)
 		if err != nil {
 			return "", ferr.Config("agent", err.Error())
@@ -881,8 +885,9 @@ func (rt *Runtime) runNamedAgent(ctx context.Context, name, prompt string) (stri
 			parentSessionID = sess.ID
 		}
 		child := session.NewChild(parentSessionID, ag.Name, ag.Model)
-		rt.freezeRepositoryContext(ctx, child, ag, mdl, prompt)
-		child.Add(model.Message{Role: "user", Content: prompt})
+		if err := rt.prepareFill(ctx, child, ag, mdl, prompt, fill); err != nil {
+			return "", err
+		}
 		if err := rt.Store.SaveSession(ctx, child); err != nil {
 			return "", err
 		}
@@ -891,6 +896,9 @@ func (rt *Runtime) runNamedAgent(ctx context.Context, name, prompt string) (stri
 		}
 		if err := rt.runResolvedAgent(ctx, child, ag, mdl, info.RunID); err != nil {
 			return child.LastAssistant(), err
+		}
+		if fill != nil && fill.Failure.Line == 0 {
+			fill.Recent, fill.Omitted = recentPairs(child.Messages, rt.repositoryContextBudget()/4)
 		}
 		return child.LastAssistant(), nil
 	}

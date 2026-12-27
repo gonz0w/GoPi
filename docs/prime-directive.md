@@ -104,11 +104,26 @@ another actor.
 
 ## Role context
 
-Before each claimed executor invocation, Forge uses the task and criteria to locate declarations.
+At claim start, Forge uses the task and criteria to locate declarations.
 FTS5 and personalized PageRank select candidates. Indexed outlines and up to two call edges supply context.
 Each card cites a relative path and line range and includes the declaration signature and body.
-Only whole cards fit into the frozen context. A repair gets a fresh selection.
+Only whole cards fit into the frozen context.
 The executor has no shell or navigation tools. The harness runs the named checks.
+
+Each fill makes one model request. The executor sends edits in one tool batch.
+A tool error blocks the attempt. The harness reruns checks after a successful repair batch.
+A failed check can trigger one repair. Go extracts a relative `file:line` from failed check output.
+The repair requires an indexed, readable declaration at that line.
+Missing locations and exhausted context budgets block the attempt.
+
+The repair reuses the original instructions, fitted source and task message.
+It appends up to four recent complete tool pairs within a quarter of the source budget.
+It counts omitted pairs and adds the failure location, its declaration and nearby definitions.
+Unchanged cards stay in the prefix. Raw check output stays out of the repair prompt.
+
+Before dispatch, the workflow database records a loop receipt for the owned attempt.
+Replaying an interrupted node cannot start another loop on that attempt.
+Inspect any partial edits before releasing an orphaned claim and claiming again.
 
 Successful settlement records selected file and symbol references as `snippet` evidence.
 Full writes can add references for new declarations.

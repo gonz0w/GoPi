@@ -29,6 +29,7 @@ type effectExecutor interface {
 }
 
 type Params struct {
+	SingleFill            bool
 	Agent                 Agent
 	Session               *session.Session
 	Model                 model.Model
@@ -72,6 +73,9 @@ func Run(ctx context.Context, p Params) error {
 	}()
 
 	maxTurns := p.Agent.MaxTurns
+	if p.SingleFill {
+		maxTurns, p.Attempts = 1, 1
+	}
 	if maxTurns <= 0 {
 		maxTurns = 32
 	}
@@ -106,7 +110,7 @@ func Run(ctx context.Context, p Params) error {
 		hardBudget := p.MaxTokens - p.ReserveTokens
 		targetBudget := hardBudget
 		compactionReserve := p.ReserveTokens
-		if hardBudget > 0 {
+		if hardBudget > 0 && !p.SingleFill {
 			targetBudget = hardBudget * proactiveContextPercent / 100
 			compactionReserve = p.MaxTokens - targetBudget
 		}
@@ -146,6 +150,10 @@ func Run(ctx context.Context, p Params) error {
 			budgetTelemetry["after_tokens"] = model.EstimateTokens(req.Messages) + model.EstimateToolTokens(req.Tools)
 		}
 		compacted := hasCompactionNote(req.Messages)
+		if p.SingleFill && compacted {
+			runErr = contextOverflow(hardBudget)
+			return runErr
+		}
 		droppedMessages := len(msgs) - len(req.Messages)
 		if compacted {
 			droppedMessages++ // The note occupies one slot that did not exist in the original request.
@@ -214,6 +222,15 @@ func Run(ctx context.Context, p Params) error {
 				runErr = err
 				return err
 			}
+		}
+		if p.SingleFill {
+			for i, res := range results {
+				if errs[i] != nil || res.IsError {
+					runErr = ferr.Tool("fill", "executor tool batch failed")
+					return runErr
+				}
+			}
+			return nil
 		}
 	}
 	runErr = ferr.New(ferr.KindRuntime, "max_turns", "agent exceeded max turns")

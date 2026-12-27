@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultMaxRepairs          = 2
+	maxRepairs                 = 1
 	defaultMaxDistinctFailures = 3
 )
 
@@ -31,7 +31,6 @@ type Planner interface {
 type Coordinator struct {
 	Planning            Planner
 	RunExecutor         func(ctx context.Context, name, prompt string) (string, error)
-	MaxRepairs          int
 	MaxDistinctFailures int
 	IdempotencyKey      string
 	Catalog             *Catalog
@@ -57,10 +56,6 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 			Kind: "check", Content: "named checks missing",
 		}})
 	}
-	maxRepairs := c.MaxRepairs
-	if maxRepairs <= 0 {
-		maxRepairs = defaultMaxRepairs
-	}
 	maxDistinct := c.MaxDistinctFailures
 	if maxDistinct <= 0 {
 		maxDistinct = defaultMaxDistinctFailures
@@ -73,7 +68,7 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
-		_, execErr := c.RunExecutor(execCtx, "executor", implementPrompt(claim, i > 0, last))
+		_, execErr := c.RunExecutor(execCtx, "executor", "Implement the claimed task. Send all edits in one tool batch.\n"+strings.TrimSpace(claim.Task.Title))
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
@@ -109,6 +104,12 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		if len(seen) >= maxDistinct {
 			return c.block(ctx, actor, claim.Attempt.ID, "distinct failing check hashes", "blocked", i, last)
 		}
+		if i < maxRepairs {
+			if report.Failure.Line == 0 {
+				return c.block(ctx, actor, claim.Attempt.ID, "no usable failure location", "blocked", i, last)
+			}
+			scope.fill.Failure = report.Failure
+		}
 	}
 	return c.block(ctx, actor, claim.Attempt.ID, "repair budget exhausted", "exhausted", maxRepairs, last)
 }
@@ -126,18 +127,4 @@ func (c *Coordinator) block(ctx context.Context, actor planning.Actor, attemptID
 		return Result{}, err
 	}
 	return Result{Status: status, Summary: summary, Evidence: evidence, RepairCount: repairs}, nil
-}
-
-func implementPrompt(claim planning.ClaimedTask, repair bool, last []planning.Evidence) string {
-	var b strings.Builder
-	b.WriteString("Implement the claimed task.\n")
-	b.WriteString(strings.TrimSpace(claim.Task.Title))
-	if repair {
-		b.WriteString("\nRepair named checks that failed:\n")
-		for _, e := range last {
-			b.WriteString(e.Content)
-			b.WriteByte('\n')
-		}
-	}
-	return b.String()
 }

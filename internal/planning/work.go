@@ -317,6 +317,33 @@ func ownedClaimTx(ctx context.Context, tx *sql.Tx, actor Actor) (*ClaimedTask, e
 	return &ClaimedTask{Task: task, Claim: c, Attempt: attempt}, nil
 }
 
+// BeginLoop consumes the attempt before any model request. An interrupted
+// effect cannot safely be repeated from the preceding graph checkpoint.
+func (s *Service) BeginLoop(ctx context.Context, actor Actor, attemptID string) (*ClaimedTask, error) {
+	if err := validActor(actor, false); err != nil {
+		return nil, err
+	}
+	tx, err := begin(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	claim, err := ownedClaimTx(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if claim == nil || claim.Attempt.ID != attemptID {
+		return nil, fmt.Errorf("%w: attempt is not owned", ErrConflict)
+	}
+	if err := receipt(ctx, tx, "begin_loop", attemptID, attemptID, s.now()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return claim, nil
+}
+
 func (s *Service) SettleAttempt(ctx context.Context, actor Actor, in AttemptSettlement) (Attempt, error) {
 	if err := validActor(actor, false); err != nil {
 		return Attempt{}, err

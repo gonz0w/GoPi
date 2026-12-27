@@ -165,7 +165,9 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 	var cards []Card
 	used := 0
 	for _, ref := range refs {
-		if ref.Name == "" || len(ref.Name) > 256 || event.SanitizeText(ref.File) != ref.File || !fs.ValidPath(ref.File) || len(ref.File) > 512 || !l.Allow(ref.File) {
+		// An unnamed positive line selects the innermost enclosing declaration.
+		byLine := ref.Name == "" && ref.Line > 0
+		if !byLine && ref.Name == "" || len(ref.Name) > 256 || event.SanitizeText(ref.File) != ref.File || !fs.ValidPath(ref.File) || len(ref.File) > 512 || !l.Allow(ref.File) {
 			continue
 		}
 		doc, ok := docs[ref.File]
@@ -197,6 +199,19 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 				doc.counts[s.Name]++
 			}
 			docs[ref.File] = doc
+		}
+		if byLine {
+			line := ref.Line
+			best := ^uint(0)
+			for i, span := range doc.parsed.spans {
+				if span.first <= line && line <= span.last && span.end-span.start < best {
+					best = span.end - span.start
+					ref = doc.parsed.Symbols[i]
+				}
+			}
+			if ref.Name == "" {
+				continue
+			}
 		}
 		if ref.Line == 0 && doc.counts[ref.Name] != 1 {
 			continue

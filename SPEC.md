@@ -16,6 +16,9 @@ Related guides distinguish current behavior, hardening contracts, and limitation
 ## Prime Directive context
 
 **Requirement/Current:** The executor receives bounded, cited source cards for its claim.
+Each standalone claim permits one executor request and one repair request after a located check failure.
+The repair preserves the fitted prefix and adds recent tool pairs and changed or newly relevant source spans.
+A workflow receipt prevents a checkpoint replay from resetting this budget.
 The verifier receives a check summary and claimed snippets. It has no model tools.
 Research and planning packs carry IDs and criteria.
 Only the workflow database owns claims and evidence.
