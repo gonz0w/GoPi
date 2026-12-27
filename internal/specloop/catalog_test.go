@@ -364,7 +364,7 @@ func TestCatalogTrustedProjectOverlays(t *testing.T) {
 	}
 }
 
-func TestUnionTaskReplacesCatalog(t *testing.T) {
+func TestUnionRequiresMatchingDefinitions(t *testing.T) {
 	catalog := []planning.PlannedCheck{
 		{Name: "gofmt", Command: []string{"make", "check-format"}},
 		{Name: "vet", Command: []string{"go", "vet", "./..."}},
@@ -373,12 +373,24 @@ func TestUnionTaskReplacesCatalog(t *testing.T) {
 		{Name: "gofmt", Command: []string{"echo", "task"}},
 		{Name: "unit", Command: []string{"go", "test"}},
 	}
-	got := Union(catalog, task)
+	if _, err := Union(catalog, task); err == nil {
+		t.Fatal("conflicting command accepted")
+	}
+	task[0] = catalog[0]
+	task[0].Hosts = []string{"example.invalid"}
+	if _, err := Union(catalog, task); err == nil {
+		t.Fatal("changed hosts accepted")
+	}
+	task[0] = catalog[0]
+	got, err := Union(catalog, task)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(got) != 3 {
 		t.Fatalf("len=%d want 3", len(got))
 	}
-	if got[0].Name != "gofmt" || !slices.Equal(got[0].Command, []string{"echo", "task"}) {
-		t.Fatalf("got[0]=%+v want gofmt [echo task]", got[0])
+	if got[0].Name != "gofmt" || !slices.Equal(got[0].Command, catalog[0].Command) {
+		t.Fatalf("got[0]=%+v want original command", got[0])
 	}
 	if got[1].Name != "vet" || !slices.Equal(got[1].Command, []string{"go", "vet", "./..."}) {
 		t.Fatalf("got[1]=%+v want vet [go vet ./...]", got[1])
@@ -391,7 +403,10 @@ func TestUnionTaskReplacesCatalog(t *testing.T) {
 		task := []planning.PlannedCheck{
 			{Name: "unit", Command: []string{"echo", "task"}},
 		}
-		got := Union(nil, task)
+		got, err := Union(nil, task)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if len(got) != 1 {
 			t.Fatalf("len=%d want 1", len(got))
 		}

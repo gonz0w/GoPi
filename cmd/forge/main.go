@@ -21,6 +21,7 @@ import (
 	"forge/internal/authz"
 	"forge/internal/buildinfo"
 	"forge/internal/cli"
+	"forge/internal/codevium"
 	"forge/internal/config"
 	"forge/internal/event"
 	"forge/internal/ferr"
@@ -37,6 +38,15 @@ func main() {
 }
 
 func run(args []string) int {
+	if len(args) > 0 && args[0] == "codevium" {
+		ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer cancel()
+		if err := codevium.Run(ctx, args[1:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		return 0
+	}
 	fs := flag.NewFlagSet("forge", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	configPath := fs.String("config", "", "config file")
@@ -594,6 +604,7 @@ func printHelp(w io.Writer) {
 
 Usage:
   forge                         interactive GUI
+  forge codevium <action>      inspect, propose or recover local work
   forge prompt <text>           one-shot prompt
   forge agent <name>            start with an agent
   forge agent <name> --prompt   headless agent run

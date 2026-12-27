@@ -5,6 +5,7 @@ Global options include `--config`, `--model`, `--agent`, `--workspace`,
 
 | Command | Purpose |
 | --- | --- |
+| `forge codevium <action>` | [Inspect, propose or recover local agent work](../guides/codevium.md) |
 | `forge` or `forge chat` | Open the GUI |
 | `forge prompt <text>` | Run one headless prompt |
 | `forge agent <name> [--prompt text]` | Open or invoke a named agent |

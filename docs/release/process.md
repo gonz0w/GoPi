@@ -42,7 +42,7 @@ CLI imports that package and exposes the values through `--version`; the
 standalone GUI does not use this as its version mechanism. Because VCS stamping
 is disabled, passing the exact commit for the CLI is mandatory.
 
-The repository-defined release tools are Go `1.25.0` (the exact `go.mod`
+The repository-defined release tools are Go `1.26.12` (the exact `go.mod`
 directive) with `GOTOOLCHAIN=local`, and `govulncheck` `v1.1.4`. Do not release
 with an automatically substituted Go toolchain. Before starting, the release
 owner must choose one native compiler/SDK toolchain per operating system, record
@@ -59,7 +59,7 @@ tag, Git remote, signing identity, architecture, or build number.
 
 ```bash
 export GOTOOLCHAIN=local
-RELEASE_GO_VERSION=go1.25.0
+RELEASE_GO_VERSION=go1.26.12
 : "${VERSION:?set the approved artifact version}"
 : "${RELEASE_TAG:?set the approved signed annotated tag}"
 : "${RELEASE_REMOTE:?set the approved Git remote name or URL}"
@@ -126,7 +126,7 @@ test -z "$(git status --porcelain=v1 --untracked-files=all)"
 
 Record `go version`, `go env GOVERSION GOHOSTOS GOHOSTARCH GOOS GOARCH
 CGO_ENABLED`, the selected native toolchain details above, and the commit before
-building. The release requires exactly Go 1.25.0, not merely Go 1.25 or newer.
+building. The release requires exactly Go 1.26.12, not merely Go 1.26 or newer.
 
 ## Source and release gates
 

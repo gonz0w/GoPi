@@ -4,7 +4,65 @@
 
 Produce a scoped proposal against the assigned baseline.
 Codevium owns the task, lease, revision and acceptance.
-Forge can help with the edit. Forge has no native Codevium client integration yet.
+Forge can edit one existing Go function for an ordinary local assignment.
+Use the manual client procedure below for repair tasks or explicit leases.
+
+## Run Forge as the coding agent
+
+Use a trusted absolute path to the current Codevium client.
+The pilot used Codevium revision `8308f38`. Older local clients can lack `task-status`.
+Supply the absolute private state directory as `STATE`. The client reads `$STATE/work.json` unless you pass `--work`.
+Use an untouched, clean Go export as `BASE`.
+Run Forge from a trusted directory outside that export.
+Start a trusted OpenAI-compatible local model on the loopback interface.
+Set `MODEL` to its served identifier and `PORT` to its numeric port.
+The adapter uses an unauthenticated loopback endpoint. Use it only on a trusted host.
+
+Inspect the ordinary assignment before a proposal.
+
+```sh
+forge codevium inspect --client "$BIN/codevium-client" --state "$STATE" --agent agent-a
+```
+
+The example assumes that the grant covers `quota.go`.
+The module must support offline Go 1.26.12 tests in Docker.
+Fetch the pinned image before the first run.
+
+```sh
+docker pull golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe
+forge codevium propose --client "$BIN/codevium-client" --state "$STATE" --agent agent-a \
+  --baseline "$BASE" --file quota.go --function Double --intent "Return twice the input" \
+  --model "$MODEL" --port "$PORT"
+```
+
+**The propose command publishes a proposal if checks pass.**
+Declare extra source dependencies with `--reads path1,path2`.
+The client records the changed path automatically.
+Use a non-secret intent. It reaches both the local model and Codevium.
+The model receives the target and cited helpers up to two direct calls away in the same file.
+The source budget is 16 KiB. The model cannot invoke tools or edit helpers.
+Forge permits a new body only. Methods, test files, links and multi-file edits are outside this pilot.
+Forge checks the baseline tree before inference and the assignment again before publication.
+Docker runs `go test -json -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
+At least one named test must pass. Empty or truncated test evidence blocks the proposal.
+A failed test with a source location permits one repair on a fresh copy.
+Only the previous answer and the diagnostic location follow the original prompt.
+The target and declared reads must match regular files by exact spelling within the grant.
+Use a regular work file owned by your account with mode `0600` and size at most 64 KiB.
+Forge pins a private copy of the work file and checks for changes before advice or submission.
+On cancellation Forge asks Docker to remove the check container. If Docker is unavailable, verify cleanup before retrying.
+The local client claims during submission. The total command budget is five minutes or the grant deadline, whichever comes first.
+
+If submission becomes uncertain, keep the private requests directory.
+Use the publication receipt from the error or the original saved request.
+Never repeat a proposal to recover a lost response.
+
+```sh
+forge codevium recover --client "$BIN/codevium-client" --state "$STATE" --agent agent-a \
+  --receipt "$PUBLISH_ID"
+```
+
+The returned revision identifies the proposal. Independent validation and acceptance stay with Codevium.
 
 ## Constraints
 
@@ -93,3 +151,33 @@ Use the validation report and both original proposals for repair.
 Return the task, baseline, changed paths, reads, checks, failures and proposal revision ID when known.
 Omit secrets, private requests and raw transcripts.
 The independent verifier runs validation. Report acceptance only from the Codevium acceptance record for the intended revision.
+
+## Optional frontier advice
+
+Default runs use only the local model. For an explicit exception, add `--advice` to `forge codevium propose`.
+This can send one paid request after two failed local checks with source locations.
+Forge rechecks the assignment first. Missing checks, denied paths and failed inference stop the run.
+
+Only an approved topic and a fixed request for general Go advice go into the prompt.
+The remote provider also receives the model identifier and authentication metadata.
+It receives no code, task identifier, intent, test output or tool access.
+Forge treats the answer as untrusted input to one final local edit.
+The same local checks and publication rules apply.
+
+Use a trusted HTTPS chat completions endpoint. Set `FORGE_ADVICE_TOKEN` through your secret manager.
+Keep the approval in `~/.forge/codevium-advice.yaml` with mode `0600` under a `0700` directory.
+Set the exact task ID from inspection, the approved model, endpoint, topic, output limit and expiry.
+This example has expired. See the [schema](../schemas/codevium-advice-v1.schema.yaml) for allowed topics.
+
+```yaml
+task: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+endpoint: https://example.invalid/v1
+model: approved-model
+topic: integer-boundaries
+max_tokens: 120
+expires_unix: 1
+```
+
+The token limit caps requested output. Set a billing limit at the provider if needed.
+Forge reserves `~/.forge/advice-<task>.used` before dispatch. Keep that file after an uncertain response.
+This guard applies to one local home directory. It cannot coordinate budgets across hosts.

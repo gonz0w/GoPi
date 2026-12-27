@@ -1,0 +1,124 @@
+// Package codevium handles operator-initiated local assignments. The model
+// receives no client tools, profile, deployment state or authority to publish.
+package codevium
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+)
+
+type Status struct {
+	Project  string `json:"project"`
+	Baseline string `json:"baseline"`
+	Task     struct {
+		ID         string `json:"task_id"`
+		Objective  string `json:"objective_id"`
+		Base       string `json:"source_revision"`
+		State      string `json:"state"`
+		Version    int    `json:"version"`
+		Epoch      int    `json:"owner_epoch"`
+		Cancelled  bool   `json:"cancelled"`
+		Checkpoint struct {
+			Schema string `json:"schema"`
+			Role   string `json:"role"`
+			Grant  struct {
+				Paths    []string `json:"paths"`
+				Actions  []string `json:"actions"`
+				Budget   int      `json:"budget"`
+				Deadline int64    `json:"deadline"`
+			} `json:"grant"`
+		} `json:"checkpoint"`
+	} `json:"task"`
+}
+
+var (
+	id             = regexp.MustCompile("^[a-f0-9]{32}$")
+	revision       = regexp.MustCompile("^[a-f0-9]{64}$")
+	pathPattern    = regexp.MustCompile("^[-a-zA-Z0-9_./]+$")
+	receiptPattern = regexp.MustCompile("publication receipt ([0-9a-f]{32}) ")
+	unresolved     = errors.New("publication unresolved: inspect original request before any retry")
+)
+
+func (s Status) valid() bool {
+	t := s.Task
+	return id.MatchString(s.Project) && id.MatchString(t.ID) && id.MatchString(t.Objective) && revision.MatchString(s.Baseline) && t.Base == s.Baseline && t.Checkpoint.Schema == "codevium.checkpoint/v1"
+}
+
+func (s Status) allowed(agent, file string) bool {
+	t := s.Task
+	g := t.Checkpoint.Grant
+	if !s.valid() || t.Checkpoint.Role != agent || t.State != "ready" || t.Version != 1 || t.Epoch != 0 || t.Cancelled || g.Budget <= 0 || g.Deadline <= time.Now().Unix() || !slices.Contains(g.Actions, "claim") || !slices.Contains(g.Actions, "publish-revision") {
+		return false
+	}
+	if !fs.ValidPath(file) || !pathPattern.MatchString(file) || !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
+		return false
+	}
+	return s.covers(file)
+}
+
+func (s Status) covers(file string) bool {
+	for _, p := range s.Task.Checkpoint.Grant.Paths {
+		if p == "." || p == file || strings.HasPrefix(file, p+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+type localClient struct{ binary, state, work, agent string }
+
+func (c localClient) call(ctx context.Context, action string, out any, args ...string) error {
+	argv := []string{"local", action, "--state", c.state, "--work", c.work, "--agent", c.agent}
+	cmd := exec.CommandContext(ctx, c.binary, append(argv, args...)...)
+	cmd.Dir = c.state
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil || json.Unmarshal(stdout.Bytes(), out) != nil {
+		if action == "propose" {
+			if m := receiptPattern.FindSubmatch(stderr.Bytes()); m != nil {
+				return fmt.Errorf("%w (receipt %s)", unresolved, m[1])
+			}
+			return unresolved
+		}
+		return fmt.Errorf("Codevium %s failed or returned an invalid response", action)
+	}
+	return nil
+}
+
+func (c localClient) inspect(ctx context.Context) (Status, error) {
+	var s Status
+	if err := c.call(ctx, "task-status", &s, "--as", c.agent); err != nil {
+		return s, err
+	}
+	if !s.valid() || s.Task.Checkpoint.Role != c.agent {
+		return Status{}, errors.New("invalid assignment")
+	}
+	return s, nil
+}
+
+type proposal struct {
+	Revision string `json:"revision"`
+	Task     string `json:"task"`
+	Receipt  string `json:"receipt,omitempty"`
+}
+
+func (c localClient) recover(ctx context.Context, receipt string) (proposal, error) {
+	var p proposal
+	if !id.MatchString(receipt) {
+		return p, errors.New("original publication receipt required")
+	}
+	if err := c.call(ctx, "recover-proposal", &p, "--receipt", receipt); err != nil || p.Receipt != receipt || !revision.MatchString(p.Revision) || !id.MatchString(p.Task) {
+		return proposal{}, unresolved
+	}
+	return p, nil
+}

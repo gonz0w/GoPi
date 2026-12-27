@@ -10,14 +10,14 @@ repository.
 
 Prerequisites:
 
-- Go `>= 1.25.0`, as declared by `go.mod`.
+- Go `>= 1.26.12`, as declared by `go.mod`.
 - Git, Bash, and a C toolchain suitable for Gio's native dependencies.
 - On Ubuntu 24.04, the CI workflow installs the following GUI build
   dependencies:
 
   ```bash
   sudo apt-get update
-  sudo apt-get install --no-install-recommends -y gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev
+  sudo apt-get install --no-install-recommends -y gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev libxcursor-dev libxfixes-dev
   ```
 
 From the repository root, download dependencies and validate the checkout:

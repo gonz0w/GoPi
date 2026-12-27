@@ -584,7 +584,7 @@ func TestChecksMilestoneForStageOnly(t *testing.T) {
 	}
 }
 
-func TestChecksTaskNameReplacesCatalog(t *testing.T) {
+func TestChecksTaskNameCannotReplaceCatalog(t *testing.T) {
 	packDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(packDir, "checks.yaml"), []byte("checks:\n  - id: unit\n    argv: [echo, catalog]\n    stage: both\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -599,14 +599,8 @@ func TestChecksTaskNameReplacesCatalog(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := env.registry.Execute(env.verifierCtx, "lifecycle.checks", raw, env.runtime)
-	if err != nil || result.IsError {
-		t.Fatalf("lifecycle.checks result=%+v err=%v", result, err)
-	}
-	if len(env.runtime.calls) != 1 {
-		t.Fatalf("Run calls=%d, want 1", len(env.runtime.calls))
-	}
-	if got := env.runtime.calls[0].command; !slices.Equal(got, []string{"echo", "task"}) {
-		t.Fatalf("command=%v, want [echo task]", got)
+	if err == nil && !result.IsError || len(env.runtime.calls) != 0 {
+		t.Fatalf("conflict result=%+v err=%v calls=%d", result, err, len(env.runtime.calls))
 	}
 }
 

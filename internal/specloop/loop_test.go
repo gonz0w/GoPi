@@ -546,3 +546,50 @@ func TestLoopDoesNotTreatDiagnoseMissingAsPass(t *testing.T) {
 		}
 	}
 }
+
+func TestFailedExecutorCannotSettle(t *testing.T) {
+	for _, mode := range []string{"error", "cancel", "repair", "conflict"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(authz.WithPrincipal(context.Background(), authz.Principal{AgentID: "executor", SessionID: "s", RunID: "r"}))
+			defer cancel()
+			p := &fakePlanner{}
+			rt := &fakeRuntime{exits: []int{0}}
+			if mode == "repair" {
+				rt.exits = []int{1, 0}
+			}
+			calls := 0
+			c := Coordinator{Planning: p, RunExecutor: func(context.Context, string, string) (string, error) {
+				calls++
+				if mode == "cancel" {
+					cancel()
+					return "completed", nil
+				}
+				if mode == "conflict" || mode == "repair" && calls == 1 {
+					return "completed", nil
+				}
+				return "", os.ErrPermission
+			}}
+			if mode == "conflict" {
+				c.Catalog = &Catalog{rows: []catalogRow{{ID: "unit", Stage: "produce", Argv: []string{"go", "vet"}}}}
+			}
+			claim := planning.ClaimedTask{Task: planning.Task{Checks: []planning.PlannedCheck{{Name: "unit", Command: []string{"go", "test"}}}}, Attempt: planning.Attempt{ID: "attempt"}}
+			got, err := c.Run(ctx, claim, rt)
+			wantChecks := 0
+			if mode == "repair" {
+				wantChecks = 1
+			}
+			if p.settles != 0 || len(rt.calls) != wantChecks || mode == "conflict" && calls != 0 {
+				t.Fatalf("status=%s settles=%d checks=%d executor=%d", got.Status, p.settles, len(rt.calls), calls)
+			}
+			if mode == "cancel" {
+				if err != context.Canceled {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err != nil || got.Status != "blocked" || p.blocks != 1 || strings.Contains(got.Summary, os.ErrPermission.Error()) {
+				t.Fatalf("result=%+v err=%v", got, err)
+			}
+		})
+	}
+}

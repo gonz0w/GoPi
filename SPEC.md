@@ -31,7 +31,7 @@ Related guides distinguish current behavior, hardening contracts, and limitation
 | Android | Excluded | A `gogio` recipe exists, but Android is not in private-preview acceptance scope. (`app/android/README.txt`) |
 | Windows, web, hosted multi-user service | Excluded | No release packaging or server entry point exists; runtime assembly is an in-process desktop/CLI application. (`cmd/`, `docs/architecture.md`) |
 
-Go `1.25.0` is the declared build language version. (`go.mod`)
+Go `1.26.12` is the declared build language version. (`go.mod`)
 
 ## Functional scope
 
@@ -249,3 +249,32 @@ These risks are not permission to weaken the corresponding hardening contracts. 
 - **Requirement:** a compatibility-breaking declarative change requires a new format boundary and migration plan; silently reinterpreting version 1 is prohibited. (`docs/compatibility.md`)
 - **Requirement:** a release-status change requires a dated readiness review with artifact and platform evidence. Source fixes alone cannot change NO-GO to GO. (`docs/release/PRODUCTION-REVIEW.md`)
 - **Requirement:** when source, this specification, and a specialized guide disagree, stop and resolve all three; do not implement from a historical requirement by default.
+
+## Named check integrity
+
+Executor errors block the attempt. Cancellation stops the loop without settlement.
+A failed repair cannot use an earlier check result to settle.
+Produce and verify reject conflicting definitions for the same check name.
+Only identical command arguments and host lists can share a name.
+Trusted catalog layer selection precedes this rule.
+
+## Codevium local adapter
+
+The [operator commands](docs/guides/codevium.md) run before workspace configuration or session startup.
+Only explicit local agent identities can inspect, propose and recover.
+Proposal scope intersects the current grant with the operator-selected Go function.
+Forge checks the work tree identity before inference. Only the function body can change.
+A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
+An ambiguous result stays unresolved until the original publication receipt verifies.
+A proposal never constitutes acceptance.
+
+A local proposal requires at least one passing named Go test and complete output.
+A failed check with a source location permits one local repair.
+Forge follows up to two same-file call edges for helper context within 16 KiB.
+The original intent and snippet stay fixed. Only the previous answer and failure location follow.
+Additional declared reads must remain inside the current task grant.
+
+Remote advice requires the operator flag, a private unexpired task approval and a credential.
+One task can reserve one remote request per local home. The output budget is at most 512 tokens.
+After the local repair fails with a location, Forge can send only an approved topic and a fixed prompt.
+A remote answer permits one final local candidate with the same checks and scope.

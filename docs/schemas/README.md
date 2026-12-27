@@ -17,6 +17,7 @@ versioned editor and tooling contracts for Forge's YAML surface.
 | Hooks | `hooks-v1.schema.yaml` |
 | Code intelligence | `codeintel-v1.schema.yaml` |
 | Checks | `checks-v1.schema.yaml` |
+| Codevium advice approval | `codevium-advice-v1.schema.yaml` |
 | Setup recipe | `setup-recipe-v1.schema.yaml` |
 
 Each schema has a relative `$id`, `x-forge-kind`, and

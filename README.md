@@ -100,7 +100,7 @@ Headless commands print the same events.
 
 ## Installation
 
-Forge requires Go 1.25. Download the modules and build the CLI and GUI binaries:
+Forge requires Go 1.26.12. Download the modules and build the CLI and GUI binaries:
 
 ```bash
 go mod download

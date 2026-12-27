@@ -7,7 +7,7 @@ headlessly. The interactive connection picker is part of the desktop GUI.
 
 ## Prerequisites
 
-- **Go >= 1.25.0.** The repository declares `go 1.25.0` in `go.mod`. Check with `go version`.
+- **Go >= 1.26.12.** The repository declares `go 1.26.12` in `go.mod`. Check with `go version`.
 - **Git** and **GNU Make**.
 - One model provider:
   - a hosted OpenAI-compatible provider and its API key, or
@@ -23,7 +23,7 @@ native build dependencies are also required:
   sudo apt-get update
   sudo apt-get install --no-install-recommends -y \
     gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
-    libgles2-mesa-dev libegl1-mesa-dev libffi-dev
+    libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev libxcursor-dev libxfixes-dev
   ```
 
 If you only need the headless CLI and cannot install GUI dependencies, use
@@ -157,7 +157,7 @@ credentials. Hosted providers must use HTTPS.
 
 ### The Go toolchain is too old
 
-Run `go version` and confirm it is at least `go1.25.0`. Install or select a newer Go toolchain, then rerun `go mod download` and `make build`.
+Run `go version` and confirm it is at least `go1.26.12`. Install or select a newer Go toolchain, then rerun `go mod download` and `make build`.
 
 ### Linux GUI compilation reports missing Wayland, EGL, GLES, or xkbcommon packages
 

@@ -123,3 +123,20 @@ for controlled server experiments.
 
 The hermetic scaffold performs no network access and uses only the Go standard
 library.
+
+## Opt-in local Go pilot
+
+Use a trusted loopback server and Docker with the [pinned test image](../docs/guides/codevium.md).
+The following command sends synthetic tasks to the selected model.
+
+```sh
+FORGE_PILOT_MODEL="$MODEL" FORGE_PILOT_PORT="$PORT" go test -count=1 -timeout=16m -v ./internal/codevium -run '^TestLocalPilot$'
+```
+
+The pilot uses 20 integer functions, three repetitions and two prompts per task.
+The file prompt includes an unrelated function. The function prompt contains only the target.
+The host applies the same body constraint to both. It adds three hidden assertions after generation.
+One Docker run checks separate packages. It has no container network access.
+The report counts invalid edits as misses. Latency covers inference only.
+A successful test command means the campaign completed. Read the reported pass counts.
+These synthetic exercises cannot measure full repository localization, repair, publication or acceptance.
