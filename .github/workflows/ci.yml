@@ -22,8 +22,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
-            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev
-          pkg-config --exists wayland-client wayland-egl xkbcommon xkbcommon-x11 egl glesv2
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev libxcursor-dev libxfixes-dev
+          pkg-config --exists wayland-client wayland-egl xkbcommon xkbcommon-x11 egl glesv2 xcursor xfixes vulkan
       - name: Format check
         run: make check-format
       - name: Verify modules and tidy state
@@ -55,7 +55,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install --no-install-recommends -y \
             gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
-            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev libxcursor-dev libxfixes-dev
       - name: Install pinned govulncheck
         env:
           GOBIN: ${{ runner.temp }}/bin

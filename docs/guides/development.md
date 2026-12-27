@@ -17,7 +17,7 @@ Prerequisites:
 
   ```bash
   sudo apt-get update
-  sudo apt-get install --no-install-recommends -y gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev
+  sudo apt-get install --no-install-recommends -y gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev libxcursor-dev libxfixes-dev
   ```
 
 From the repository root, download dependencies and validate the checkout:
