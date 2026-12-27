@@ -48,7 +48,10 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 	text := ""
 	empty, trimmed := true, false
 	generation := ""
-	if rt.Intel != nil {
+	if child.Metadata == nil {
+		child.Metadata = map[string]string{}
+	}
+	if rt.Intel != nil && ag.Name != "interviewer" {
 		generation = rt.Intel.Generation(ctx)
 	}
 	var snippets []codeintel.Card

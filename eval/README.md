@@ -54,6 +54,12 @@ The operator hermetic path is `go test -count=1 ./internal/eval`. There is no
 
 ## Workflow Results
 
+`packed+skill` reserves the skill cost before retrieval and hides expected answers from the retriever.
+Compare matching corpus cases with identical budgets. Reject missing labels, inconsistent counts and mismatched run counts.
+File recall, symbol recall and workflow completion must each improve over `packed`.
+Only reviewed Go evidence for the same role, model profile, provider, model and prompt can enable an extra body.
+The shipped runtime has no such evidence. Synthetic test scores never select a production skill.
+
 Real workflow quality requires a model and cannot be a hermetic CI dependency.
 `eval.WorkflowResult` is the versioned, provider-neutral result schema for
 collecting those runs outside CI and scoring the saved observations later. A

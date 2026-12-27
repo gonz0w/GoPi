@@ -118,6 +118,10 @@ func TestSkillAttachFailClosed(t *testing.T) {
 		SymbolRecall: Recall{Relevant: 2, Matched: 1, Value: 0.5},
 	}
 
+	for _, r := range []*Report{&higherSkill, &lowerPacked} {
+		r.Corpus = "tiny"
+		r.Cases = []CaseReport{{ID: "example", TokenBudget: 128, FileRecall: r.FileRecall, SymbolRecall: r.SymbolRecall}}
+	}
 	got := SkillAttach(SkillAttachEvidence{
 		HermeticPacked: lowerPacked,
 		HermeticSkill:  higherSkill,
@@ -130,12 +134,9 @@ func TestSkillAttachFailClosed(t *testing.T) {
 		t.Fatalf("Reason = %q, want %q", got.Reason, AttachReasonNotRun)
 	}
 
-	equal := Report{
-		FileRecall:   Recall{Relevant: 2, Matched: 1, Value: 0.5},
-		SymbolRecall: Recall{Relevant: 2, Matched: 1, Value: 0.5},
-	}
-	livePacked := &ReliabilityScore{Strategy: StrategyPacked, WorkflowCompletion: Ratio{Value: 0.5}}
-	liveSkillEqual := &ReliabilityScore{Strategy: StrategyPackedSkill, WorkflowCompletion: Ratio{Value: 0.5}}
+	equal := lowerPacked
+	livePacked := &ReliabilityScore{Strategy: StrategyPacked, Runs: 10, WorkflowCompletion: Ratio{Numerator: 5, Denominator: 10, Value: 0.5}}
+	liveSkillEqual := &ReliabilityScore{Strategy: StrategyPackedSkill, Runs: 10, WorkflowCompletion: Ratio{Numerator: 5, Denominator: 10, Value: 0.5}}
 	got = SkillAttach(SkillAttachEvidence{
 		HermeticPacked: equal,
 		HermeticSkill:  equal,
@@ -150,7 +151,7 @@ func TestSkillAttachFailClosed(t *testing.T) {
 		t.Fatalf("Reason = %q, want %q", got.Reason, AttachReasonPackedOnlyWins)
 	}
 
-	liveSkillWin := &ReliabilityScore{Strategy: StrategyPackedSkill, WorkflowCompletion: Ratio{Value: 0.8}}
+	liveSkillWin := &ReliabilityScore{Strategy: StrategyPackedSkill, Runs: 10, WorkflowCompletion: Ratio{Numerator: 8, Denominator: 10, Value: 0.8}}
 	got = SkillAttach(SkillAttachEvidence{
 		HermeticPacked: lowerPacked,
 		HermeticSkill:  higherSkill,
@@ -161,8 +162,25 @@ func TestSkillAttachFailClosed(t *testing.T) {
 	if !got.Attach {
 		t.Fatal("Attach false on dual-oracle win")
 	}
+	ev := SkillAttachEvidence{HermeticPacked: lowerPacked, HermeticSkill: higherSkill, Live: LiveGate{Status: LiveScored}, LivePacked: livePacked, LiveSkill: liveSkillEqual}
+	if SkillAttach(ev).Attach {
+		t.Fatal("completion tie accepted")
+	}
+	ev.LiveSkill = liveSkillWin
+	ev.HermeticSkill.Cases[0].TokenBudget++
+	if SkillAttach(ev).Attach {
+		t.Fatal("different budgets accepted")
+	}
 	if got.Reason != AttachReasonSkillWins {
 		t.Fatalf("Reason = %q, want %q", got.Reason, AttachReasonSkillWins)
+	}
+}
+
+func TestSkillRejectsMissingCounts(t *testing.T) {
+	high := Recall{Relevant: 2, Matched: 2, Value: 1}
+	ev := SkillAttachEvidence{HermeticSkill: Report{FileRecall: high, SymbolRecall: high}, Live: LiveGate{Status: LiveScored}, LivePacked: &ReliabilityScore{Strategy: StrategyPacked}, LiveSkill: &ReliabilityScore{Strategy: StrategyPackedSkill, WorkflowCompletion: Ratio{Value: 1}}}
+	if SkillAttach(ev).Attach {
+		t.Fatal("missing baseline and uncounted completion granted a win")
 	}
 }
 

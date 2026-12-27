@@ -40,8 +40,13 @@ File basenames provide IDs when an embedded `id` is absent. Pack agents require
 a non-empty `model`. Policies are accepted whenever YAML decoding succeeds.
 Workflow files are indexed by basename and parsed only when loaded.
 
-Skills append prompt text to an agent system prompt. Skills marked `always` are
-added to every agent run. Named agent skills are then added once by skill ID.
+Prime Directive advertises configured role skills by ID and description.
+The first skill in the pack role supplies the primary instructions.
+The runtime can attach one extra body only after the [evidence checks](../../eval/README.md#workflow-results) pass.
+Prime Directive ignores `always` skills and skill tool lists. The agent declaration supplies tools.
+
+Other packs append skill prompts to the system prompt.
+They add skills marked `always` to each run. Named agent skills are then added once by skill ID.
 Skill `tools` entries extend the agent-visible tool list with stable
 deduplication. Agent policy checks still authorize every invocation.
 

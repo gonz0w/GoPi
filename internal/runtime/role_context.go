@@ -66,6 +66,12 @@ func (rt *Runtime) roleContext(ctx context.Context, ag agent.Agent, budget int) 
 		return rt.Policies != nil && rt.Policies.CheckPath(ag.Policy, path, "read") == nil
 	}}
 	switch ag.Name {
+	case "interviewer":
+		card, err := rt.Intel.Interview(ctx, locator.Allow)
+		if err == nil {
+			data, _ := json.Marshal(card)
+			p.add(string(data))
+		}
 	case "executor":
 		task, ok := specloop.ExecutionTask(ctx)
 		if !ok {

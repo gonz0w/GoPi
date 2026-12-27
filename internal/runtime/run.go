@@ -160,6 +160,19 @@ func (rt *Runtime) runAgent(ctx context.Context, sess *session.Session, agentNam
 	if err != nil {
 		return err
 	}
+	if ag.Name == "interviewer" || sess.Agent == "interviewer" {
+		if sess.Agent != ag.Name {
+			delete(sess.Metadata, repositoryContextMetadataKey)
+			delete(sess.Metadata, repositoryContextKey)
+		}
+		if _, ok := repositoryContextMetadata(sess); ag.Name == "interviewer" && !ok {
+			prompt := ""
+			if n := len(sess.Messages); n > 0 {
+				prompt = sess.Messages[n-1].Content
+			}
+			rt.freezeRepositoryContext(ctx, sess, ag, mdl, prompt)
+		}
+	}
 	return rt.runResolvedAgent(ctx, sess, ag, mdl, parentRunID)
 }
 
@@ -169,8 +182,7 @@ func (rt *Runtime) resolveAgentModel(agentName string) (agent.Agent, model.Model
 		return agent.Agent{}, nil, ferr.Config("agent", err.Error())
 	}
 	if rt.Packs != nil {
-		ag.SystemPrompt = rt.Packs.ApplySkills(ag.SystemPrompt, ag.Skills)
-		ag.Tools = rt.Packs.ApplySkillTools(ag.Tools, ag.Skills)
+		rt.applySkills(&ag)
 	}
 	if err := rt.resolveAgentTools(&ag); err != nil {
 		return agent.Agent{}, nil, err
