@@ -43,6 +43,7 @@ var coreCommandCatalog = []CommandSpec{
 	{Slash: "/tools", Title: "Tool status", Description: "Show missing tools and install hints", Category: "General", Hint: true, BusyAllowed: true},
 	{Slash: "/setup", Title: "Set up tools", Description: "Detect this repository and install tools", Category: "Workspace"},
 	{Slash: "/init", Title: "Initialize project", Description: "Create .forge in this directory", Category: "Workspace"},
+	{Slash: "/codevium", Title: "Prepare Codevium workspace", Description: "Check out a verified assignment in a fresh directory", Category: "Workspace", Hint: true},
 	{Slash: "/connect", Title: "Connect provider", Description: "Connect a model provider", Category: "Models", Hint: true},
 	{Slash: "/model", Title: "Select model", Description: "Pick or select a model", Category: "Models", Arguments: argModel},
 	{Slash: "/agent", Title: "Select agent", Description: "List or switch agents", Category: "Models", Arguments: argAgent},

@@ -29,6 +29,10 @@ func TestMain(m *testing.M) {
 		}
 		return os.Args[i+1]
 	}
+	if os.Args[2] == "checkout" {
+		fakeCheckout(arg)
+		os.Exit(0)
+	}
 	if arg("--agent") != "agent-a" {
 		os.Exit(2)
 	}

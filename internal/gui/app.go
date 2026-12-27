@@ -83,6 +83,7 @@ const (
 	inputViewField
 	inputSessionRename
 	inputSessionDelete
+	inputWorkspace
 )
 
 type flow struct {
@@ -175,6 +176,7 @@ type App struct {
 	slashText      string
 	focusOwner     focusOwner
 	focusDirty     bool
+	selection      workspaceForm
 	inputKind      inputKind
 	inputPrompt    string
 	inputSecret    bool
@@ -567,6 +569,10 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	if a.overlay == overlayInput && a.inputKind == inputWorkspace {
+		a.secretEd = widget.Editor{SingleLine: true, Submit: true}
+	}
+	a.selection = workspaceForm{}
 	a.overlay = overlayNone
 	a.pickFilter = ""
 	a.secretEd.SetText("")

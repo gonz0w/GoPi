@@ -54,15 +54,22 @@ func (s Status) valid() bool {
 }
 
 func (s Status) allowed(agent, file string) bool {
-	t := s.Task
-	g := t.Checkpoint.Grant
-	if !s.valid() || t.Checkpoint.Role != agent || t.State != "ready" || t.Version != 1 || t.Epoch != 0 || t.Cancelled || g.Budget <= 0 || g.Deadline <= time.Now().Unix() || !slices.Contains(g.Actions, "claim") || !slices.Contains(g.Actions, "publish-revision") {
+	if !s.ready(agent) {
 		return false
 	}
 	if !fs.ValidPath(file) || !pathPattern.MatchString(file) || !strings.HasSuffix(file, ".go") || strings.HasSuffix(file, "_test.go") {
 		return false
 	}
 	return s.covers(file)
+}
+
+func (s Status) ready(agent string) bool {
+	t := s.Task
+	g := t.Checkpoint.Grant
+	if !s.valid() || t.Checkpoint.Role != agent || t.State != "ready" || t.Version != 1 || t.Epoch != 0 || t.Cancelled || g.Budget <= 0 || g.Deadline <= time.Now().Unix() || !slices.Contains(g.Actions, "claim") || !slices.Contains(g.Actions, "publish-revision") {
+		return false
+	}
+	return len(g.Paths) > 0
 }
 
 func (s Status) covers(file string) bool {
@@ -78,8 +85,12 @@ type localClient struct{ binary, state, work, agent string }
 
 func (c localClient) call(ctx context.Context, action string, out any, args ...string) error {
 	argv := []string{"local", action, "--state", c.state, "--work", c.work, "--agent", c.agent}
-	cmd := exec.CommandContext(ctx, c.binary, append(argv, args...)...)
-	cmd.Dir = c.state
+	return executeClient(ctx, c.binary, c.state, action, out, append(argv, args...))
+}
+
+func executeClient(ctx context.Context, binary, dir, action string, out any, argv []string) error {
+	cmd := exec.CommandContext(ctx, binary, argv...)
+	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr

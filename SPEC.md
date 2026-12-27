@@ -273,7 +273,13 @@ Trusted catalog layer selection precedes this rule.
 
 ## Codevium local adapter
 
-The [operator commands](docs/guides/codevium.md) run before workspace configuration or session startup.
+The [CLI commands](docs/guides/codevium.md) run before workspace configuration or session startup.
+The CLI `codevium prepare` command and native `/codevium` form share one checkout procedure.
+An explicit agent profile, project, server incarnation, work file and Git import commit select the baseline.
+Forge verifies the assignment before and after checkout. It hashes the files and modes against the immutable tree.
+Only a successful check returns a fresh workspace. The current session stays separate.
+Preparation creates no claim and sends no context to inference.
+
 Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
