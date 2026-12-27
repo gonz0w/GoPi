@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -24,7 +25,10 @@ var workspacePrompts = [...]string{
 
 var submitPrompts = [...]string{"Repair task ID or -", "Targets (file.go:Function separated by commas)", "Declared reads (comma-separated paths or -)", "Intent for the local model and Codevium", "Local model ID", "Loopback port", "Type submit to publish after checks"}
 
+var verifyPrompts = [...]string{"Trusted Codevium client (absolute path)", "Private deployment state (absolute path)", "Private work file (absolute path)", "Accepted source (absolute path)", "Project ID", "Accepted revision", "Acceptance receipt", "Expected proposal IDs (comma-separated)"}
+
 type workspaceForm struct {
+	verify bool
 	submit bool
 	values [len(workspacePrompts) + len(submitPrompts)]string
 	step   int
@@ -55,7 +59,11 @@ func (a *App) workspaceInput(val string) {
 	}
 	f.values[f.step] = val
 	f.step++
-	if f.step < len(workspacePrompts) {
+	if f.verify && f.step < len(verifyPrompts) {
+		a.openInput(inputWorkspace, verifyPrompts[f.step], false)
+		return
+	}
+	if !f.verify && f.step < len(workspacePrompts) {
 		a.openInput(inputWorkspace, workspacePrompts[f.step], false)
 		return
 	}
@@ -63,11 +71,15 @@ func (a *App) workspaceInput(val string) {
 		a.openInput(inputWorkspace, submitPrompts[f.step-len(workspacePrompts)], false)
 		return
 	}
-	submit := f.submit
+	verify, submit := f.verify, f.submit
 	v := f.values
 	a.closeOverlay()
 	p := codevium.Selection{Client: v[0], Config: v[1], Work: v[2], Agent: v[3], Project: v[4], Incarnation: v[5], Commit: v[6], Parent: v[7]}
-	for _, path := range []string{p.Client, p.Config, p.Work, p.Parent} {
+	paths := []string{p.Client, p.Config, p.Work, p.Parent}
+	if verify {
+		paths = v[:4]
+	}
+	for _, path := range paths {
 		if !outsideProject(a.rt.Cfg.Runtime.Workspace, path) {
 			a.announceError("Use physical paths outside the active workspace")
 			return
@@ -95,11 +107,20 @@ func (a *App) workspaceInput(val string) {
 	a.cancel = cancel
 	a.busy = true
 	a.status = "preparing workspace"
+	if verify {
+		a.status = "verifying acceptance"
+	}
 	a.worker(func(context.Context) {
 		defer cancel()
 		var topic help.Topic
 		var err error
-		if submit {
+		if verify {
+			request := codevium.Verification{Client: v[0], State: v[1], Work: v[2], Source: v[3], Project: v[4], Revision: v[5], Receipt: v[6], Members: v[7]}
+			result, failure := request.Verify(ctx)
+			err = failure
+			body, _ := json.MarshalIndent(result, "", "  ")
+			topic = help.Topic{ID: "codevium", Title: "Verified Codevium acceptance", Body: string(body)}
+		} else if submit {
 			result, failure := job.Submit(ctx)
 			err = failure
 			topic = help.Topic{ID: "codevium", Title: "Codevium proposal awaiting verification", Body: fmt.Sprintf("Project %s\nTask %s\nProposal %s", p.Project, result.Task, result.Revision)}

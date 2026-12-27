@@ -76,6 +76,27 @@ forge codevium lookup --client "$BIN/codevium-client" \
   --project "$PROJECT" --incarnation "$INCARNATION" --receipt "$PUBLISH_ID"
 ```
 
+## Verify acceptance after reconnect
+
+Use a trusted verifier workstation with the local deployment and its original requests.
+The agent profile alone cannot verify acceptance.
+Open a fresh console outside the checkout. Keep deployment state outside the workspace.
+Get the project, accepted revision, acceptance receipt and expected proposals from your review records.
+Use an untouched checkout of the accepted revision as `ACCEPTED_SOURCE`.
+For a conflict, expect only the repair revision. Otherwise specify both proposal IDs separated by a comma.
+
+```sh
+forge codevium verify --client "$BIN/codevium-client" --state "$STATE" \
+  --work "$WORK" --source "$ACCEPTED_SOURCE" --project "$PROJECT" \
+  --revision "$ACCEPTED" --receipt "$ACCEPTANCE_RECEIPT" --expect-members "$MEMBERS"
+```
+
+In the GUI, enter `/codevium-verify` alone. Enter each value in command order.
+The installed client checks signed evidence, artifact bytes, source and exact proposal membership.
+Compare the returned composition, evidence and receipt with the independent validation result.
+Treat any failure as unverified. This read does not accept work or restart a worker.
+See the [local reconnect trial](../testing/codevium-reconnect.md) for the evidence and limits.
+
 ## Run Forge as the coding agent
 
 Use a trusted absolute path to the current Codevium client.

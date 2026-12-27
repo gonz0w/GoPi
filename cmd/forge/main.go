@@ -604,7 +604,7 @@ func printHelp(w io.Writer) {
 
 Usage:
   forge                         interactive GUI
-  forge codevium <action>      prepare, submit, lookup, inspect, propose or recover
+  forge codevium <action>      prepare, submit, lookup, verify, inspect, propose or recover
   forge prompt <text>           one-shot prompt
   forge agent <name>            start with an agent
   forge agent <name> --prompt   headless agent run

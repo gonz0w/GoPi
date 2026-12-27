@@ -18,6 +18,22 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return usage
 	}
+	if args[0] == "verify" {
+		var v Verification
+		f := flag.NewFlagSet("verify", flag.ContinueOnError)
+		f.SetOutput(io.Discard)
+		for key, value := range map[string]*string{"client": &v.Client, "state": &v.State, "work": &v.Work, "source": &v.Source, "project": &v.Project, "revision": &v.Revision, "receipt": &v.Receipt, "expect-members": &v.Members} {
+			f.StringVar(value, key, "", "")
+		}
+		if f.Parse(args[1:]) != nil || f.NArg() != 0 {
+			return errors.New("invalid verification arguments")
+		}
+		a, err := v.Verify(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(a)
+	}
 	if args[0] == "prepare" || args[0] == "submit" || args[0] == "lookup" {
 		var job Job
 		p := &job.Selection
