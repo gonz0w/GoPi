@@ -77,6 +77,8 @@ type Runtime struct {
 	persistErr   error
 	tokenCountMu sync.Mutex
 	tokenCounts  map[string]int
+
+	skillEvidence skillEvidence
 }
 
 const repositoryContextKey = "repository_context"

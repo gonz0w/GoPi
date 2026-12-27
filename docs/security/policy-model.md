@@ -16,6 +16,14 @@ and trailing prefix wildcards.
 For a known policy, deny wins and the allow list is authoritative. An empty
 allow list denies every tool. Missing and unknown policies fail closed.
 
+## Interview context
+
+Go checks the interviewer read policy for the workspace and each visible path.
+It visits up to 4,096 entries and skips hidden paths, index exclusions and symlinks.
+It reads only the root `Makefile` for literal target names, up to 64 KiB.
+It sends counts and recognized target names. It never runs recipes or outline commands.
+No filesystem tools reach the interviewer. The workflow retains the project lifecycle tool.
+
 ## Filesystem
 
 File tools call `CheckPath` with `read` or `write`. Missing policies and empty

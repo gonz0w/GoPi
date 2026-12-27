@@ -104,6 +104,14 @@ another actor.
 
 ## Role context
 
+The interviewer receives a repository summary from Go before its first model request.
+It shows language counts, likely test file counts and recognized Makefile targets.
+These facts cannot establish that a check passed.
+The interviewer has no file tools. A missing summary can indicate a policy or context limit.
+
+Each role advertises its configured skills by ID and short description.
+Only the primary body ships by default. Extra bodies require higher file recall, symbol recall and live workflow completion.
+
 At claim start, Forge uses the task and criteria to locate declarations.
 FTS5 and personalized PageRank select candidates. Indexed outlines and up to two call edges supply context.
 Each card cites a relative path and line range and includes the declaration signature and body.

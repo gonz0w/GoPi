@@ -106,38 +106,28 @@ func PackedCards(catalog *codeintel.Catalog) Retriever {
 	}
 }
 
-// PackedSkill adds skillPrompt token cost to a packed Selection and trims
-// files until Tokens is within TokenBudget. A skill prompt that alone exceeds
-// the budget is an error, not a scored under-count.
+// PackedSkill reserves prompt space before retrieval. Expected answers
+// are only for scoring and cannot influence selection.
 func PackedSkill(packed Retriever, skillPrompt string) Retriever {
 	return func(ctx context.Context, c Case) (Selection, error) {
 		skillTokens := estimatedTextTokens(skillPrompt)
 		if skillTokens > c.TokenBudget {
 			return Selection{}, fmt.Errorf("case %q skill prompt uses %d tokens, budget is %d", c.ID, skillTokens, c.TokenBudget)
 		}
+		c.TokenBudget -= skillTokens
+		if c.TokenBudget == 0 {
+			return Selection{Tokens: skillTokens}, nil
+		}
+		c.RelevantFiles = nil
+		c.RelevantSymbols = nil
 		sel, err := packed(ctx, c)
 		if err != nil {
 			return Selection{}, fmt.Errorf("case %q: %w", c.ID, err)
 		}
+		if sel.Tokens < 0 || sel.Tokens > c.TokenBudget {
+			return Selection{}, fmt.Errorf("case %q packed context exceeds remaining budget", c.ID)
+		}
 		sel.Tokens += skillTokens
-		if sel.Tokens <= c.TokenBudget {
-			return sel, nil
-		}
-		relevant := make(map[string]bool, len(c.RelevantFiles))
-		for _, file := range c.RelevantFiles {
-			relevant[file] = true
-		}
-		sel = dropPackedSkillFiles(sel, skillTokens, c.TokenBudget, func(path string) bool {
-			return !relevant[path]
-		})
-		if sel.Tokens > c.TokenBudget {
-			sel = dropPackedSkillFiles(sel, skillTokens, c.TokenBudget, func(string) bool { return true })
-		}
-		if sel.Tokens > c.TokenBudget {
-			sel.Files = nil
-			sel.Symbols = nil
-			sel.Tokens = skillTokens
-		}
 		return sel, nil
 	}
 }
@@ -321,40 +311,6 @@ func locateText(paths []string, symbols []Symbol) string {
 		b.WriteByte('\n')
 	}
 	return b.String()
-}
-
-func dropPackedSkillFiles(sel Selection, skillTokens, budget int, drop func(string) bool) Selection {
-	files := append([]string(nil), sel.Files...)
-	symbols := append([]Symbol(nil), sel.Symbols...)
-	tokens := sel.Tokens
-	i := 0
-	for tokens > budget && i < len(files) {
-		if !drop(files[i]) {
-			i++
-			continue
-		}
-		path := files[i]
-		files = append(files[:i], files[i+1:]...)
-		kept := symbols[:0]
-		for _, symbol := range symbols {
-			if symbol.Path != path {
-				kept = append(kept, symbol)
-			}
-		}
-		symbols = append([]Symbol(nil), kept...)
-		if len(files) == 0 {
-			tokens = skillTokens
-			break
-		}
-		tokens = skillTokens + estimatedTextTokens(locateText(files, symbols))
-	}
-	sel.Files = files
-	sel.Symbols = symbols
-	sel.Tokens = tokens
-	if len(files) == 0 {
-		sel.Tokens = skillTokens
-	}
-	return sel
 }
 
 func alphanumericTerms(task string, minLen int) []string {

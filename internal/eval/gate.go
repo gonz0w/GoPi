@@ -80,19 +80,51 @@ func SkillAttach(ev SkillAttachEvidence) AttachDecision {
 	if ev.Live.Status != LiveScored {
 		return AttachDecision{Attach: false, Reason: AttachReasonNotRun}
 	}
-	if ev.LivePacked == nil || ev.LiveSkill == nil {
-		return AttachDecision{Attach: false, Reason: AttachReasonPackedOnlyWins}
-	}
-	if ev.HermeticSkill.FileRecall.Value <= ev.HermeticPacked.FileRecall.Value {
-		return AttachDecision{Attach: false, Reason: AttachReasonPackedOnlyWins}
-	}
-	if ev.HermeticSkill.SymbolRecall.Value <= ev.HermeticPacked.SymbolRecall.Value {
-		return AttachDecision{Attach: false, Reason: AttachReasonPackedOnlyWins}
-	}
-	if ev.LiveSkill.WorkflowCompletion.Value <= ev.LivePacked.WorkflowCompletion.Value {
-		return AttachDecision{Attach: false, Reason: AttachReasonPackedOnlyWins}
+	p, s := ev.LivePacked, ev.LiveSkill
+	if p == nil || s == nil || p.Strategy != StrategyPacked || s.Strategy != StrategyPackedSkill || p.Runs != s.Runs ||
+		!validCompletion(p) || !validCompletion(s) || s.WorkflowCompletion.Value <= p.WorkflowCompletion.Value ||
+		!recallGain(ev.HermeticPacked, ev.HermeticSkill) {
+		return AttachDecision{Reason: AttachReasonPackedOnlyWins}
 	}
 	return AttachDecision{Attach: true, Reason: AttachReasonSkillWins}
+}
+
+func validCompletion(score *ReliabilityScore) bool {
+	r := score.WorkflowCompletion
+	return score.Runs > 0 && r.Denominator == int64(score.Runs) && r.Numerator >= 0 && r.Numerator <= r.Denominator && r.Value == float64(r.Numerator)/float64(r.Denominator)
+}
+
+// Compare the same cases and budgets. Missing labels cannot establish a gain.
+func recallGain(p, s Report) bool {
+	if p.Corpus == "" || s.Corpus != p.Corpus || len(p.Cases) == 0 || len(p.Cases) != len(s.Cases) {
+		return false
+	}
+	for i, a := range p.Cases {
+		b := s.Cases[i]
+		if a.ID == "" || a.ID != b.ID || i > 0 && p.Cases[i-1].ID >= a.ID || a.TokenBudget <= 0 || a.TokenBudget != b.TokenBudget ||
+			a.Tokens < 0 || b.Tokens < 0 || a.Tokens > a.TokenBudget || b.Tokens > b.TokenBudget ||
+			a.FileRecall.Relevant != b.FileRecall.Relevant || a.SymbolRecall.Relevant != b.SymbolRecall.Relevant {
+			return false
+		}
+	}
+	return validRecall(p) && validRecall(s) && s.FileRecall.Value > p.FileRecall.Value && s.SymbolRecall.Value > p.SymbolRecall.Value
+}
+
+func validRecall(r Report) bool {
+	var files, symbols Recall
+	add := func(total *Recall, v Recall) bool {
+		total.Matched += v.Matched
+		total.Relevant += v.Relevant
+		return v.Matched >= 0 && v.Matched <= v.Relevant && v.Value == recallValue(v.Matched, v.Relevant)
+	}
+	for _, c := range r.Cases {
+		if !add(&files, c.FileRecall) || !add(&symbols, c.SymbolRecall) {
+			return false
+		}
+	}
+	files.Value = recallValue(files.Matched, files.Relevant)
+	symbols.Value = recallValue(symbols.Matched, symbols.Relevant)
+	return files.Relevant > 0 && symbols.Relevant > 0 && files == r.FileRecall && symbols == r.SymbolRecall
 }
 
 // NavigationCount counts locate/search tools by Name only. It does not parse
