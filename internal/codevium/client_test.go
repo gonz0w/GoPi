@@ -131,7 +131,10 @@ func TestMain(m *testing.M) {
 	}
 }
 
-type fixedModel struct{ requests []model.Request }
+type fixedModel struct {
+	requests []model.Request
+	first    string
+}
 
 func (fixedModel) ID() string { return "fixture" }
 func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.ModelEvent, error) {
@@ -140,7 +143,11 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 	}
 	m.requests = append(m.requests, r)
 	ch := make(chan model.ModelEvent, 2)
-	ch <- model.ModelEvent{Type: model.TextDelta, Text: "return n * 2"}
+	body := "return n * 2"
+	if len(m.requests) == 1 && m.first != "" {
+		body = m.first
+	}
+	ch <- model.ModelEvent{Type: model.TextDelta, Text: body}
 	ch <- model.ModelEvent{Type: model.CompletedEvent}
 	close(ch)
 	return ch, nil
@@ -207,7 +214,7 @@ func TestPublicationBoundary(t *testing.T) {
 				}
 				write(filepath.Join(dir, "injected"), []byte("test side effect"), 0644)
 				if mode == "repair limit" || mode == "advice" {
-					return failedTest{"input_test.go:12"}
+					return failedTest{location: "x.go:2"}
 				}
 				if mode == "check failure" {
 					return errors.New("checks unavailable")
@@ -258,7 +265,7 @@ func TestPublicationBoundary(t *testing.T) {
 					t.Fatal("repair count", len(mdl.requests))
 				}
 				a, b := mdl.requests[0].Messages, mdl.requests[1].Messages
-				if len(b) != 4 || a[0].Content != b[0].Content || a[1].Content != b[1].Content || !strings.Contains(b[3].Content, "input_test.go:12") {
+				if len(b) != 4 || a[0].Content != b[0].Content || a[1].Content != b[1].Content || !strings.Contains(b[3].Content, "x.go:2") {
 					t.Fatal("prefix or witness mismatch")
 				}
 			}
@@ -312,7 +319,10 @@ func TestRequireExecutedTests(t *testing.T) {
 	if testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Package":"empty"}`}) == nil {
 		t.Fatal("no test passed")
 	}
-	if err := testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Test":"TestDouble"}`}); err != nil {
+	if err := testResult(sandbox.ExecutionResult{Stdout: `{"Action":"start","Package":"p"}
+{"Action":"run","Package":"p","Test":"TestDouble"}
+{"Action":"pass","Package":"p","Test":"TestDouble"}
+{"Action":"pass","Package":"p"}`}); err != nil {
 		t.Fatal(err)
 	}
 }

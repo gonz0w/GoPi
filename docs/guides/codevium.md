@@ -135,7 +135,11 @@ Forge permits a new body only. Methods, test files, links and multi-file edits a
 Forge checks the baseline tree before inference and the assignment again before publication.
 Docker runs `go test -json -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
 At least one named test must pass. Empty or truncated test evidence blocks the proposal.
-A failed test with a source location permits one repair on a fresh copy.
+One compiler or test failure can trigger a single local repair on a fresh copy.
+Forge matches compiler output to the failed build. It ignores locations from tests that passed.
+The file must exist within the grant. The line must exist in the candidate.
+Ambiguous locations and incomplete results stop the run. Forge rechecks the assignment before repair.
+The complete isolated check must pass before a claim.
 Only the previous answer and the diagnostic location follow the original prompt.
 The target and declared reads must match regular files by exact spelling within the grant.
 Use a regular work file owned by your account with mode `0600` and size at most 64 KiB.
