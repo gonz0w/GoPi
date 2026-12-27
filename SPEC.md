@@ -15,7 +15,9 @@ Related guides distinguish current behavior, hardening contracts, and limitation
 
 ## Product purpose and users
 
-**Requirement:** Forge is a local AI agent runtime for software engineers who need conversational assistance, policy-gated workspace tools, reusable agents, and resumable multi-step automation without operating a separate backend service. It must support both direct human-driven work and bounded autonomous project delivery. (`README.md`, `docs/architecture.md`, `docs/prime-directive.md`)
+**Requirement:** Target the [dedicated Codevium console and worker](docs/codevium-console.md). Forge owns model execution, local tools and interaction. Codevium owns project work, independent acceptance and delivery.
+
+**Current:** The preview still supports standalone conversations and Prime Directive automation. The separate [local pilot](docs/guides/codevium.md) handles scoped Codevium assignments.
 
 **Requirement:** The primary user is a developer working in a local repository who controls the user-level configuration and decides whether project-provided executable configuration is trusted. Forge is not a security boundary between mutually hostile users on the same host. (`internal/config/loader.go`, `docs/security/policy-model.md`)
 
@@ -87,7 +89,7 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 | Data | Authority | Contract |
 | --- | --- | --- |
 | Runtime conversations | `store.path`, default `~/.forge/forge.db` | **Current:** SQLite authority for sessions, messages, agent/graph runs, selected events, and checkpoints. (`internal/runtime/runtime.go`, `docs/operations/persistence.md`) |
-| Project lifecycle | `<workspace>/.forge/workflow.db` | **Requirement/Current:** sole authority for project definition, work state, claims, evidence, technical verdicts, and validation. Runtime conversation storage is not authoritative for these records. (`docs/prime-directive.md`, `internal/planning/`) |
+| Standalone project lifecycle | `<workspace>/.forge/workflow.db` | **Requirement/Current:** sole authority for project definition, work state, claims, evidence, technical verdicts, and validation. Runtime conversation storage is not authoritative for these records. (`docs/prime-directive.md`, `internal/planning/`) |
 | Code intelligence | `<user-cache>/forge/codeintel/<workspace-hash>.db` by default | **Current:** reconstructible SQLite cache containing indexed source, symbols, references, and FTS5 data; deletion is safe. (`docs/operations/persistence.md`) |
 | Provider connections | `~/.forge/connections.yaml` and `~/.forge/secrets.yaml` | **Current:** metadata and plaintext secrets protected by Unix mode `0600`, not encryption. (`internal/connect/store.go`, `docs/configuration/overview.md`) |
 | User/project behavior | layered YAML and installed packs | **Requirement:** configuration is authoritative only after precedence, trust filtering, merge, and validation. File presence alone does not prove activation. (`internal/config/loader.go`, `docs/configuration/precedence.md`) |

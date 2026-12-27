@@ -1,5 +1,9 @@
 # Prime Directive
 
+This guide covers the standalone preview. For Codevium work, use the
+[local pilot](guides/codevium.md). See the [command transition](codevium-console.md#prime-directive-transition)
+for planned behavior.
+
 Prime Directive turns an interviewed project intent into bounded, verified work.
 `/project` creates and interviews a project, then hands it to autonomous delivery.
 `/go` resumes that delivery from persisted lifecycle state after an interruption.

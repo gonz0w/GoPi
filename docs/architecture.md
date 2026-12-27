@@ -2,6 +2,9 @@
 
 ## Boundary
 
+See [Codevium ownership](codevium-console.md) for the target architecture.
+The local lifecycle below applies only to standalone Prime Directive.
+
 **Current behavior:** Forge is a single Go process. `cmd/forge` loads layered
 configuration, constructs `internal/runtime.Runtime`, and invokes the GUI,
 agent runner, or workflow executor. `cmd/forge-app` uses the same GUI package.

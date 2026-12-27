@@ -1,6 +1,6 @@
 # Forge Documentation
 
-[Codevium operator guide](guides/codevium.md) · [Integration review](development/codevium-review.md)
+[Console direction](codevium-console.md) · [Codevium operator guide](guides/codevium.md) · [Integration review](development/codevium-review.md)
 
 Forge is a Go agent runtime with a YAML customization surface. Users describe
 agents, policies, workflows, packs, providers, themes, layouts, hooks, and code
