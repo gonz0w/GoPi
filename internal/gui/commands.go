@@ -30,8 +30,8 @@ func (a *App) submitEditor() {
 		return
 	}
 	if strings.HasPrefix(text, "/") {
-		if fields := strings.Fields(text); len(fields) > 1 && strings.EqualFold(fields[0], "/codevium") {
-			a.announceWarning("Use /codevium alone and enter paths in the form")
+		if fields := strings.Fields(text); len(fields) > 1 && (strings.EqualFold(fields[0], "/codevium") || strings.EqualFold(fields[0], "/codevium-submit")) {
+			a.announceWarning("Use the command alone and enter paths in the form")
 			return
 		}
 		if !a.commandAllowed(text) {
@@ -157,8 +157,8 @@ func (a *App) command(text string) bool {
 		a.applyLayout(arg)
 	case "/reload-ui":
 		a.reloadUI()
-	case "/codevium":
-		a.selection = workspaceForm{}
+	case "/codevium", "/codevium-submit":
+		a.selection = workspaceForm{submit: parsed.Name == "/codevium-submit"}
 		a.openInput(inputWorkspace, workspacePrompts[0], false)
 	case "/connect":
 		a.startConnect()

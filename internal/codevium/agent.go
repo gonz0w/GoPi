@@ -21,6 +21,7 @@ import (
 
 type assignment struct {
 	baseline, file, name, intent, reads string
+	others                              []target
 }
 
 type worker struct {
@@ -115,7 +116,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if err != nil {
 		return empty, err
 	}
-	if !s.allowed(w.client.agent, a.file) || strings.TrimSpace(a.intent) == "" || len(a.intent) > 512 || !filepath.IsAbs(a.baseline) {
+	if !s.allowed(w.client.role(), a.file) || strings.TrimSpace(a.intent) == "" || len(a.intent) > 512 || !filepath.IsAbs(a.baseline) {
 		return empty, errors.New("invalid intent, assignment or target")
 	}
 	if w.advice != nil && !w.advice.policy.allowed(s) {
@@ -130,7 +131,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		}
 	}
 	var work struct{ Baseline, Tree string }
-	if json.Unmarshal(raw, &work) != nil || work.Baseline != s.Baseline {
+	if json.Unmarshal(raw, &work) != nil || work.Baseline != s.Baseline || (w.client.selection != nil && work.Tree != w.client.prepared.Tree) {
 		return empty, badSource
 	}
 	files := make(map[string]bool)
@@ -152,6 +153,11 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			seen[p] = true
 		}
 	}
+	if len(a.others) > 0 {
+		if err := w.editOthers(ctx, a, s, files, candidate, unchanged); err != nil {
+			return empty, err
+		}
+	}
 	path := filepath.Join(candidate, a.file)
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -163,6 +169,9 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	}
 	var repair []model.Message
 	for attempt := 0; ; attempt++ {
+		if w.client.selection != nil && !w.stillReady(ctx, s, unchanged) {
+			return empty, denied
+		}
 		body, err := fill(ctx, w.model, a.intent, fragment, repair...)
 		if err != nil {
 			return empty, err
@@ -186,11 +195,17 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		if attempt >= 2 || !errors.As(err, &failure) || (attempt == 1 && w.advice == nil) {
 			return empty, err
 		}
+		if w.client.selection != nil {
+			file, _, ok := strings.Cut(failure.location, ":")
+			if !ok || file != a.file {
+				return empty, err
+			}
+		}
 		// Keep the original prefix and send no test-controlled diagnostic text.
 		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + failure.location + ". Correct the body. Return only Go statements."}}
 		if attempt == 1 {
 			current, err := w.client.inspect(ctx)
-			if err != nil || !reflect.DeepEqual(s, current) || !unchanged() || !current.allowed(w.client.agent, a.file) {
+			if err != nil || !reflect.DeepEqual(s, current) || !unchanged() || !current.allowed(w.client.role(), a.file) {
 				return empty, denied
 			}
 			hint, err := w.advice.hint(ctx, s)
@@ -205,15 +220,15 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		}
 	}
 	current, err := w.client.inspect(ctx)
-	if err != nil || !reflect.DeepEqual(current, s) || !unchanged() || !current.allowed(w.client.agent, a.file) || ctx.Err() != nil {
+	if err != nil || !reflect.DeepEqual(current, s) || !unchanged() || !current.allowed(w.client.role(), a.file) || ctx.Err() != nil {
 		return empty, errors.New("assignment changed before publication")
 	}
 	receipt, err := w.client.claim(ctx, current)
 	if err != nil {
 		return empty, err
 	}
-	if ctx.Err() != nil || !unchanged() || !current.allowed(w.client.agent, a.file) {
-		return empty, fmt.Errorf("claim confirmed (claim receipt %s): publication not attempted by Forge after work or deadline changed", receipt)
+	if ctx.Err() != nil || !unchanged() || !current.allowed(w.client.role(), a.file) {
+		return empty, fmt.Errorf("ownership confirmed (latest receipt %s): publication not attempted by Forge after work or deadline changed", receipt)
 	}
 	var reply struct{ Revision string }
 	if err = w.client.call(ctx, "propose", &reply, "--resume-claim", receipt, "--source", candidate, "--baseline", base, "--intent", a.intent, "--reads", a.reads); err != nil {

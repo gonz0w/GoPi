@@ -81,9 +81,23 @@ func (s Status) covers(file string) bool {
 	return false
 }
 
-type localClient struct{ binary, state, work, agent string }
+type localClient struct {
+	binary, state, work, agent string
+	selection                  *Selection
+	prepared                   Workspace
+}
+
+func (c localClient) role() string {
+	if c.selection != nil {
+		return c.selection.role()
+	}
+	return c.agent
+}
 
 func (c localClient) call(ctx context.Context, action string, out any, args ...string) error {
+	if c.selection != nil {
+		return c.selection.call(ctx, c.work, action, out, append([]string{"--agent", c.agent}, args...)...)
+	}
 	argv := []string{"local", action, "--state", c.state, "--work", c.work, "--agent", c.agent}
 	return executeClient(ctx, c.binary, c.state, action, out, append(argv, args...))
 }
@@ -111,7 +125,7 @@ func (c localClient) inspect(ctx context.Context) (Status, error) {
 	if err := c.call(ctx, "task-status", &s, "--as", c.agent); err != nil {
 		return s, err
 	}
-	if !s.valid() || s.Task.Checkpoint.Role != c.agent {
+	if !s.valid() || s.Task.Checkpoint.Role != c.role() || (c.selection != nil && (!slices.Contains(s.Task.Checkpoint.Grant.Actions, "inspect") || !slices.Contains(s.Task.Checkpoint.Grant.Actions, "checkpoint") || s.Task.ID != c.prepared.Task || s.Project != c.prepared.Project || s.Baseline != c.prepared.Revision)) {
 		return Status{}, errors.New("invalid assignment")
 	}
 	return s, nil
@@ -120,7 +134,7 @@ func (c localClient) inspect(ctx context.Context) (Status, error) {
 // Claim has no publication side effect. Only a verified reply permits the
 // separate propose command, which rechecks ownership with Codevium.
 func (c localClient) claim(ctx context.Context, s Status) (string, error) {
-	var lease struct {
+	type fence struct {
 		Receipt  string `json:"receipt"`
 		Task     string `json:"task"`
 		Baseline string `json:"baseline"`
@@ -128,10 +142,18 @@ func (c localClient) claim(ctx context.Context, s Status) (string, error) {
 		Epoch    int    `json:"owner_epoch"`
 		Until    int64  `json:"lease_until_unix"`
 	}
+	var lease fence
 	if err := c.call(ctx, "claim", &lease); err != nil || !id.MatchString(lease.Receipt) ||
 		lease.Task != s.Task.ID || lease.Baseline != s.Baseline || lease.Version != s.Task.Version+1 ||
 		lease.Epoch != s.Task.Epoch+1 || lease.Until <= time.Now().Unix() {
 		return "", errors.New("claim unconfirmed. Forge publication not attempted. Inspect task status and original requests before further action")
+	}
+	if c.selection != nil {
+		prior := lease
+		lease = fence{}
+		if err := c.call(ctx, "checkpoint", &lease, "--resume-claim", prior.Receipt, "--progress", "Combined candidate passed local checks"); err != nil || !id.MatchString(lease.Receipt) || lease.Receipt == prior.Receipt || lease.Task != prior.Task || lease.Baseline != prior.Baseline || lease.Version != prior.Version+1 || lease.Epoch != prior.Epoch || lease.Until != prior.Until || lease.Until <= time.Now().Unix() {
+			return "", fmt.Errorf("checkpoint unconfirmed after claim %s. Inspect the original requests before further action", prior.Receipt)
+		}
 	}
 	return lease.Receipt, nil
 }

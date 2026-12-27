@@ -4,8 +4,7 @@
 
 Produce a scoped proposal against the assigned baseline.
 Codevium owns the task, lease, revision and acceptance.
-Forge can edit one existing Go function for an ordinary local assignment.
-Use the manual client procedure below for repair tasks or explicit leases.
+Forge edits existing Go function bodies. Use the manual client procedure for an existing lease.
 
 ## Prepare a verified workspace
 
@@ -34,6 +33,48 @@ No claim or model request occurs. A later revocation cannot recall files already
 If verification fails, check the profile, server identity, assignment and import record before another attempt.
 After interruption, treat any partial directory as unverified.
 Use the verified path as `BASE` only with the matching local deployment and assignment.
+
+## Submit several edits from one assignment
+
+**The submit command publishes one proposal after local checks pass.**
+Use the same profile, import and project as the verified checkout.
+Select a trusted local OpenAI-compatible endpoint on loopback.
+Use a non-secret intent. The model and Codevium both receive it.
+The example requires a grant for both targets and the declared read.
+
+```sh
+forge codevium submit --client "$BIN/codevium-client" \
+  --config "$AGENT_PROFILE" --work "$WORK" --agent agent-a \
+  --project "$PROJECT" --incarnation "$INCARNATION" \
+  --import-commit "$COMMIT" --parent "$PRIVATE_OUTPUT" \
+  --targets quota.go:Double,limits.go:Triple --reads go.mod \
+  --intent "Return twice the input in Double and three times the input in Triple" \
+  --model "$MODEL" --port "$PORT"
+```
+
+In the GUI, enter `/codevium-submit` alone. Complete the form.
+Use `-` for an absent repair task or an empty read list.
+Type `submit` in the final field to authorize publication.
+For a Codevium repair, review both original proposals and the validation report first.
+Supply the resolution in the intent and use the repair task ID in the form or `--repair "$REPAIR_TASK"`.
+
+Choose one to four distinct Go files. Select one function per file.
+Forge checks every target before inference. Each call receives one function and its same-file helper context.
+The model receives no tools or profile. Declared reads record dependencies without extra model context.
+Forge checks the combined edits in the offline Docker sandbox described below.
+Only the first target permits one retry for a failure at that path.
+Forge removes its temporary checkout after the run. Keep the private client request journal.
+A successful check permits a claim and checkpoint. Forge resumes publication with the checkpoint receipt.
+A checkpoint preserves the original lease deadline. Codevium alone decides acceptance.
+
+If a reply is lost, inspect the original requests. Never repeat submission to discover the result.
+Use the original publication request ID for a read-only lookup. Include the same repair ID for a repair.
+
+```sh
+forge codevium lookup --client "$BIN/codevium-client" \
+  --config "$AGENT_PROFILE" --work "$WORK" --agent agent-a \
+  --project "$PROJECT" --incarnation "$INCARNATION" --receipt "$PUBLISH_ID"
+```
 
 ## Run Forge as the coding agent
 
@@ -69,7 +110,7 @@ The client records the changed path automatically.
 Use a non-secret intent. It reaches both the local model and Codevium.
 The model receives the target and cited helpers up to two direct calls away in the same file.
 The source budget is 16 KiB. The model cannot invoke tools or edit helpers.
-Forge permits a new body only. Methods, test files, links and multi-file edits are outside this pilot.
+Forge permits a new body only. Methods, test files, links and multi-file edits are outside the single-function `propose` command.
 Forge checks the baseline tree before inference and the assignment again before publication.
 Docker runs `go test -json -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
 At least one named test must pass. Empty or truncated test evidence blocks the proposal.
