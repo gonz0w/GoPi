@@ -4,7 +4,57 @@
 
 Produce a scoped proposal against the assigned baseline.
 Codevium owns the task, lease, revision and acceptance.
-Forge can help with the edit. Forge has no native Codevium client integration yet.
+Forge can edit one existing Go function for an ordinary local assignment.
+Use the manual client procedure below for repair tasks or explicit leases.
+
+## Run Forge as the coding agent
+
+Use a trusted absolute path to the current Codevium client.
+The pilot used Codevium revision `8308f38`. Older local clients can lack `task-status`.
+Supply the absolute private state directory as `STATE`. The client reads `$STATE/work.json` unless you pass `--work`.
+Use an untouched, clean Go export as `BASE`.
+Run Forge from a trusted directory outside that export.
+Start a trusted OpenAI-compatible local model on the loopback interface.
+Set `MODEL` to its served identifier and `PORT` to its numeric port.
+The adapter uses an unauthenticated loopback endpoint. Use it only on a trusted host.
+
+Inspect the ordinary assignment before a proposal.
+
+```sh
+forge codevium inspect --client "$BIN/codevium-client" --state "$STATE" --agent agent-a
+```
+
+The example assumes that the grant covers `quota.go`.
+The module must support offline Go 1.25 tests in Docker.
+Fetch the pinned image before the first run.
+
+```sh
+docker pull golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59
+forge codevium propose --client "$BIN/codevium-client" --state "$STATE" --agent agent-a \
+  --baseline "$BASE" --file quota.go --function Double --intent "Return twice the input" \
+  --model "$MODEL" --port "$PORT"
+```
+
+**The propose command publishes a proposal if checks pass.**
+Declare extra source dependencies with `--reads path1,path2`.
+The client records the changed path automatically.
+Use a non-secret intent. It reaches both the local model and Codevium.
+The model receives the selected function and cannot invoke tools.
+Forge permits a new body only. Methods, test files, links and multi-file edits are outside this pilot.
+Forge checks the baseline tree before inference and the assignment again before publication.
+Docker runs `go test -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
+The local client claims during submission. The total command budget is five minutes or the grant deadline, whichever comes first.
+
+If submission becomes uncertain, keep the private requests directory.
+Use the publication receipt from the error or the original saved request.
+Never repeat a proposal to recover a lost response.
+
+```sh
+forge codevium recover --client "$BIN/codevium-client" --state "$STATE" --agent agent-a \
+  --receipt "$PUBLISH_ID"
+```
+
+The returned revision identifies the proposal. Independent validation and acceptance stay with Codevium.
 
 ## Constraints
 

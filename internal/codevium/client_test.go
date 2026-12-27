@@ -1,0 +1,159 @@
+package codevium
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"forge/internal/model"
+)
+
+// TestMain also serves as a bounded, credential-free local client double.
+func TestMain(m *testing.M) {
+	if len(os.Args) < 3 || os.Args[1] != "local" {
+		os.Exit(m.Run())
+	}
+	arg := func(flag string) string {
+		i := slices.Index(os.Args, flag)
+		if i < 0 || i+1 >= len(os.Args) {
+			os.Exit(2)
+		}
+		return os.Args[i+1]
+	}
+	if arg("--agent") != "agent-a" {
+		os.Exit(2)
+	}
+	switch os.Args[2] {
+	case "task-status":
+		if arg("--as") != "agent-a" {
+			os.Exit(2)
+		}
+		raw, err := os.ReadFile("status")
+		if err != nil {
+			os.Exit(2)
+		}
+		os.Stdout.Write(raw)
+	case "propose":
+		if _, err := os.Stat(filepath.Join(arg("--source"), "injected")); !os.IsNotExist(err) {
+			os.Exit(3)
+		}
+		if os.WriteFile("sent", []byte("once"), 0600) != nil {
+			os.Exit(2)
+		}
+		fmt.Fprint(os.Stderr, "private diagnostic publication receipt "+strings.Repeat("f", 32)+" requires recovery")
+		os.Exit(1)
+	case "recover-proposal":
+		json.NewEncoder(os.Stdout).Encode(proposal{Receipt: arg("--receipt"), Revision: strings.Repeat("a", 64), Task: strings.Repeat("b", 32)})
+	default:
+		os.Exit(2)
+	}
+}
+
+type fixedModel struct{}
+
+func (fixedModel) ID() string { return "fixture" }
+func (fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.ModelEvent, error) {
+	if len(r.Tools) != 0 || strings.Contains(r.Messages[1].Content, "UNRELATED") {
+		return nil, errors.New("excess context")
+	}
+	ch := make(chan model.ModelEvent, 2)
+	ch <- model.ModelEvent{Type: model.TextDelta, Text: "return n * 2"}
+	ch <- model.ModelEvent{Type: model.CompletedEvent}
+	close(ch)
+	return ch, nil
+}
+
+func TestPublicationBoundary(t *testing.T) {
+	for _, mode := range []string{"stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+		t.Run(mode, func(t *testing.T) {
+			state, base := t.TempDir(), t.TempDir()
+			write := func(path string, raw []byte, mode os.FileMode) {
+				t.Helper()
+				if err := os.WriteFile(path, raw, mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			original := []byte("package p\nfunc Double(n int) int { return n }\n// UNRELATED\n")
+			write(filepath.Join(base, "x.go"), original, 0644)
+			tree, err := snapshot(base, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if mode == "symlink" {
+				if err := os.Symlink(state, filepath.Join(base, "link")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if mode == "wrong baseline" {
+				tree = strings.Repeat("0", 64)
+			}
+			s := readyTask()
+			s.Task.Checkpoint.Grant.Paths = []string{"x.go"}
+			putStatus := func() { raw, _ := json.Marshal(s); write(filepath.Join(state, "status"), raw, 0600) }
+			putStatus()
+			work := filepath.Join(state, "work.json")
+			raw, _ := json.Marshal(map[string]string{"baseline": s.Baseline, "tree": tree})
+			write(work, raw, 0600)
+			bin, err := os.Executable()
+			if err != nil {
+				t.Fatal(err)
+			}
+			c := localClient{binary: bin, state: state, work: work, agent: "agent-a"}
+			checked := false
+			w := worker{client: c, model: fixedModel{}, check: func(_ context.Context, dir string) error {
+				checked = true
+				data, err := os.ReadFile(filepath.Join(dir, "x.go"))
+				if err != nil || !bytes.Contains(data, []byte("n * 2")) {
+					t.Fatal("wrong test input")
+				}
+				write(filepath.Join(dir, "injected"), []byte("test side effect"), 0644)
+				if mode == "check failure" {
+					return errors.New("checks unavailable")
+				}
+				if mode == "stale" {
+					s.Task.Version++
+					putStatus()
+				}
+				return nil
+			}}
+			_, err = w.propose(t.Context(), assignment{baseline: base, file: "x.go", name: "Double", intent: "double"})
+			if err == nil || strings.Contains(err.Error(), "private diagnostic") {
+				t.Fatal(err)
+			}
+			if got, readErr := os.ReadFile(filepath.Join(base, "x.go")); readErr != nil || !bytes.Equal(got, original) {
+				t.Fatal("baseline modified")
+			}
+			if checked != (mode != "wrong baseline" && mode != "symlink") {
+				t.Fatal("unexpected check dispatch")
+			}
+			_, statErr := os.Stat(filepath.Join(state, "sent"))
+			if mode != "lost reply" {
+				if !os.IsNotExist(statErr) {
+					t.Fatal("unexpected proposal")
+				}
+				return
+			}
+			receipt := strings.Repeat("f", 32)
+			if statErr != nil || !errors.Is(err, unresolved) || !strings.Contains(err.Error(), receipt) {
+				t.Fatal(err)
+			}
+			p, err := c.recover(t.Context(), receipt)
+			if err != nil || p.Receipt != receipt || p.Task != s.Task.ID {
+				t.Fatal("recovery failed", err)
+			}
+		})
+	}
+}
+
+func TestNoController(t *testing.T) {
+	if Run(t.Context(), []string{"inspect", "--agent", "controller", "--state", "/tmp", "--client", "/bin/true"}, &bytes.Buffer{}) == nil {
+		t.Fatal("controller accepted")
+	}
+}

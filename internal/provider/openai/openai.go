@@ -481,3 +481,11 @@ func SleepBackoff(attempt int) time.Duration {
 	}
 	return d
 }
+
+// NewLoopback confines an operator-selected local inference call to one port.
+// No proxy, credentials, fallback host or redirect can forward its input.
+func NewLoopback(name string, port uint16) *Client {
+	c := New(name, name, fmt.Sprintf("http://127.0.0.1:%d/v1", port), "")
+	c.http = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 90 * time.Second, DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("local inference redirects disabled") }}
+	return c
+}

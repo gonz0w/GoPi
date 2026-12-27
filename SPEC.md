@@ -257,3 +257,13 @@ A failed repair cannot use an earlier check result to settle.
 Produce and verify reject conflicting definitions for the same check name.
 Only identical command arguments and host lists can share a name.
 Trusted catalog layer selection precedes this rule.
+
+## Codevium local adapter
+
+The [operator commands](docs/guides/codevium.md) run before workspace configuration or session startup.
+Only explicit local agent identities can inspect, propose and recover.
+Proposal scope intersects the current grant with the operator-selected Go function.
+Forge checks the work tree identity before inference. Only the function body can change.
+A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
+An ambiguous result stays unresolved until the original publication receipt verifies.
+A proposal never constitutes acceptance.
