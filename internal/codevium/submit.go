@@ -15,8 +15,8 @@ import (
 // Job describes explicit operator input. It never comes from a workspace or a model.
 type Job struct {
 	Selection
-	Targets, Reads, Intent, Model string
-	Port                          int
+	Targets, Reads, ContextFiles, Intent, Model string
+	Port                                        int
 }
 
 type target struct{ file, name string }
@@ -46,7 +46,7 @@ func (j Job) Submit(ctx context.Context) (proposal, error) {
 	defer os.RemoveAll(filepath.Dir(workspace.Path))
 	c := localClient{agent: j.Agent, work: j.Work, selection: &j.Selection, prepared: workspace}
 	w := worker{client: c, model: openai.NewLoopback(j.Model, uint16(j.Port)), check: checkGo}
-	return w.propose(ctx, assignment{baseline: workspace.Path, file: targets[0].file, name: targets[0].name, others: targets[1:], reads: j.Reads, intent: j.Intent})
+	return w.propose(ctx, assignment{baseline: workspace.Path, file: targets[0].file, name: targets[0].name, others: targets[1:], reads: j.Reads, contextFiles: j.ContextFiles, intent: j.Intent})
 }
 
 func (w worker) stillReady(ctx context.Context, s Status, unchanged func() bool) bool {

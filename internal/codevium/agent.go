@@ -19,8 +19,8 @@ import (
 )
 
 type assignment struct {
-	baseline, file, name, intent, reads string
-	others                              []target
+	baseline, file, name, intent, reads, contextFiles string
+	others                                            []target
 }
 
 type worker struct {
@@ -111,6 +111,9 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			seen[p] = true
 		}
 	}
+	if a.contextFiles != "" && len(a.others) > 0 {
+		return empty, denied
+	}
 	if len(a.others) > 0 {
 		if err := w.editOthers(ctx, a, s, files, candidate, unchanged); err != nil {
 			return empty, err
@@ -121,7 +124,19 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if err != nil {
 		return empty, badSource
 	}
-	fragment, err := timedContext(ctx, src, a.name, a.file)
+	var fragment string
+	if a.contextFiles != "" {
+		if w.client.selection == nil {
+			return empty, denied
+		}
+		start := time.Now()
+		fragment, a.reads, err = scopedContext(base, a, s, w.client.role(), files)
+		if m := currentAttempt(ctx); m != nil {
+			m.ContextUS += time.Since(start).Microseconds()
+		}
+	} else {
+		fragment, err = timedContext(ctx, src, a.name, a.file)
+	}
 	if err != nil {
 		return empty, err
 	}

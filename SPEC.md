@@ -343,7 +343,12 @@ A failed build or named test permits one local repair only with a single unambig
 Forge matches compiler output to the failed build and test output to the failed test and package.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.
-Forge follows up to two same-file call edges for helper context within 16 KiB.
+By default Forge follows up to two same-file call edges within 16 KiB.
+For a single verified submit target, `--context-files` opts into
+[scoped Go context](docs/guides/codevium.md#select-cross-file-go-context).
+Only approved files in the grant may contribute. The worker cites baseline
+declarations and sends the sorted unique union of additional cited paths and
+explicit reads to the client. The 16 KiB limit includes citations.
 The original intent and snippet stay fixed. Only the previous answer and failure location follow.
 Additional declared reads must remain inside the current task grant.
 
