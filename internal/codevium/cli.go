@@ -14,21 +14,42 @@ import (
 
 // Run is an operator entry point. No flags come from the target repository.
 func Run(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice]]")
+	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice]]")
 	if len(args) == 0 {
 		return usage
 	}
-	if args[0] == "prepare" {
-		var p Selection
-		f := flag.NewFlagSet("prepare", flag.ContinueOnError)
+	if args[0] == "prepare" || args[0] == "submit" || args[0] == "lookup" {
+		var job Job
+		p := &job.Selection
+		var receipt string
+		f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 		f.SetOutput(io.Discard)
-		for name, field := range map[string]*string{"client": &p.Client, "config": &p.Config, "work": &p.Work, "agent": &p.Agent, "project": &p.Project, "incarnation": &p.Incarnation, "import-commit": &p.Commit, "parent": &p.Parent} {
+		for name, field := range map[string]*string{"client": &p.Client, "config": &p.Config, "work": &p.Work, "agent": &p.Agent, "project": &p.Project, "incarnation": &p.Incarnation, "import-commit": &p.Commit, "parent": &p.Parent, "repair": &p.Repair} {
 			f.StringVar(field, name, "", "")
 		}
-		if f.Parse(args[1:]) != nil || f.NArg() != 0 {
-			return errors.New("usage: forge codevium prepare --client ABS --config ABS --work ABS --agent agent-a|agent-b --project ID --incarnation ID --import-commit SHA --parent ABS")
+		if args[0] == "submit" {
+			f.StringVar(&job.Targets, "targets", "", "")
+			f.StringVar(&job.Intent, "intent", "", "")
+			f.StringVar(&job.Reads, "reads", "", "")
+			f.StringVar(&job.Model, "model", "", "")
+			f.IntVar(&job.Port, "port", 0, "")
 		}
-		workspace, err := p.Prepare(ctx)
+		if args[0] == "lookup" {
+			f.StringVar(&receipt, "receipt", "", "")
+		}
+		if f.Parse(args[1:]) != nil || f.NArg() != 0 {
+			return errors.New("invalid Codevium workstation arguments")
+		}
+		var workspace any
+		var err error
+		switch args[0] {
+		case "submit":
+			workspace, err = job.Submit(ctx)
+		case "lookup":
+			workspace, err = p.lookup(ctx, receipt)
+		default:
+			workspace, err = p.Prepare(ctx)
+		}
 		if err != nil {
 			return err
 		}

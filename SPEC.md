@@ -280,6 +280,15 @@ Forge verifies the assignment before and after checkout. It hashes the files and
 Only a successful check returns a fresh workspace. The current session stays separate.
 Preparation creates no claim and sends no context to inference.
 
+The CLI `codevium submit` command and GUI `/codevium-submit` form share the same local worker.
+Each fresh assignment permits one to four existing functions in distinct Go files.
+Forge checks all targets before inference and tests the combined proposal on an isolated copy.
+The first target permits one local retry at its own path.
+An explicit repair ID selects a Codevium repair under the same project and agent profile.
+Forge checks the claim and resumes publication with the latest verified checkpoint receipt.
+The `codevium lookup` command verifies a publication receipt without a new submission.
+
+The single-function `propose` command uses the installed local state.
 Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.

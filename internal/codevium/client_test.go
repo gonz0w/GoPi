@@ -33,12 +33,20 @@ func TestMain(m *testing.M) {
 		fakeCheckout(arg)
 		os.Exit(0)
 	}
-	if arg("--agent") != "agent-a" {
+	if slices.Contains(os.Args, "--repair") {
+		if arg("--repair") != readyTask().Task.ID || arg("--agent") != "agent-b" {
+			os.Exit(2)
+		}
+		if os.Args[2] != "task-status" {
+			fakeRepair(arg)
+			os.Exit(0)
+		}
+	} else if arg("--agent") != "agent-a" {
 		os.Exit(2)
 	}
 	switch os.Args[2] {
 	case "task-status":
-		if arg("--as") != "agent-a" {
+		if arg("--as") != arg("--agent") {
 			os.Exit(2)
 		}
 		raw, err := os.ReadFile("status")
