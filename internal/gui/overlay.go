@@ -293,6 +293,8 @@ func (a *App) submitInput() {
 	}
 	a.secretEd.SetText("")
 	switch a.inputKind {
+	case inputWorkspace:
+		a.workspaceInput(val)
 	case inputBaseURL:
 		a.flow.baseURL = val
 		a.afterAuth()

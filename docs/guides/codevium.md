@@ -7,6 +7,34 @@ Codevium owns the task, lease, revision and acceptance.
 Forge can edit one existing Go function for an ordinary local assignment.
 Use the manual client procedure below for repair tasks or explicit leases.
 
+## Prepare a verified workspace
+
+Use a ready assignment from [Codevium Git import](https://github.com/gonz0w/codevium/blob/8308f38d8e5ff2a64dee6cc0ecdfbb5b4917bc42/docs/implementation/git-snapshot.md).
+A plain `local onboard` assignment lacks the import commit. For that case use the original clean export below.
+Use a trusted client and physical absolute paths outside any active project.
+Keep the private agent profile and work file outside all source trees.
+Use the project ID and server incarnation from authenticated discovery.
+Check the original Git commit against the reviewed import.
+Choose an existing private output directory that you own with mode `0700`.
+
+```sh
+forge codevium prepare --client "$BIN/codevium-client" \
+  --config "$AGENT_PROFILE" --work "$WORK" --agent agent-a \
+  --project "$PROJECT" --incarnation "$INCARNATION" \
+  --import-commit "$COMMIT" --parent "$PRIVATE_OUTPUT"
+```
+
+In the native GUI, enter `/codevium` alone. Enter the same values in the form in command order.
+Use Esc to discard the form. Keep profile paths out of chat.
+Forge checks the grant twice and verifies the revision and local tree.
+Compare the project and task with `local task-status` and the revision and tree with the import record.
+The CLI returns JSON fields `project`, `task`, `revision`, `tree` and `path`. The GUI shows the same values.
+The path points to a new source directory. The current session stays in its original workspace.
+No claim or model request occurs. A later revocation cannot recall files already delivered.
+If verification fails, check the profile, server identity, assignment and import record before another attempt.
+After interruption, treat any partial directory as unverified.
+Use the verified path as `BASE` only with the matching local deployment and assignment.
+
 ## Run Forge as the coding agent
 
 Use a trusted absolute path to the current Codevium client.

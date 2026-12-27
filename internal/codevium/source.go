@@ -69,8 +69,10 @@ func copyTree(dir, dest string, files map[string]bool) (string, error) {
 		switch mode {
 		case os.ModeDir | 0755:
 			e.Kind = "directory"
-			if err := os.Mkdir(path, 0755); err != nil {
-				return badSource
+			if dest != "" {
+				if err := os.Mkdir(path, 0755); err != nil {
+					return badSource
+				}
 			}
 		case 0644, 0755:
 			f, err := root.OpenFile(p, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
@@ -91,13 +93,15 @@ func copyTree(dir, dest string, files map[string]bool) (string, error) {
 			blob := objectID("blob", data)
 			e.Kind = "file"
 			e.Blob = &blob
-			out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
-			if err != nil {
-				return badSource
-			}
-			_, err = out.Write(data)
-			if closeErr := out.Close(); err != nil || closeErr != nil {
-				return badSource
+			if dest != "" {
+				out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+				if err != nil {
+					return badSource
+				}
+				_, err = out.Write(data)
+				if closeErr := out.Close(); err != nil || closeErr != nil {
+					return badSource
+				}
 			}
 			if files != nil {
 				files[p] = true

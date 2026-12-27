@@ -18,6 +18,22 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return usage
 	}
+	if args[0] == "prepare" {
+		var p Selection
+		f := flag.NewFlagSet("prepare", flag.ContinueOnError)
+		f.SetOutput(io.Discard)
+		for name, field := range map[string]*string{"client": &p.Client, "config": &p.Config, "work": &p.Work, "agent": &p.Agent, "project": &p.Project, "incarnation": &p.Incarnation, "import-commit": &p.Commit, "parent": &p.Parent} {
+			f.StringVar(field, name, "", "")
+		}
+		if f.Parse(args[1:]) != nil || f.NArg() != 0 {
+			return errors.New("usage: forge codevium prepare --client ABS --config ABS --work ABS --agent agent-a|agent-b --project ID --incarnation ID --import-commit SHA --parent ABS")
+		}
+		workspace, err := p.Prepare(ctx)
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(out).Encode(workspace)
+	}
 	var c localClient
 	var a assignment
 	f := flag.NewFlagSet("codevium", flag.ContinueOnError)
