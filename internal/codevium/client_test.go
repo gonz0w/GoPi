@@ -77,6 +77,12 @@ func TestMain(m *testing.M) {
 		epoch, version := 1, 2
 		lease := time.Now().Unix() + 30
 		switch string(mode) {
+		case "unknown claim":
+			fmt.Fprintln(os.Stderr, "claim: command outcome unresolved; query the original receipt "+receipt)
+			os.Exit(1)
+		case "malformed claim":
+			fmt.Fprintln(os.Stderr, "claim: command outcome unresolved; query the original receipt "+receipt+" private diagnostic")
+			os.Exit(1)
 		case "lost claim":
 			fmt.Fprint(os.Stderr, "private diagnostic")
 			os.Exit(1)
@@ -141,7 +147,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -258,6 +264,11 @@ func TestPublicationBoundary(t *testing.T) {
 			}
 			_, statErr := os.Stat(filepath.Join(state, "sent"))
 			_, claimErr := os.Stat(filepath.Join(state, "claimed"))
+			if mode == "unknown claim" || mode == "malformed claim" {
+				if strings.Contains(err.Error(), strings.Repeat("e", 32)) != (mode == "unknown claim") {
+					t.Fatal("unexpected claim request disclosure")
+				}
+			}
 			if strings.Contains(mode, "claim") {
 				if claimErr != nil || !os.IsNotExist(statErr) || !strings.Contains(err.Error(), "publication not attempted") {
 					t.Fatal(err, claimErr, statErr)

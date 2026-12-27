@@ -150,6 +150,25 @@ The claim could still have committed. Inspect task status and the original claim
 A ready task or missing receipt alone cannot establish rollback. Forge never automatically retries either command.
 A claim receipt cannot recover a publication.
 
+### If the claim remains unconfirmed
+
+If the installed client reports an unresolved claim with an exact request ID, Forge shows that ID.
+Use the same agent profile and project to inspect it.
+
+```sh
+"$BIN/codevium-client" receipt --config "$AGENT_PROFILE" --project "$PROJECT" \
+  --request "$CLAIM_REQUEST"
+```
+
+An unknown receipt does not authorize another attempt.
+Ask the controller to check prior work in this project.
+Codevium `8308f38` gives the initial local project two active task slots.
+Publication and lease expiry alone do not release those slots.
+A new import in the same project shares the limit.
+The controller should resolve earlier proposals through normal validation.
+Do not infer a capacity error from an unknown receipt alone.
+See the [capacity trial](../testing/codevium-reconnect.md#active-task-capacity).
+
 If submission becomes uncertain, keep the private requests directory.
 Use the publication receipt from the error or the original saved request.
 Never repeat a proposal to recover a lost response.
