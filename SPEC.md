@@ -13,6 +13,14 @@ This is the concise authority for current Forge product scope and implementation
 
 Related guides distinguish current behavior, hardening contracts, and limitations in `docs/index.md`. Keep requirements and limitations explicit in code review and release notes.
 
+## Prime Directive context
+
+**Requirement/Current:** The executor receives bounded, cited source cards for its claim.
+The verifier receives a check summary and claimed snippets. It has no model tools.
+Research and planning packs carry IDs and criteria.
+Only the workflow database owns claims and evidence.
+See [role context](docs/prime-directive.md#role-context).
+
 ## Product purpose and users
 
 **Requirement:** Forge is a local AI agent runtime for software engineers who need conversational assistance, policy-gated workspace tools, reusable agents, and resumable multi-step automation without operating a separate backend service. It must support both direct human-driven work and bounded autonomous project delivery. (`README.md`, `docs/architecture.md`, `docs/prime-directive.md`)

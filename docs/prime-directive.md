@@ -102,6 +102,26 @@ The verifier has no product-write permission.
 Lifecycle tools also reject stale actions, wrong IDs, and attempts owned by
 another actor.
 
+## Role context
+
+Before each claimed executor invocation, Forge uses the task and criteria to locate declarations.
+FTS5 and personalized PageRank select candidates. Indexed outlines and up to two call edges supply context.
+Each card cites a relative path and line range and includes the declaration signature and body.
+Only whole cards fit into the frozen context. A repair gets a fresh selection.
+The executor has no shell or navigation tools. The harness runs the named checks.
+
+Successful settlement records selected file and symbol references as `snippet` evidence.
+Full writes can add references for new declarations.
+The verifier gets a check summary and current source for those references within the read policy.
+The summary includes status, check names, exit codes and evidence digests. It omits raw command output.
+A missing or ambiguous declaration can leave a gap. The verifier must block if the evidence is insufficient.
+Older attempts can lack snippet references.
+
+Planning and research roles receive IDs and criteria from the active directive.
+Their frozen cards omit source bodies. Their separate tool policies still apply.
+
+## Workflow projections
+
 Workflow status reads are projected by purpose.
 Every active workflow uses the same `work` projection.
 That projection derives only the current action's brief, research, backlog,

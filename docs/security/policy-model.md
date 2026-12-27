@@ -57,11 +57,18 @@ other effect classes do not trigger this lifecycle gate. Authorization does not
 depend on an agent-name prefix.
 
 Prime Directive verification authority is read-only with respect to product
-files. The stock verifier agent exposes only `files.read`, `files.list`, and
-`files.search`, has no skills that can expand those capabilities, cannot execute
-host commands, and its policy has an empty filesystem write allowlist. Bounded
-role-specific graph nodes, not model-requested verifier calls, record task or
-milestone verification. Verifier authority never grants product writes.
+files. The stock verifier exposes no model tools. It receives a bounded
+check summary and current snippets for the claim. Go checks the role's read
+policy for each source path. The graph runs checks and records verdicts.
+The verifier has no product write permission.
+
+The stock executor can write, patch, format and diagnose files.
+It has no shell, read or navigation tools. The graph retains the lifecycle
+operations that claim work and run named checks.
+The locator skips declarations that exceed 16 KiB or trigger the diagnostic
+credential filter or URL user information check. These filters can miss
+secrets. Source cards enter child session context and reach the selected
+model provider. Keep secrets outside the indexed workspace.
 
 Read-only code-intelligence tools are a separate case. A tool such as
 `code.outline` remains `EffectReadOnly` even when a configured outline parser or

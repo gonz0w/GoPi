@@ -20,9 +20,9 @@ body: |
   Interview questions are the intent boundary. Review states are committed and
   advanced automatically by role-bound agents for auditability and crash recovery.
   Graph nodes claim and settle around one executor task. The executor implements
-  only that claim, owns test execution, and records observed evidence. The
-  read-only verifier independently inspects source artifacts and that recorded
-  evidence. It never runs commands or checks. It returns a verdict that a graph
+  only that claim from cited source snippets. The harness runs named checks.
+  The read-only verifier inspects the claimed snippets and check report.
+  It never runs commands or checks. It returns a verdict that a graph
   node records. /uat has no agent and forwards only the human's decision to
   lifecycle.uat.
 

@@ -257,7 +257,7 @@ func TestPrimeDirectiveAgentsHaveNoGraphTools(t *testing.T) {
 		}
 	}
 	verifier := loaded.Agents["verifier"]
-	want := []string{"files.read", "files.list", "files.search"}
+	want := []string{}
 	if !slices.Equal(verifier.Tools, want) {
 		t.Fatalf("verifier tools=%v, want %v", verifier.Tools, want)
 	}
@@ -349,10 +349,10 @@ func stripInterpolations(prompt string) string {
 	}
 }
 
-func TestPrimeDirectiveVerifierHasOnlyReadInspectionAndLifecycleRecordCapabilities(t *testing.T) {
+func TestPrimeDirectiveVerifierUsesOnlyFrozenEvidence(t *testing.T) {
 	registry, loaded := loadPrimeDirectivePack(t)
 	verifier := loaded.Agents["verifier"]
-	inspectionTools := []string{"files.read", "files.list", "files.search"}
+	inspectionTools := []string{}
 	if !slices.Equal(verifier.Tools, inspectionTools) {
 		t.Fatalf("verifier tools=%v, want %v", verifier.Tools, inspectionTools)
 	}
@@ -360,7 +360,7 @@ func TestPrimeDirectiveVerifierHasOnlyReadInspectionAndLifecycleRecordCapabiliti
 		t.Fatalf("verifier skills may expand tool capabilities: %v", verifier.Skills)
 	}
 	verifierPrompt := strings.ToLower(verifier.SystemPrompt)
-	for _, required := range []string{"never edit files or execute host commands", "executor-recorded test evidence", "instead of running checks"} {
+	for _, required := range []string{"never edit files or execute host commands", "claimed snippets", "harness check report"} {
 		if !strings.Contains(verifierPrompt, required) {
 			t.Errorf("verifier system prompt does not state %q", required)
 		}
@@ -381,7 +381,7 @@ func TestPrimeDirectiveVerifierHasOnlyReadInspectionAndLifecycleRecordCapabiliti
 	}
 	for _, nodeID := range []string{"task-verify", "milestone-validate"} {
 		prompt := strings.ToLower(verify.Nodes[nodeID].Prompt)
-		for _, required := range []string{"source artifacts", "executor-recorded test evidence", "do not run commands or checks"} {
+		for _, required := range []string{"source artifacts", "harness check report", "do not run commands or checks"} {
 			if !strings.Contains(prompt, required) {
 				t.Errorf("node %s prompt does not state %q", nodeID, required)
 			}
@@ -396,7 +396,7 @@ func TestPrimeDirectiveVerifierHasOnlyReadInspectionAndLifecycleRecordCapabiliti
 	if !ok {
 		t.Fatal("Prime Directive help topic was not loaded")
 	}
-	for _, required := range []string{"executor implements", "owns test execution", "read-only verifier", "never runs commands or checks"} {
+	for _, required := range []string{"executor implements", "harness runs named checks", "read-only verifier", "never runs commands or checks"} {
 		if !strings.Contains(strings.ToLower(topic.Body), required) {
 			t.Errorf("Prime Directive help does not state %q", required)
 		}
@@ -831,5 +831,32 @@ func mustWrite(t *testing.T, path, body string) {
 	}
 	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestDirectiveToolsMatchFrozenRoles(t *testing.T) {
+	_, loaded := loadPrimeDirectivePack(t)
+	for _, role := range []string{"executor", "verifier"} {
+		ag := loaded.Agents[role]
+		for _, tool := range append(slices.Clone(ag.Tools), loaded.Policies[role].Tools.Allow...) {
+			switch tool {
+			case "files.write", "files.patch", "code.format", "code.diagnose":
+				if role == "verifier" {
+					t.Fatal(tool)
+				}
+			case "lifecycle.task", "lifecycle.loop", "lifecycle.checks", "lifecycle.verify", "lifecycle.milestone":
+			default:
+				t.Fatalf("unexpected %s tool %s", role, tool)
+			}
+		}
+	}
+	verify, err := graph.LoadFile(loaded.Workflows["verify"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"task-verify", "milestone-validate"} {
+		if strings.Contains(verify.Nodes[id].Prompt, "state.next_action") {
+			t.Fatal("raw status in verifier prompt")
+		}
 	}
 }

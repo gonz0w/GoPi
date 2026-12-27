@@ -76,14 +76,10 @@ nodes:
     prompt: |
       Goal: Plan tasks for only the next phase in this directive.
 
-      Directive:
-      {{state.next_action}}
-
       User constraint:
       {{state.args}}
 
-      The frozen pack is the neighborhood for this phase.
-      Use files and code tools for live bodies.
+      Use the frozen IDs and criteria to scope this work.
 
   phase-save:
     type: tool
