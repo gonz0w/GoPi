@@ -51,7 +51,7 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 		generation = rt.Intel.Generation(ctx)
 	}
 	if store, err := rt.knowledgeStore(ctx); err == nil {
-		if stats, statErr := store.Stats(ctx); statErr == nil && stats.Triples == 0 {
+		if needed, err := store.NeedsRebuild(ctx); err == nil && needed {
 			_ = rt.RebuildKnowledge(ctx)
 		}
 		packed, err := store.Pack(ctx, knowledge.PackRequest{

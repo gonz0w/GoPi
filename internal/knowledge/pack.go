@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -199,9 +200,33 @@ func (s *Store) Pack(ctx context.Context, req PackRequest) (PackResult, error) {
 		}, nil
 	}
 
+	confidence := make(map[string]Confidence, len(order))
+	evidence := make(map[string][]citation, len(order))
+	for _, id := range order {
+		var sites []citation
+		if err := json.Unmarshal([]byte(seenT[id].provenance), &sites); err != nil {
+			return PackResult{}, fmt.Errorf("knowledge: decode provenance: %w", err)
+		}
+		evidence[id] = sites
+		tier := Extracted
+		for _, site := range sites {
+			switch site.Confidence {
+			case Ambiguous:
+				tier = Ambiguous
+			case Inferred:
+				if tier != Ambiguous {
+					tier = Inferred
+				}
+			case Extracted:
+			default:
+				return PackResult{}, fmt.Errorf("knowledge: invalid confidence")
+			}
+		}
+		confidence[id] = tier
+	}
 	recs := hopsToRecs(triples)
 	nBefore := len(recs)
-	recs = applyBudget(recs, inSeeds, budget, nil, func(ts []tripleRec) string {
+	recs = applyBudget(recs, inSeeds, budget, confidence, func(ts []tripleRec) string {
 		hops := recsToHops(ts)
 		byID := make(map[string]Hop, len(hops))
 		ids := make([]string, 0, len(hops))
@@ -211,7 +236,7 @@ func (s *Store) Pack(ctx context.Context, req PackRequest) (PackResult, error) {
 			ids = append(ids, tid)
 		}
 		sort.Strings(ids)
-		return renderPack(seeds, labels, hops, paths, byID, ids)
+		return renderPack(seeds, labels, hops, paths, byID, ids, evidence)
 	})
 	trimmed := len(recs) < nBefore
 	triples = recsToHops(recs)
@@ -223,7 +248,7 @@ func (s *Store) Pack(ctx context.Context, req PackRequest) (PackResult, error) {
 	}
 	sort.Strings(order)
 
-	text := renderPack(seeds, labels, triples, paths, seenT, order)
+	text := renderPack(seeds, labels, triples, paths, seenT, order, evidence)
 	return PackResult{
 		Text:      text,
 		Seeds:     seeds,
@@ -253,17 +278,30 @@ func applyBudget(triples []tripleRec, seedSet map[string]struct{}, budget int, c
 	if budget <= 0 || render == nil {
 		return triples
 	}
-	for _, tier := range []Confidence{Ambiguous, Inferred, Extracted} {
-		if estimatedTextTokens(render(triples)) <= budget {
-			return triples
-		}
-		triples = dropTier(triples, seedSet, conf, tier, false)
-		if estimatedTextTokens(render(triples)) <= budget {
-			return triples
-		}
-		triples = dropTier(triples, seedSet, conf, tier, true)
+	if estimatedTextTokens(render(triples)) <= budget {
+		return triples
 	}
-	return triples
+	// Retain the longest fitting prefix. Within a tier, prefer seed edges,
+	// then the stable input order. Adding a hop can only add rendered text.
+	rank := func(t tripleRec) int {
+		score := 0
+		switch tripleConfidence(conf, t.id) {
+		case Extracted:
+			score = 4
+		case Inferred:
+			score = 2
+		}
+		if seedIncident(t, seedSet) {
+			score++
+		}
+		return score
+	}
+	ordered := append([]tripleRec(nil), triples...)
+	sort.SliceStable(ordered, func(i, j int) bool { return rank(ordered[i]) > rank(ordered[j]) })
+	keep := sort.Search(len(ordered), func(i int) bool {
+		return estimatedTextTokens(render(ordered[:i+1])) > budget
+	})
+	return ordered[:keep]
 }
 
 func tripleConfidence(conf map[string]Confidence, id string) Confidence {
@@ -284,17 +322,6 @@ func seedIncident(t tripleRec, seedSet map[string]struct{}) bool {
 	_, s := seedSet[t.s]
 	_, o := seedSet[t.o]
 	return s || o
-}
-
-func dropTier(triples []tripleRec, seedSet map[string]struct{}, conf map[string]Confidence, tier Confidence, incident bool) []tripleRec {
-	kept := make([]tripleRec, 0, len(triples))
-	for _, t := range triples {
-		if tripleConfidence(conf, t.id) == tier && seedIncident(t, seedSet) == incident {
-			continue
-		}
-		kept = append(kept, t)
-	}
-	return kept
 }
 
 func (s *Store) nodeLabels(ctx context.Context) (map[string]string, error) {
@@ -352,7 +379,7 @@ func uniqueStrings(ids []string) []string {
 	return out
 }
 
-func renderPack(seeds []string, labels map[string]string, triples []Hop, paths []PathResult, byID map[string]Hop, tripleIDs []string) string {
+func renderPack(seeds []string, labels map[string]string, triples []Hop, paths []PathResult, byID map[string]Hop, tripleIDs []string, evidence map[string][]citation) string {
 	var b strings.Builder
 	b.WriteString("Seeds:\n")
 	for _, id := range seeds {
@@ -380,18 +407,34 @@ func renderPack(seeds []string, labels map[string]string, triples []Hop, paths [
 	for _, h := range sorted {
 		fmt.Fprintf(&b, "%s --%s--> %s\n", h.S, h.P, h.O)
 	}
-	if len(paths) > 0 {
-		b.WriteString("\nPaths:\n")
-		for _, p := range paths {
-			b.WriteString(renderPath(p.Hops))
-			b.WriteByte('\n')
+	printed := false
+pathsLoop:
+	for _, p := range paths {
+		for _, h := range p.Hops {
+			if _, ok := byID[TripleID(h.S, h.P, h.O)]; !ok {
+				continue pathsLoop
+			}
 		}
+		if !printed {
+			b.WriteString("\nPaths:\n")
+			printed = true
+		}
+		b.WriteString(renderPath(p.Hops))
+		b.WriteByte('\n')
 	}
 	if len(tripleIDs) > 0 {
 		b.WriteString("\nCitations:\n")
 		for _, tid := range tripleIDs {
 			h := byID[tid]
-			fmt.Fprintf(&b, "%s %s %s %s\n", tid, h.S, h.P, h.O)
+			fmt.Fprintf(&b, "%s %s %s %s", tid, h.S, h.P, h.O)
+			for _, site := range evidence[tid] {
+				fmt.Fprintf(&b, " [%s", site.Source)
+				if site.Line > 0 {
+					fmt.Fprintf(&b, ":%d", site.Line)
+				}
+				fmt.Fprintf(&b, " %s]", site.Confidence)
+			}
+			b.WriteByte('\n')
 		}
 	}
 	return strings.TrimRight(b.String(), "\n")

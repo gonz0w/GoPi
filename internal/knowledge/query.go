@@ -8,9 +8,10 @@ import (
 )
 
 type Hop struct {
-	S string
-	P string
-	O string
+	S          string
+	P          string
+	O          string
+	provenance string
 }
 
 type PathResult struct {
@@ -108,7 +109,7 @@ func reconstructPath(from, to string, maxHops int, parent map[string]Hop) (PathR
 }
 
 func (s *Store) undirectedAdjacent(ctx context.Context, id string) ([]Hop, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT s, p, o FROM triples WHERE s = ? OR o = ?`, id, id)
+	rows, err := s.db.QueryContext(ctx, `SELECT s, p, o, provenance FROM triples WHERE s = ? OR o = ? ORDER BY s,p,o`, id, id)
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +117,7 @@ func (s *Store) undirectedAdjacent(ctx context.Context, id string) ([]Hop, error
 	var out []Hop
 	for rows.Next() {
 		var h Hop
-		if err := rows.Scan(&h.S, &h.P, &h.O); err != nil {
+		if err := rows.Scan(&h.S, &h.P, &h.O, &h.provenance); err != nil {
 			return nil, err
 		}
 		out = append(out, h)
@@ -202,7 +203,7 @@ func (s *Store) TriplesAmong(ctx context.Context, ids []string) ([]Hop, error) {
 	}
 	placeholders := strings.Repeat("?,", len(ids))
 	placeholders = placeholders[:len(placeholders)-1]
-	query := `SELECT id, s, p, o FROM triples WHERE s IN (` + placeholders + `) AND o IN (` + placeholders + `)`
+	query := `SELECT id, s, p, o, provenance FROM triples WHERE s IN (` + placeholders + `) AND o IN (` + placeholders + `) ORDER BY id`
 	args := make([]any, 0, len(ids)*2)
 	for i := 0; i < 2; i++ {
 		for _, id := range ids {
@@ -218,7 +219,7 @@ func (s *Store) TriplesAmong(ctx context.Context, ids []string) ([]Hop, error) {
 	for rows.Next() {
 		var id string
 		var h Hop
-		if err := rows.Scan(&id, &h.S, &h.P, &h.O); err != nil {
+		if err := rows.Scan(&id, &h.S, &h.P, &h.O, &h.provenance); err != nil {
 			return nil, err
 		}
 		out = append(out, h)

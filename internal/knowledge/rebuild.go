@@ -2,6 +2,7 @@ package knowledge
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -36,7 +37,7 @@ func lifecycleTypeIN() (placeholders string, args []any) {
 }
 
 func isCodeType(typ string) bool {
-	return typ == "file" || typ == "symbol" || typ == "package"
+	return typ == "file" || typ == "symbol" || typ == "package" || typ == "reference" || typ == "module"
 }
 
 const (
@@ -58,6 +59,7 @@ type IndexedFile struct {
 	Path     string
 	Language string
 	Hash     string
+	Facts    []CodeFact
 }
 
 type CodeSymbol struct {
@@ -157,6 +159,7 @@ type nodeRec struct {
 
 type tripleRec struct {
 	id, s, p, o string
+	evidence    []citation
 }
 
 type graph struct {
@@ -185,7 +188,7 @@ func (g *graph) addNode(typ, id, label string) {
 	g.nodes[nid] = nodeRec{id: nid, typ: typ, label: label, attrs: "{}"}
 }
 
-func (g *graph) addTriple(sType, sID, p, oType, oID string) {
+func (g *graph) addTriple(sType, sID, p, oType, oID string, evidence ...citation) {
 	if !AllowedPredicate(p) || !AllowedType(sType) || !AllowedType(oType) {
 		return
 	}
@@ -201,7 +204,19 @@ func (g *graph) addTriple(sType, sID, p, oType, oID string) {
 		return
 	}
 	tid := TripleID(s, p, o)
-	g.triples[tid] = tripleRec{id: tid, s: s, p: p, o: o}
+	if len(evidence) == 0 {
+		evidence = []citation{{Source: s, Confidence: Extracted}}
+	}
+	tr := g.triples[tid]
+	if tr.id == "" {
+		tr = tripleRec{id: tid, s: s, p: p, o: o}
+	}
+	for _, ev := range evidence {
+		if n := len(tr.evidence); n == 0 || tr.evidence[n-1] != ev {
+			tr.evidence = append(tr.evidence, ev)
+		}
+	}
+	g.triples[tid] = tr
 }
 
 func (s *Store) Rebuild(ctx context.Context, code CodeSource, life LifeSource) error {
@@ -246,9 +261,12 @@ func (s *Store) Rebuild(ctx context.Context, code CodeSource, life LifeSource) e
 		}
 	}
 	for _, tr := range g.triples {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?, '[]')`, tr.id, tr.s, tr.p, tr.o); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?,?)`, tr.id, tr.s, tr.p, tr.o, provenance(tr.evidence)); err != nil {
 			return fmt.Errorf("knowledge: insert triple: %w", err)
 		}
+	}
+	if _, err := tx.ExecContext(ctx, "INSERT OR IGNORE INTO graph_features(name) VALUES('syntax-v1')"); err != nil {
+		return err
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("knowledge: commit rebuild: %w", err)
@@ -284,6 +302,15 @@ func (s *Store) MaintainCode(ctx context.Context, files []IndexedFile, symbols [
 		}
 	}
 
+	// Shared references survive while any unchanged file still points to them.
+	const orphan = "type IN ('module','reference','package') AND NOT EXISTS (SELECT 1 FROM triples WHERE o=nodes.id)"
+	if _, err := tx.ExecContext(ctx, "DELETE FROM node_fts WHERE id IN (SELECT id FROM nodes WHERE "+orphan+")"); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM nodes WHERE "+orphan); err != nil {
+		return err
+	}
+
 	dirtySet := make(map[string]struct{}, len(dirty))
 	for _, path := range dirty {
 		if path != "" {
@@ -317,7 +344,7 @@ func (s *Store) MaintainCode(ctx context.Context, files []IndexedFile, symbols [
 		}
 	}
 	for _, tr := range g.triples {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?, '[]')`, tr.id, tr.s, tr.p, tr.o); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?,?)`, tr.id, tr.s, tr.p, tr.o, provenance(tr.evidence)); err != nil {
 			return fmt.Errorf("knowledge: insert triple: %w", err)
 		}
 	}
@@ -384,7 +411,7 @@ func (s *Store) MaintainLife(ctx context.Context, snap LifeSnapshot, files []Ind
 		n++
 	}
 	for _, tr := range g.triples {
-		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?, '[]')`, tr.id, tr.s, tr.p, tr.o); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?,?)`, tr.id, tr.s, tr.p, tr.o, provenance(tr.evidence)); err != nil {
 			return fmt.Errorf("knowledge: insert triple: %w", err)
 		}
 	}
@@ -427,9 +454,20 @@ func (s *Store) RelinkURIFiles(ctx context.Context, snap LifeSnapshot, files []I
 		subj := NodeID("evidence", e.ID)
 		obj := NodeID("file", e.URI)
 		tid := TripleID(subj, "uri_file", obj)
-		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?,'[]')`, tid, subj, "uri_file", obj); err != nil {
+		if _, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO triples(id, s, p, o, provenance) VALUES(?,?,?,?,?)`, tid, subj, "uri_file", obj, provenance([]citation{{Source: subj, Confidence: Extracted}})); err != nil {
 			return fmt.Errorf("knowledge: relink uri_file: %w", err)
 		}
 	}
 	return nil
+}
+
+type citation struct {
+	Source     string     `json:"source"`
+	Line       int        `json:"line,omitempty"`
+	Confidence Confidence `json:"confidence"`
+}
+
+func provenance(evidence []citation) string {
+	data, _ := json.Marshal(evidence) // Only strings and integers.
+	return string(data)
 }
