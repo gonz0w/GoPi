@@ -44,6 +44,7 @@ var (
 	id             = regexp.MustCompile("^[a-f0-9]{32}$")
 	revision       = regexp.MustCompile("^[a-f0-9]{64}$")
 	pathPattern    = regexp.MustCompile("^[-a-zA-Z0-9_./]+$")
+	claimPattern   = regexp.MustCompile("^claim: command outcome unresolved; query the original receipt ([0-9a-f]{32})\\n?$")
 	receiptPattern = regexp.MustCompile("publication receipt ([0-9a-f]{32}) ")
 	unresolved     = errors.New("publication unresolved: inspect original request before any retry")
 )
@@ -109,6 +110,11 @@ func executeClient(ctx context.Context, binary, dir, action string, out any, arg
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil || json.Unmarshal(stdout.Bytes(), out) != nil {
+		if action == "claim" {
+			if m := claimPattern.FindSubmatch(stderr.Bytes()); m != nil {
+				return &claimUnresolved{request: string(m[1])}
+			}
+		}
 		if action == "propose" {
 			if m := receiptPattern.FindSubmatch(stderr.Bytes()); m != nil {
 				return fmt.Errorf("%w (receipt %s)", unresolved, m[1])
@@ -131,6 +137,13 @@ func (c localClient) inspect(ctx context.Context) (Status, error) {
 	return s, nil
 }
 
+// Preserve only the installed client's exact request ID. A request is not proof of ownership.
+type claimUnresolved struct{ request string }
+
+func (e *claimUnresolved) Error() string {
+	return fmt.Sprintf("claim unconfirmed (request %s). Forge publication not attempted. Inspect the original receipt and outstanding project work before further action", e.request)
+}
+
 // Claim has no publication side effect. Only a verified reply permits the
 // separate propose command, which rechecks ownership with Codevium.
 func (c localClient) claim(ctx context.Context, s Status) (string, error) {
@@ -143,10 +156,15 @@ func (c localClient) claim(ctx context.Context, s Status) (string, error) {
 		Until    int64  `json:"lease_until_unix"`
 	}
 	var lease fence
-	if err := c.call(ctx, "claim", &lease); err != nil || !id.MatchString(lease.Receipt) ||
+	err := c.call(ctx, "claim", &lease)
+	var pending *claimUnresolved
+	if errors.As(err, &pending) {
+		return "", pending
+	}
+	if err != nil || !id.MatchString(lease.Receipt) ||
 		lease.Task != s.Task.ID || lease.Baseline != s.Baseline || lease.Version != s.Task.Version+1 ||
 		lease.Epoch != s.Task.Epoch+1 || lease.Until <= time.Now().Unix() {
-		return "", errors.New("claim unconfirmed. Forge publication not attempted. Inspect task status and original requests before further action")
+		return "", errors.New("claim unconfirmed. Forge publication not attempted. Inspect task status, original requests and outstanding project work before further action")
 	}
 	if c.selection != nil {
 		prior := lease

@@ -50,3 +50,25 @@ The trial changed only the destination directory in the outer publication config
 
 Both services stopped after the trial. The private deployment, request journals and model data stay out of Git.
 This trial covers one local repair and a separate verifier. It does not qualify production delivery or unattended conflict resolution.
+
+## Active task capacity
+
+A second trial reproduced [#74](https://github.com/gonz0w/GoPi/issues/74) on Codevium `8308f38`.
+It used an independent installation and fresh task IDs.
+
+1. Import two commits into the same project. Give both agents access to the same file.
+2. Claim and publish both proposals for the first commit with the installed client.
+   Leave them without a validation result.
+3. Claim a task for the second commit with the client. It reported an unresolved claim.
+4. Wait for both original leases to expire. Both original tasks still reported `owned`.
+   Use Forge with the other agent for the other task of the second commit.
+   It stopped at claim. Both receipt queries returned `unknown`. Neither task had a publication request.
+5. Have the controller compose the first pair. The overlapping writes produced a repair assignment.
+6. Import a third commit and run Forge with a fresh task. Claim, checkpoint and publication succeeded.
+
+The [local installer](https://github.com/gonz0w/codevium/blob/8308f38d8e5ff2a64dee6cc0ecdfbb5b4917bc42/internal/server/local_install.go#L463) sets the initial project limit to two.
+The [claim check](https://github.com/gonz0w/codevium/blob/8308f38d8e5ff2a64dee6cc0ecdfbb5b4917bc42/internal/server/workflow_task.go#L202-L204) rejects a ready task at capacity.
+[Conflict repair and evidence](https://github.com/gonz0w/codevium/blob/8308f38d8e5ff2a64dee6cc0ecdfbb5b4917bc42/internal/server/governed.go#L383-L427) close tasks and release slots.
+The client reports several failure causes as [unresolved](https://github.com/gonz0w/codevium/blob/8308f38d8e5ff2a64dee6cc0ecdfbb5b4917bc42/internal/serverclient/workflow.go#L59-L80).
+This explains the observed capacity pattern. It does not prove the individual server response for every unknown receipt.
+No uncertain claim was replayed.

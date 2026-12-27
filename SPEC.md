@@ -294,6 +294,8 @@ Proposal scope intersects the current grant with the operator-selected Go functi
 Forge checks the work tree identity before inference. Only the function body can change.
 A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
 Forge claims once after checks. A missing or invalid claim reply stops publication and leaves ownership uncertain.
+An unresolved claim can identify its original request. Forge shows only a validated request ID from the recognized client diagnostic.
+An unknown receipt never permits an automatic retry.
 Only a matching, live claim reply permits publication through `--resume-claim`.
 Once publication starts, an ambiguous result stays unresolved until the original publication receipt verifies.
 A proposal never constitutes acceptance.
