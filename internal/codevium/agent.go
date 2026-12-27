@@ -1,6 +1,7 @@
 package codevium
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -46,6 +47,9 @@ func witness(output string) string {
 }
 
 func testResult(result sandbox.ExecutionResult) error {
+	if result.StdoutTruncated || result.StderrTruncated {
+		return errors.New("incomplete check output")
+	}
 	ran := false
 	location := ""
 	for _, line := range strings.Split(result.Stdout, "\n") {
@@ -60,7 +64,7 @@ func testResult(result sandbox.ExecutionResult) error {
 			location = witness(event.Output)
 		}
 	}
-	if result.ExitCode == 0 && ran && !result.StdoutTruncated {
+	if result.ExitCode == 0 && ran {
 		return nil
 	}
 	if result.ExitCode == 1 && location != "" {
@@ -83,6 +87,24 @@ func checkGo(ctx context.Context, dir string) error {
 
 func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	var empty proposal
+	tmp, err := os.MkdirTemp("", "forge-agent-")
+	if err != nil {
+		return empty, err
+	}
+	defer os.RemoveAll(tmp)
+	if strings.Contains(tmp, ":") || !filepath.IsAbs(tmp) {
+		return empty, badSource
+	}
+	original := w.client.work
+	raw, err := os.ReadFile(original)
+	w.client.work = filepath.Join(tmp, "work.json")
+	if err != nil || os.WriteFile(w.client.work, raw, 0600) != nil {
+		return empty, badSource
+	}
+	unchanged := func() bool {
+		current, err := os.ReadFile(original)
+		return err == nil && bytes.Equal(current, raw)
+	}
 	s, err := w.client.inspect(ctx)
 	if err != nil {
 		return empty, err
@@ -95,14 +117,6 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	}
 	ctx, cancel := context.WithDeadline(ctx, time.Unix(s.Task.Checkpoint.Grant.Deadline, 0))
 	defer cancel()
-	tmp, err := os.MkdirTemp("", "forge-agent-")
-	if err != nil {
-		return empty, err
-	}
-	defer os.RemoveAll(tmp)
-	if strings.Contains(tmp, ":") || !filepath.IsAbs(tmp) {
-		return empty, badSource
-	}
 	base, candidate, trial := filepath.Join(tmp, "base"), filepath.Join(tmp, "candidate"), filepath.Join(tmp, "trial")
 	for _, d := range []string{base, candidate, trial} {
 		if err := os.Mkdir(d, 0700); err != nil {
@@ -110,11 +124,11 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		}
 	}
 	var work struct{ Baseline, Tree string }
-	raw, err := os.ReadFile(w.client.work)
-	if err != nil || json.Unmarshal(raw, &work) != nil || work.Baseline != s.Baseline {
+	if json.Unmarshal(raw, &work) != nil || work.Baseline != s.Baseline {
 		return empty, badSource
 	}
-	if tree, err := snapshot(a.baseline, base); err != nil || tree != work.Tree {
+	files := make(map[string]bool)
+	if tree, err := copyTree(a.baseline, base, files); err != nil || tree != work.Tree || !files[a.file] {
 		return empty, errors.New("baseline does not match Codevium work file")
 	}
 	if _, err := snapshot(base, candidate); err != nil {
@@ -126,7 +140,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			if !fs.ValidPath(p) || !pathPattern.MatchString(p) || seen[p] || !s.covers(p) {
 				return empty, badSource
 			}
-			if _, err := os.Stat(filepath.Join(base, p)); err != nil {
+			if !files[p] {
 				return empty, badSource
 			}
 			seen[p] = true
@@ -170,7 +184,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + failure.location + ". Correct the body. Return only Go statements."}}
 		if attempt == 1 {
 			current, err := w.client.inspect(ctx)
-			if err != nil || !reflect.DeepEqual(s, current) || !current.allowed(w.client.agent, a.file) {
+			if err != nil || !reflect.DeepEqual(s, current) || !unchanged() || !current.allowed(w.client.agent, a.file) {
 				return empty, denied
 			}
 			hint, err := w.advice.hint(ctx, s)
@@ -185,7 +199,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		}
 	}
 	current, err := w.client.inspect(ctx)
-	if err != nil || !reflect.DeepEqual(current, s) || !current.allowed(w.client.agent, a.file) || ctx.Err() != nil {
+	if err != nil || !reflect.DeepEqual(current, s) || !unchanged() || !current.allowed(w.client.agent, a.file) || ctx.Err() != nil {
 		return empty, errors.New("assignment changed before publication")
 	}
 	var reply struct{ Revision string }

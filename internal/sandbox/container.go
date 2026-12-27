@@ -125,7 +125,12 @@ func (c *Container) Execute(ctx context.Context, spec ExecutionSpec) (ExecutionR
 		ctx, cancel = context.WithTimeout(ctx, spec.Timeout)
 		defer cancel()
 	}
-	args := []string{"run", "--rm", "-i"}
+	var suffix [16]byte
+	if _, err := rand.Read(suffix[:]); err != nil {
+		return ExecutionResult{}, err
+	}
+	name := "forge-" + hex.EncodeToString(suffix[:])
+	args := []string{"run", "--rm", "-i", "--name", name}
 	net := containerNetworkEnabled(spec.Network, c.cfg.Network)
 	if !net {
 		args = append(args, "--network", "none")
@@ -179,6 +184,14 @@ func (c *Container) Execute(ctx context.Context, spec ExecutionSpec) (ExecutionR
 		res.ExitCode = 1
 	}
 	if ctx.Err() != nil {
+		// Stopping the CLI does not stop the daemon's container.
+		if cmd.Process != nil {
+			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := exec.CommandContext(cleanup, "docker", "rm", "-f", name).Run(); err != nil {
+				return res, errors.Join(ctx.Err(), ferr.Sandbox("docker", "container cleanup unconfirmed"))
+			}
+		}
 		return res, ctx.Err()
 	}
 	if err != nil {

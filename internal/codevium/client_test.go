@@ -42,6 +42,11 @@ func TestMain(m *testing.M) {
 		}
 		os.Stdout.Write(raw)
 	case "propose":
+		pin := arg("--work")
+		info, err := os.Stat(pin)
+		if err != nil || info.Mode().Perm() != 0600 || pin == filepath.Join(arg("--state"), "work.json") {
+			os.Exit(3)
+		}
 		if _, err := os.Stat(filepath.Join(arg("--source"), "injected")); !os.IsNotExist(err) {
 			os.Exit(3)
 		}
@@ -73,7 +78,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -123,6 +128,9 @@ func TestPublicationBoundary(t *testing.T) {
 				if mode == "check failure" {
 					return errors.New("checks unavailable")
 				}
+				if mode == "changed work" {
+					write(work, []byte("{}"), 0600)
+				}
 				if mode == "stale" {
 					s.Task.Version++
 					putStatus()
@@ -130,6 +138,11 @@ func TestPublicationBoundary(t *testing.T) {
 				return nil
 			}}
 			a := assignment{baseline: base, file: "x.go", name: "Double", intent: "double"}
+			if mode == "alias" {
+				a.file = "X.go"
+				s.Task.Checkpoint.Grant.Paths = []string{"X.go"}
+				putStatus()
+			}
 			if mode == "outside read" {
 				a.reads = "other.go"
 				write(filepath.Join(base, "other.go"), original, 0644)
@@ -153,7 +166,7 @@ func TestPublicationBoundary(t *testing.T) {
 			if got, readErr := os.ReadFile(filepath.Join(base, "x.go")); readErr != nil || !bytes.Equal(got, original) {
 				t.Fatal("baseline modified")
 			}
-			if checked != (mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
+			if checked != (mode != "alias" && mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
 				t.Fatal("unexpected check dispatch")
 			}
 			if mode == "repair limit" {
@@ -196,5 +209,32 @@ func TestRequireExecutedTests(t *testing.T) {
 	}
 	if err := testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Test":"TestDouble"}`}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestReviewBoundaries(t *testing.T) {
+	for _, exit := range []int{0, 1} {
+		for _, out := range []bool{false, true} {
+			err := testResult(sandbox.ExecutionResult{ExitCode: exit, StdoutTruncated: out, StderrTruncated: !out, Stdout: `{"Action":"pass","Test":"TestX"}
+{"Action":"output","Output":"x.go:1: failure"}`})
+			var failure failedTest
+			if err == nil || errors.As(err, &failure) {
+				t.Errorf("accepted partial output exit=%d stdout=%t", exit, out)
+			}
+		}
+	}
+	prefix := "package p\nfunc F( )  int {"
+	got, err := replaceBody([]byte(prefix+"return 1}"), "F", "return 2")
+	if err != nil || !strings.HasPrefix(string(got), prefix) {
+		t.Errorf("signature changed: %q %v", got, err)
+	}
+	src, dst := t.TempDir(), t.TempDir()
+	for _, dir := range []string{src, dst} {
+		if err := os.WriteFile(filepath.Join(dir, "x.go"), nil, 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := snapshot(src, dst); err == nil {
+		t.Error("overwrote existing path")
 	}
 }

@@ -38,6 +38,10 @@ func objectID(kind string, b []byte) string {
 var badSource = errors.New("expected a clean, bounded Go source tree without links")
 
 func snapshot(dir, dest string) (string, error) {
+	return copyTree(dir, dest, nil)
+}
+
+func copyTree(dir, dest string, files map[string]bool) (string, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return "", badSource
@@ -87,8 +91,16 @@ func snapshot(dir, dest string) (string, error) {
 			blob := objectID("blob", data)
 			e.Kind = "file"
 			e.Blob = &blob
-			if err := os.WriteFile(path, data, mode); err != nil {
+			out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+			if err != nil {
 				return badSource
+			}
+			_, err = out.Write(data)
+			if closeErr := out.Close(); err != nil || closeErr != nil {
+				return badSource
+			}
+			if files != nil {
+				files[p] = true
 			}
 		default:
 			return badSource
@@ -193,12 +205,18 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	if err != nil || len(parsed.Decls) != 1 || fs.PositionFor(parsed.End(), false).Offset != len(wrapper) {
 		return nil, badEdit
 	}
-	start := set.PositionFor(target.Pos(), false).Offset
-	end := set.PositionFor(target.End(), false).Offset
-	brace := set.PositionFor(target.Body.Lbrace, false).Offset - start
-	code, err := format.Source([]byte(string(src[start:start+brace]) + "{\n" + body + "\n}"))
-	old, _ := format.Source([]byte(string(src[start:start+brace]) + "{\n" + strings.TrimSpace(string(src[start+brace+1:end-1])) + "\n}"))
-	if err != nil || bytes.Equal(code, old) {
+	start := set.PositionFor(target.Body.Lbrace, false).Offset
+	end := set.PositionFor(target.Body.Rbrace, false).Offset + 1
+	formatBody := func(stmts string) ([]byte, error) {
+		code, err := format.Source([]byte("func f(){\n" + strings.TrimSpace(stmts) + "\n}"))
+		if err != nil {
+			return nil, err
+		}
+		return code[bytes.IndexByte(code, '{'):], nil
+	}
+	code, err := formatBody(body)
+	old, oldErr := formatBody(string(src[start+1 : end-1]))
+	if err != nil || oldErr != nil || bytes.Equal(old, code) {
 		return nil, badEdit
 	}
 	return bytes.Join([][]byte{src[:start], code, src[end:]}, nil), nil
