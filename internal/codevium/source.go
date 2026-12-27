@@ -221,3 +221,27 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	}
 	return bytes.Join([][]byte{src[:start], code, src[end:]}, nil), nil
 }
+
+// Preserve the client's private input boundary when pinning the assignment.
+func readWork(path string) ([]byte, error) {
+	invalid := errors.New("expected a private Codevium work file")
+	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, invalid
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 {
+		return nil, invalid
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || stat.Uid != uint32(os.Geteuid()) {
+		return nil, invalid
+	}
+	const limit = 64 << 10
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || len(data) > limit {
+		return nil, invalid
+	}
+	return data, nil
+}

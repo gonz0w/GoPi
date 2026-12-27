@@ -48,6 +48,7 @@ At least one named test must pass. Empty or truncated test evidence blocks the p
 A failed test with a source location permits one repair on a fresh copy.
 Only the previous answer and the diagnostic location follow the original prompt.
 The target and declared reads must match regular files by exact spelling within the grant.
+Use a regular work file owned by your account with mode `0600` and size at most 64 KiB.
 Forge pins a private copy of the work file and checks for changes before advice or submission.
 On cancellation Forge asks Docker to remove the check container. If Docker is unavailable, verify cleanup before retrying.
 The local client claims during submission. The total command budget is five minutes or the grant deadline, whichever comes first.

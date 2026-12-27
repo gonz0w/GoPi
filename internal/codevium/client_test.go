@@ -78,7 +78,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -108,6 +108,20 @@ func TestPublicationBoundary(t *testing.T) {
 			work := filepath.Join(state, "work.json")
 			raw, _ := json.Marshal(map[string]string{"baseline": s.Baseline, "tree": tree})
 			write(work, raw, 0600)
+			switch mode {
+			case "public work":
+				if err := os.Chmod(work, 0644); err != nil {
+					t.Fatal(err)
+				}
+			case "link work":
+				link := filepath.Join(state, "link")
+				if err := os.Symlink(work, link); err != nil {
+					t.Fatal(err)
+				}
+				work = link
+			case "large work":
+				write(work, append(raw, bytes.Repeat([]byte(" "), 65536)...), 0600)
+			}
 			bin, err := os.Executable()
 			if err != nil {
 				t.Fatal(err)
@@ -166,7 +180,7 @@ func TestPublicationBoundary(t *testing.T) {
 			if got, readErr := os.ReadFile(filepath.Join(base, "x.go")); readErr != nil || !bytes.Equal(got, original) {
 				t.Fatal("baseline modified")
 			}
-			if checked != (mode != "alias" && mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
+			if checked != (mode != "public work" && mode != "large work" && mode != "link work" && mode != "alias" && mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
 				t.Fatal("unexpected check dispatch")
 			}
 			if mode == "repair limit" {

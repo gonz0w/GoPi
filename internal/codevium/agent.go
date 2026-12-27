@@ -80,6 +80,9 @@ func checkGo(ctx context.Context, dir string) error {
 		Timeout: 90 * time.Second, CPU: 2, MemoryMB: 2048, MaxOutputBytes: 1 << 20,
 	})
 	if err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return errors.New("isolated Go check interrupted, verify Docker cleanup before retrying")
+		}
 		return errors.New("isolated Go check failed or unavailable")
 	}
 	return testResult(result)
@@ -96,13 +99,16 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		return empty, badSource
 	}
 	original := w.client.work
-	raw, err := os.ReadFile(original)
+	raw, err := readWork(original)
 	w.client.work = filepath.Join(tmp, "work.json")
-	if err != nil || os.WriteFile(w.client.work, raw, 0600) != nil {
-		return empty, badSource
+	if err != nil {
+		return empty, err
+	}
+	if os.WriteFile(w.client.work, raw, 0600) != nil {
+		return empty, errors.New("cannot pin Codevium work file")
 	}
 	unchanged := func() bool {
-		current, err := os.ReadFile(original)
+		current, err := readWork(original)
 		return err == nil && bytes.Equal(current, raw)
 	}
 	s, err := w.client.inspect(ctx)
