@@ -23,7 +23,7 @@ native build dependencies are also required:
   sudo apt-get update
   sudo apt-get install --no-install-recommends -y \
     gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
-    libgles2-mesa-dev libegl1-mesa-dev libffi-dev
+    libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev
   ```
 
 If you only need the headless CLI and cannot install GUI dependencies, use
