@@ -106,6 +106,25 @@ func (c localClient) inspect(ctx context.Context) (Status, error) {
 	return s, nil
 }
 
+// Claim has no publication side effect. Only a verified reply permits the
+// separate propose command, which rechecks ownership with Codevium.
+func (c localClient) claim(ctx context.Context, s Status) (string, error) {
+	var lease struct {
+		Receipt  string `json:"receipt"`
+		Task     string `json:"task"`
+		Baseline string `json:"baseline"`
+		Version  int    `json:"version"`
+		Epoch    int    `json:"owner_epoch"`
+		Until    int64  `json:"lease_until_unix"`
+	}
+	if err := c.call(ctx, "claim", &lease); err != nil || !id.MatchString(lease.Receipt) ||
+		lease.Task != s.Task.ID || lease.Baseline != s.Baseline || lease.Version != s.Task.Version+1 ||
+		lease.Epoch != s.Task.Epoch+1 || lease.Until <= time.Now().Unix() {
+		return "", errors.New("claim unconfirmed. Forge publication not attempted. Inspect task status and original requests before further action")
+	}
+	return lease.Receipt, nil
+}
+
 type proposal struct {
 	Revision string `json:"revision"`
 	Task     string `json:"task"`

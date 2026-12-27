@@ -208,8 +208,15 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if err != nil || !reflect.DeepEqual(current, s) || !unchanged() || !current.allowed(w.client.agent, a.file) || ctx.Err() != nil {
 		return empty, errors.New("assignment changed before publication")
 	}
+	receipt, err := w.client.claim(ctx, current)
+	if err != nil {
+		return empty, err
+	}
+	if ctx.Err() != nil || !unchanged() || !current.allowed(w.client.agent, a.file) {
+		return empty, fmt.Errorf("claim confirmed (claim receipt %s): publication not attempted by Forge after work or deadline changed", receipt)
+	}
 	var reply struct{ Revision string }
-	if err = w.client.call(ctx, "propose", &reply, "--source", candidate, "--baseline", base, "--intent", a.intent, "--reads", a.reads); err != nil {
+	if err = w.client.call(ctx, "propose", &reply, "--resume-claim", receipt, "--source", candidate, "--baseline", base, "--intent", a.intent, "--reads", a.reads); err != nil {
 		return empty, err
 	}
 	if !revision.MatchString(reply.Revision) {
