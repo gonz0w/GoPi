@@ -418,3 +418,27 @@ func streamEvents(t *testing.T, body string) []model.ModelEvent {
 	}
 	return events
 }
+
+func TestStreamUsagePresence(t *testing.T) {
+	for _, tc := range []struct {
+		body                  string
+		input, output, cached model.TokenSource
+		count                 int
+	}{
+		{`"usage":{}`, 0, 0, 0, 0},
+		{`"usage":{"prompt_tokens":0,"prompt_tokens_details":{"cached_tokens":0}}`, model.TokenUsage, 0, model.TokenUsage, 0},
+		{`"usage":{"completion_tokens":4},"mtplx_stats":{"cached_tokens":8}`, 0, model.TokenUsage, model.TokenProviderStats, 8},
+		{`"usage":{"prompt_tokens_details":{"cached_tokens":0}},"mtplx_stats":{"cached_tokens":10}`, 0, 0, model.TokenUsage, 0},
+		{`"mtplx_stats":{"prompt_tokens":0,"completion_tokens":0,"cached_tokens":0}`, model.TokenProviderStats, model.TokenProviderStats, model.TokenProviderStats, 0},
+		{`"mtplx_stats":{"cached_tokens":-1,"completion_tokens":2.3}`, 0, 0, 0, 0},
+	} {
+		events := streamEvents(t, "data: {"+tc.body+"}\n\ndata: [DONE]\n\n")
+		if len(events) != 2 || events[0].Type != model.UsageEvent || events[1].Type != model.CompletedEvent {
+			t.Fatal("stream events changed")
+		}
+		u := events[0].Usage
+		if u.InputSource != tc.input || u.OutputSource != tc.output || u.CachedSource != tc.cached || u.CachedInputTokens != tc.count {
+			t.Fatalf("%s: %+v", tc.body, u)
+		}
+	}
+}

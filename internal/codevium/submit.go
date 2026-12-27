@@ -64,7 +64,7 @@ func (w worker) editOthers(ctx context.Context, a assignment, s Status, files ma
 		if err != nil {
 			return badSource
 		}
-		if _, err := functionContext(src, t.name, t.file); err != nil {
+		if _, err := timedContext(ctx, src, t.name, t.file); err != nil {
 			return err
 		}
 	}
@@ -74,7 +74,7 @@ func (w worker) editOthers(ctx context.Context, a assignment, s Status, files ma
 		if err != nil {
 			return badSource
 		}
-		fragment, err := functionContext(src, t.name, t.file)
+		fragment, err := timedContext(ctx, src, t.name, t.file)
 		if err != nil {
 			return err
 		}
@@ -92,6 +92,7 @@ func (w worker) editOthers(ctx context.Context, a assignment, s Status, files ma
 		if os.WriteFile(path, edited, 0644) != nil {
 			return badSource
 		}
+		nextAttempt(ctx, "initial")
 	}
 	return nil
 }

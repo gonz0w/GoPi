@@ -1,0 +1,121 @@
+package codevium
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"time"
+
+	"forge/internal/model"
+)
+
+// A report belongs to one serial worker invocation. Never copy provider maps,
+// command arguments, identifiers, diagnostics or model text into it.
+type report struct {
+	SchemaVersion int        `json:"schema_version"`
+	Attempts      []*attempt `json:"attempts"`
+	ProposalUS    int64      `json:"proposal_us"`
+	AcceptanceUS  *int64     `json:"acceptance_us"`
+	Outcome       string     `json:"outcome"`
+	start         time.Time
+}
+type attempt struct {
+	Kind         string       `json:"kind"`
+	ContextUS    int64        `json:"context_us"`
+	FirstTokenUS *int64       `json:"first_token_us"`
+	GenerationUS *int64       `json:"generation_us"`
+	SandboxUS    *int64       `json:"sandbox_us"`
+	ClientUS     int64        `json:"client_us"`
+	TotalUS      int64        `json:"total_us"`
+	Stream       string       `json:"stream"`
+	Input        *observation `json:"input_tokens"`
+	Cached       *observation `json:"cached_input_tokens"`
+	Output       *observation `json:"output_tokens"`
+	start        time.Time
+}
+type observation struct {
+	Tokens int    `json:"tokens"`
+	Source string `json:"source"`
+}
+type reportKey struct{}
+
+func startReport(ctx context.Context) (context.Context, *report) {
+	r := &report{SchemaVersion: 1, start: time.Now()}
+	ctx = context.WithValue(ctx, reportKey{}, r)
+	nextAttempt(ctx, "initial")
+	return ctx, r
+}
+func nextAttempt(ctx context.Context, kind string) {
+	r, _ := ctx.Value(reportKey{}).(*report)
+	if r == nil {
+		return
+	}
+	now := time.Now()
+	if a := currentAttempt(ctx); a != nil {
+		a.TotalUS = now.Sub(a.start).Microseconds()
+	}
+	r.Attempts = append(r.Attempts, &attempt{Kind: kind, Stream: "not_started", start: now})
+}
+func currentAttempt(ctx context.Context) *attempt {
+	r, _ := ctx.Value(reportKey{}).(*report)
+	if r == nil || len(r.Attempts) == 0 {
+		return nil
+	}
+	return r.Attempts[len(r.Attempts)-1]
+}
+func (r *report) finish(ctx context.Context, err error) {
+	a := r.Attempts[len(r.Attempts)-1]
+	now := time.Now()
+	a.TotalUS = now.Sub(a.start).Microseconds()
+	r.ProposalUS = now.Sub(r.start).Microseconds()
+	r.Outcome = "proposal"
+	if err != nil {
+		r.Outcome = "unconfirmed"
+	}
+	if ctx.Err() != nil && err != nil {
+		r.Outcome = "interrupted"
+	}
+}
+
+// Metrics are best effort. A failed diagnostic write cannot change publication.
+func measure(ctx context.Context, enabled bool, out io.Writer, run func(context.Context) (proposal, error)) (proposal, error) {
+	if !enabled {
+		return run(ctx)
+	}
+	ctx, r := startReport(ctx)
+	p, err := run(ctx)
+	r.finish(ctx, err)
+	_ = json.NewEncoder(out).Encode(r)
+	return p, err
+}
+
+func observe(dst **observation, value int, source model.TokenSource) {
+	if value < 0 {
+		return
+	}
+	switch source {
+	case model.TokenUsage:
+		*dst = &observation{value, "usage"}
+	case model.TokenProviderStats:
+		if *dst == nil || (*dst).Source != "usage" {
+			*dst = &observation{value, "provider_stats"}
+		}
+	}
+}
+
+func (a *attempt) usage(u *model.Usage) {
+	if u == nil {
+		return
+	}
+	observe(&a.Input, u.InputTokens, u.InputSource)
+	observe(&a.Cached, u.CachedInputTokens, u.CachedSource)
+	observe(&a.Output, u.OutputTokens, u.OutputSource)
+}
+
+func timedContext(ctx context.Context, src []byte, name, file string) (string, error) {
+	if a := currentAttempt(ctx); a != nil {
+		start := time.Now()
+		defer func() { a.ContextUS += time.Since(start).Microseconds() }()
+	}
+	return functionContext(src, name, file)
+}

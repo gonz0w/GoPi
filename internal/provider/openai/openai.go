@@ -216,10 +216,10 @@ type sseChunk struct {
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
+		PromptTokens     *int `json:"prompt_tokens"`
+		CompletionTokens *int `json:"completion_tokens"`
 		PromptDetails    struct {
-			CachedTokens int `json:"cached_tokens"`
+			CachedTokens *int `json:"cached_tokens"`
 		} `json:"prompt_tokens_details"`
 	} `json:"usage"`
 	MTPLXStats map[string]any `json:"mtplx_stats"`
@@ -312,15 +312,13 @@ func parseSSE(ctx context.Context, r io.Reader, ch chan<- model.ModelEvent) {
 		}
 		if chunk.Usage != nil || len(chunk.MTPLXStats) > 0 {
 			usage := &model.Usage{ProviderStats: chunk.MTPLXStats}
+			var input, output, cached *int
 			if chunk.Usage != nil {
-				usage.InputTokens = chunk.Usage.PromptTokens
-				usage.OutputTokens = chunk.Usage.CompletionTokens
-				usage.CachedInputTokens = chunk.Usage.PromptDetails.CachedTokens
-			} else {
-				usage.InputTokens = intStat(chunk.MTPLXStats, "prompt_tokens")
-				usage.OutputTokens = intStat(chunk.MTPLXStats, "completion_tokens")
-				usage.CachedInputTokens = intStat(chunk.MTPLXStats, "cached_tokens")
+				input, output, cached = chunk.Usage.PromptTokens, chunk.Usage.CompletionTokens, chunk.Usage.PromptDetails.CachedTokens
 			}
+			usage.InputTokens, usage.InputSource = observedTokens(input, chunk.MTPLXStats, "prompt_tokens")
+			usage.OutputTokens, usage.OutputSource = observedTokens(output, chunk.MTPLXStats, "completion_tokens")
+			usage.CachedInputTokens, usage.CachedSource = observedTokens(cached, chunk.MTPLXStats, "cached_tokens")
 			emit(model.ModelEvent{Type: model.UsageEvent, Usage: usage})
 		}
 		if len(chunk.Choices) == 0 {
@@ -372,18 +370,15 @@ func parseSSE(ctx context.Context, r io.Reader, ch chan<- model.ModelEvent) {
 	emit(model.ModelEvent{Type: model.ErrorEvent, Error: ferr.Provider("stream", "stream ended before a completion marker or finish reason")})
 }
 
-func intStat(stats map[string]any, key string) int {
-	switch value := stats[key].(type) {
-	case float64:
-		return int(value)
-	case int:
-		return value
-	case json.Number:
-		n, _ := value.Int64()
-		return int(n)
-	default:
-		return 0
+func observedTokens(counter *int, stats map[string]any, key string) (int, model.TokenSource) {
+	if counter != nil && *counter >= 0 {
+		return *counter, model.TokenUsage
 	}
+	// JSON numbers in provider extensions decode as float64.
+	if n, ok := stats[key].(float64); ok && n >= 0 && float64(int(n)) == n {
+		return int(n), model.TokenProviderStats
+	}
+	return 0, model.TokenUnknown
 }
 
 func (c *Client) CountAnthropicTokens(ctx context.Context, request model.Request, headers map[string]string) (int, error) {
