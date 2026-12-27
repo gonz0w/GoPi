@@ -298,6 +298,11 @@ Only a matching, live claim reply permits publication through `--resume-claim`.
 Once publication starts, an ambiguous result stays unresolved until the original publication receipt verifies.
 A proposal never constitutes acceptance.
 
+The CLI `codevium verify` command and native `/codevium-verify` form require the installed local verifier.
+The client checks the signed acceptance, artifact, source and exact proposal set.
+Forge checks the project, revision, receipt and returned identities before showing the result.
+A failed check yields no acceptance record. This read needs no Forge lifecycle database.
+
 A local proposal requires at least one passing named Go test and complete output.
 A failed check with a source location permits one local repair.
 Forge follows up to two same-file call edges for helper context within 16 KiB.

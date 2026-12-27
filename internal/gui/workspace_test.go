@@ -33,7 +33,7 @@ func TestWorkspaceFormPrivateAndCancellable(t *testing.T) {
 }
 
 func TestWorkspaceFormLengths(t *testing.T) {
-	for _, command := range []string{"/codevium", "/codevium-submit"} {
+	for _, command := range []string{"/codevium", "/codevium-submit", "/codevium-verify"} {
 		a := &App{rt: &forgeruntime.Runtime{Cfg: &config.Config{}}}
 		if !a.command(command) {
 			t.Fatal(command)

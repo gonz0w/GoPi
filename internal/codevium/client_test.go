@@ -29,6 +29,17 @@ func TestMain(m *testing.M) {
 		}
 		return os.Args[i+1]
 	}
+	if os.Args[2] == "verify-acceptance" {
+		if arg("--source") == "" || arg("--expect-members") == "" || arg("--receipt") == "" || arg("--revision") == "" || arg("--work") == filepath.Join(arg("--state"), "work") {
+			os.Exit(2)
+		}
+		data, err := os.ReadFile("verified")
+		if err != nil {
+			os.Exit(2)
+		}
+		os.Stdout.Write(data)
+		os.Exit(0)
+	}
 	if os.Args[2] == "checkout" {
 		fakeCheckout(arg)
 		os.Exit(0)
