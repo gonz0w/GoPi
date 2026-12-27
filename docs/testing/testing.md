@@ -245,3 +245,20 @@ The `test` job has a 25-minute timeout. `security` has a 10-minute timeout. The
 workflow has no macOS runner or coverage step.
 The blocking configuration does not by itself prove a successful hosted scan.
 Release evidence must identify a successful run for the exact commit.
+
+## Codevium compiler repair
+
+Run `go test ./internal/codevium` for the captured Go event cases.
+The fixture uses the pinned Go 1.26.12 image with synthetic packages.
+One package fails to compile, one test fails and one package passes.
+The fixture omits timestamps and elapsed times.
+
+For a live check, start Docker and use the pinned image from `internal/codevium/agent.go`.
+
+```sh
+FORGE_TEST_CODEVIUM_DOCKER=1 go test -count=1 ./internal/codevium -run TestCompilerRepair
+```
+
+The test uses a model double and client double.
+The first answer refers to an undefined identifier.
+The next answer must pass on a fresh copy before the simulated publication.

@@ -306,7 +306,10 @@ Forge checks the project, revision, receipt and returned identities before showi
 A failed check yields no acceptance record. This read needs no Forge lifecycle database.
 
 A local proposal requires at least one passing named Go test and complete output.
-A failed check with a source location permits one local repair.
+A failed build or named test permits one local repair only with a single unambiguous location.
+Forge matches compiler output to the failed build and test output to the failed test and package.
+The path must exist in the candidate, fall within the grant and identify a valid line.
+Incomplete or conflicting results block repair and publication.
 Forge follows up to two same-file call edges for helper context within 16 KiB.
 The original intent and snippet stay fixed. Only the previous answer and failure location follow.
 Additional declared reads must remain inside the current task grant.

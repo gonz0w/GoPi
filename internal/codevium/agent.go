@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"strings"
 	"time"
 
@@ -32,47 +31,6 @@ type worker struct {
 }
 
 const goImage = "golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe"
-
-type failedTest struct{ location string }
-
-func (f failedTest) Error() string { return "isolated Go test failed at " + f.location }
-
-var sourceLine = regexp.MustCompile(`(?m)^[ \t]*(?:\./)?([a-zA-Z0-9_./-]{1,255}\.go):([1-9][0-9]{0,7}):`)
-
-func witness(output string) string {
-	match := sourceLine.FindStringSubmatch(output)
-	if match == nil || !fs.ValidPath(match[1]) {
-		return ""
-	}
-	return match[1] + ":" + match[2]
-}
-
-func testResult(result sandbox.ExecutionResult) error {
-	if result.StdoutTruncated || result.StderrTruncated {
-		return errors.New("incomplete check output")
-	}
-	ran := false
-	location := ""
-	for _, line := range strings.Split(result.Stdout, "\n") {
-		var event struct{ Action, Test, Output string }
-		if json.Unmarshal([]byte(line), &event) != nil {
-			continue
-		}
-		if event.Action == "pass" && event.Test != "" {
-			ran = true
-		}
-		if event.Action == "output" && location == "" {
-			location = witness(event.Output)
-		}
-	}
-	if result.ExitCode == 0 && ran {
-		return nil
-	}
-	if result.ExitCode == 1 && location != "" {
-		return failedTest{location}
-	}
-	return errors.New("isolated check failed, incomplete or no passing tests")
-}
 
 func checkGo(ctx context.Context, dir string) error {
 	box := sandbox.NewContainer("codevium", config.Sandbox{Image: goImage}, dir)
@@ -169,7 +127,10 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	}
 	var repair []model.Message
 	for attempt := 0; ; attempt++ {
-		if w.client.selection != nil && !w.stillReady(ctx, s, unchanged) {
+		if ctx.Err() != nil {
+			return empty, ctx.Err()
+		}
+		if (attempt > 0 || w.client.selection != nil) && !w.stillReady(ctx, s, unchanged) {
 			return empty, denied
 		}
 		body, err := fill(ctx, w.model, a.intent, fragment, repair...)
@@ -195,14 +156,12 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		if attempt >= 2 || !errors.As(err, &failure) || (attempt == 1 && w.advice == nil) {
 			return empty, err
 		}
-		if w.client.selection != nil {
-			file, _, ok := strings.Cut(failure.location, ":")
-			if !ok || file != a.file {
-				return empty, err
-			}
+		location := failure.allowedLocation(candidate, files, s, a.file, w.client.selection != nil)
+		if location == "" {
+			return empty, err
 		}
 		// Keep the original prefix and send no test-controlled diagnostic text.
-		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + failure.location + ". Correct the body. Return only Go statements."}}
+		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + location + ". Correct the body. Return only Go statements."}}
 		if attempt == 1 {
 			current, err := w.client.inspect(ctx)
 			if err != nil || !reflect.DeepEqual(s, current) || !unchanged() || !current.allowed(w.client.role(), a.file) {
