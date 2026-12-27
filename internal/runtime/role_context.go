@@ -11,6 +11,7 @@ import (
 	"forge/internal/graph"
 	"forge/internal/planning"
 	"forge/internal/specloop"
+	"forge/internal/tool/lifecycle"
 )
 
 // Keep each card on its own line for exact token fitting.
@@ -140,16 +141,18 @@ func (p *rolePack) verify(ctx context.Context, svc planning.API, a planning.Next
 		return
 	}
 	request, ok := graph.AgentOutputFromContext(ctx)
-	var report struct {
-		Pass     bool                `json:"all_pass"`
-		Ran      bool                `json:"all_ran"`
-		Skipped  bool                `json:"skipped"`
-		Evidence []planning.Evidence `json:"evidence"`
-	}
-	if !ok || len(request.CheckReport) == 0 || json.Unmarshal(request.CheckReport, &report) != nil {
+	var report lifecycle.CheckReport
+	if !ok || len(request.CheckReport) == 0 || json.Unmarshal(request.CheckReport, &report) != nil || !report.Matches(a) || report.Evidence == nil {
 		return
 	}
-	data, _ := json.Marshal(map[string]any{"check_report": map[string]bool{"all_pass": report.Pass, "all_ran": report.Ran, "skipped": report.Skipped}, "task": a.TaskID, "milestone": a.MilestoneID})
+	if report.Skipped {
+		if report.AllRan || report.AllPass || len(report.Evidence) > 0 {
+			return
+		}
+	} else if !report.AllRan || !report.AllPass || len(report.Evidence) == 0 {
+		return
+	}
+	data, _ := json.Marshal(map[string]any{"check_report": map[string]bool{"all_pass": report.AllPass, "all_ran": report.AllRan, "skipped": report.Skipped}, "task": a.TaskID, "milestone": a.MilestoneID})
 	if !p.add(string(data)) {
 		return
 	}

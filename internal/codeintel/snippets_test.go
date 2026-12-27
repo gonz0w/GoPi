@@ -33,6 +33,23 @@ func TestWholeCardsAndPolicy(t *testing.T) {
 			t.Fatal("sensitive or invalid source returned", ref.Name, err)
 		}
 	}
+	path := filepath.Join(root, "main.go")
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"deleted", "symlink"} {
+		if kind == "symlink" {
+			if err := os.WriteFile(filepath.Join(root, "other.go"), []byte(src), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink("other.go", path); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got, err := l.Materialize(ctx, []Symbol{{File: "main.go", Name: "Target"}}, 400); err != nil || len(got) > 0 {
+			t.Fatal(kind, got, err)
+		}
+	}
 	l.Allow = nil
 	if got, err := l.Locate(ctx, "Target", 400); err != nil || len(got) != 0 {
 		t.Fatal("missing policy permitted", err)

@@ -88,8 +88,13 @@ func TestRoleContextThroughSettlement(t *testing.T) {
 				t.Fatalf("unexpected %s: %s", bad, got)
 			}
 		}
-		write("main.go", strings.Replace(source, "return first()", "return 42", 1))
-		if err := rt.Intel.MarkDirty("main.go"); err != nil {
+		path := filepath.Join(root, "main.go")
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write("main.go", strings.Replace(source, "return first()", "return 42     ", 1))
+		if err := os.Chtimes(path, info.ModTime(), info.ModTime()); err != nil {
 			t.Fatal(err)
 		}
 		write("new.go", "package p\nfunc Added()int{return 1212}\n")
@@ -103,7 +108,12 @@ func TestRoleContextThroughSettlement(t *testing.T) {
 	if got := freeze(ctx, "verifier"); got != "" {
 		t.Fatalf("no report: %s", got)
 	}
-	report := json.RawMessage(`{"all_pass":true,"all_ran":true,"evidence":[{"content":"unit exit 0\nPRIVATE_OUTPUT"}]}`)
+	for _, invalid := range []string{"null", "{}", `{"task_id":"other","all_pass":true,"all_ran":true,"skipped":false,"evidence":[]}`} {
+		if got := freeze(graph.WithAgentOutput(ctx, graph.AgentOutputRequest{CheckReport: json.RawMessage(invalid)}), "verifier"); got != "" {
+			t.Error("accepted invalid report", invalid)
+		}
+	}
+	report := json.RawMessage(`{"task_id":"` + claim.Task.ID + `","all_pass":true,"all_ran":true,"skipped":false,"evidence":[{"content":"unit exit 0\nPRIVATE_OUTPUT"}]}`)
 	got := freeze(graph.WithAgentOutput(ctx, graph.AgentOutputRequest{CheckReport: report}), "verifier")
 	if !strings.Contains(got, "unit exit 0") || !strings.Contains(got, "return 1212") || !strings.Contains(got, "return 42") || strings.Contains(got, "PRIVATE_OUTPUT") || strings.Contains(got, "445566") || strings.Contains(got, "private.go") {
 		t.Fatal(got)

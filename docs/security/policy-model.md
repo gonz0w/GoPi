@@ -59,7 +59,9 @@ depend on an agent-name prefix.
 Prime Directive verification authority is read-only with respect to product
 files. The stock verifier exposes no model tools. It receives a bounded
 check summary and current snippets for the claim. Go checks the role's read
-policy for each source path. The graph runs checks and records verdicts.
+policy for each source path. It rereads bounded regular files inside the workspace
+and skips missing files and symlinks. It withholds verifier context when the report
+does not match the current task or milestone. The graph runs checks and records verdicts.
 The verifier has no product write permission.
 
 The stock executor can write, patch, format and diagnose files.

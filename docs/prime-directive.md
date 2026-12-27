@@ -112,6 +112,8 @@ The executor has no shell or navigation tools. The harness runs the named checks
 
 Successful settlement records selected file and symbol references as `snippet` evidence.
 Full writes can add references for new declarations.
+The graph binds each check report to the authorized `task_id` or `milestone_id`, even when it skips checks.
+If the target changes, rerun verification. A report for another target cannot support a pass.
 The verifier gets a check summary and current source for those references within the read policy.
 The summary includes status, check names, exit codes and evidence digests. It omits raw command output.
 A missing or ambiguous declaration can leave a gap. The verifier must block if the evidence is insufficient.

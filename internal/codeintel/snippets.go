@@ -1,18 +1,23 @@
 package codeintel
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
+	"os"
 	"regexp"
 	"sort"
 	"strings"
+	"syscall"
 	"unicode/utf8"
 
 	"forge/internal/event"
+	"forge/internal/fsx"
 	treesitter "github.com/tree-sitter/go-tree-sitter"
 )
 
@@ -145,9 +150,11 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 	if c == nil || c.index == nil || l.Allow == nil || budget <= 0 {
 		return nil, nil
 	}
-	if err := c.index.ensureFresh(ctx, c, c.runner); err != nil {
+	root, err := os.OpenRoot(c.workspace)
+	if err != nil {
 		return nil, err
 	}
+	defer root.Close()
 	type document struct {
 		src    []byte
 		parsed parsedFile
@@ -167,7 +174,7 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 				continue
 			}
 			var lang string
-			if err := c.index.db.QueryRowContext(ctx, "SELECT language,content FROM files WHERE path=?", ref.File).Scan(&lang, &doc.src); err != nil {
+			if err := c.index.db.QueryRowContext(ctx, "SELECT language FROM files WHERE path=?", ref.File).Scan(&lang); err != nil {
 				if errors.Is(err, sql.ErrNoRows) {
 					continue
 				}
@@ -176,7 +183,11 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 			if grammarFor(lang, ref.File) == nil {
 				continue
 			}
-			var err error
+			docs[ref.File] = document{}
+			doc.src = currentSource(root, ref.File, int64(c.index.maxFileBytes))
+			if len(doc.src) == 0 {
+				continue
+			}
 			doc.parsed, err = parseTreeSitter(ctx, lang, ref.File, doc.src)
 			if err != nil {
 				return nil, err
@@ -224,4 +235,25 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 		}
 	}
 	return cards, nil
+}
+
+// Read once per selected file. Index metadata may survive a same-size edit.
+func currentSource(root *os.Root, path string, limit int64) []byte {
+	if _, err := fsx.AbsJoin(root.Name(), path); err != nil {
+		return nil
+	}
+	f, err := root.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() > limit {
+		return nil
+	}
+	src, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil || int64(len(src)) != info.Size() || !utf8.Valid(src) || bytes.IndexByte(src, 0) >= 0 {
+		return nil
+	}
+	return src
 }
