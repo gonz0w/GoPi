@@ -271,6 +271,34 @@ Produce and verify reject conflicting definitions for the same check name.
 Only identical command arguments and host lists can share a name.
 Trusted catalog layer selection precedes this rule.
 
+## Tool discovery and setup
+
+`forge [--workspace DIR] tools`, GUI `/tools` and `/setup` share an offline
+inventory. A detected stack matches project markers, file types or keywords.
+A tool can be missing from PATH, untrusted (including workspace binaries and
+unverifiable Go builds), incompatible with a required version, or available.
+Enabled identifies an available Go command selected for formatting or diagnostics.
+Installing gopls alone does not start a language server.
+
+Forge reads Go build metadata without executing the tools. Go and gofmt require
+Go 1.26.12 or newer. The embedded Go recipe pins gopls v0.21.1, staticcheck
+v0.8.1, gosec v2.29.0 and govulncheck v1.1.4. The last pin matches CI and
+release checks. Other versions require manual review. Bundled Go diagnostics
+disable module downloads and toolchain switching. Node checks use installed
+commands directly.
+
+Only missing pinned Go tools can offer an install. Setup ranks available
+managers by preference, platform and project markers, then by ID. A marker
+alone cannot select a manager. Installation requires a compatible Go binary
+under a supported system prefix and is unavailable with `GOPROXY=off`.
+Other stacks support discovery only.
+
+GUI `/setup` defaults to cancel. After approval Forge checks the plan again,
+runs the displayed arguments without a shell or elevation, then checks PATH
+and the approved version. It adds missing language entries to
+`.forge/codeintel.yaml` only after verification. Configuration failure is
+reported separately. Existing project command trust rules still apply.
+
 ## Codevium local adapter
 
 The [CLI commands](docs/guides/codevium.md) run before workspace configuration or session startup.

@@ -142,11 +142,15 @@ selected configured server; per-remote-tool policy is not implemented.
 
 ## Other Executable Configuration
 
-Provider authentication of type `command`, setup installation commands, and
-background hooks execute outside the model tool policy path. Hooks triggered by
-model writes reuse that tool call's command policy and sandbox. Built-in hooks
-have fixed run names; custom hook `run` values do not execute arbitrary text,
-but provider and setup command fields do.
+Provider authentication of type `command` and background hooks run outside
+model tool policy. Provider commands can run arbitrary text. Hooks triggered by
+model writes reuse that call's command policy and sandbox. Built-in hooks have
+fixed run names. Custom hook `run` values cannot run arbitrary text.
+
+Only the operator can approve an install through the GUI. Setup checks the
+embedded plan again and invokes the resolved Go manager directly outside the
+workspace. This operation uses the operator's host permissions and can download
+packages. Local recipes cannot supply commands or change the approved versions.
 
 Project `.forge/codeintel.yaml` executable settings are disabled by default.
 They load only when `security.trust_project_commands: true` is explicitly set.

@@ -88,7 +88,7 @@ Both entrypoints call `config.Load`, `logging.Configure`, and `runtime.New`. Kee
 | `internal/theme` | Embedded and overlay theme catalog with validation and source diagnostics. | `theme.go`, `load.go`, `validate.go` | `load_test.go` |
 | `internal/layout` | Package name `uilayout`; embedded and overlay Gio layout trees with validation and diagnostics. | `layout.go`, `load.go`, `validate.go` | `load_test.go` |
 | `internal/help` | Embedded, user, workspace, and pack help-topic catalog. | `help.go` | No package-local test. |
-| `internal/setup` | Setup manager/recipe YAML catalog, workspace scanning, and installation commands through an injected runner. | `spec.go`, `load.go`, `scan.go`, `install.go` | `scan_test.go`, `install_test.go` |
+| `internal/setup` | Setup manager/recipe YAML catalog, workspace scanning, and installation commands through an injected runner. | `spec.go`, `load.go`, `scan.go`, `inventory.go`, `install.go` | `scan_test.go`, `install_test.go` |
 | `internal/uiyaml` | Shared YAML diagnostics and layered status-bar model/validation. | `diagnostic.go`, `statusbar.go` | `statusbar_test.go` |
 | `internal/logging` | Configures structured text/JSON logging, destinations, source/timestamps, and key redaction. | `logging.go` | `logging_test.go` |
 | `internal/eval` | Provider-neutral evaluation result, comparison, and workflow scoring helpers. | `eval.go`, `workflow.go`, `compare.go` | `eval_test.go`, `workflow_test.go`, `compare_test.go`; corpus/fixtures live under `eval/` |
@@ -136,7 +136,7 @@ Runtime event persistence is asynchronous but reliable within process shutdown: 
 | Pack | Installed `~/.forge/packs/<id>/`; repository `packs/<id>/` is stock source | `internal/pack/spec.go`, `load.go`, `install.go` | `docs/packs/specification.md`, `docs/schemas/pack-v1.schema.yaml`, `internal/pack/*_test.go` |
 | Theme/layout/help/status bar | Embedded `bundled/` plus user/workspace paths documented in file locations | `internal/theme`, `internal/layout`, `internal/help`, `internal/uiyaml` | Matching schema under `docs/schemas/`; loader/GUI reload tests |
 | Code-intelligence language/hook | `internal/codeintel/bundled/default.yaml`, `~/.forge/codeintel.yaml`, trusted `.forge/codeintel.yaml`, and hooks files | `internal/codeintel/load.go`, `internal/hooks/hooks.go` | `docs/schemas/codeintel-v1.schema.yaml`, `hooks-v1.schema.yaml`, `docs/code-intelligence.md` |
-| Setup manager/recipe | Pack setup content, `~/.forge/setup`, `.forge/setup` | `internal/setup/spec.go`, `load.go` | `docs/schemas/setup-recipe-v1.schema.yaml`, setup tests |
+| Setup manager/recipe | Embedded `packs/setup` plus discovery hints in `~/.forge/setup/recipes` and `.forge/setup/recipes` | `internal/setup/spec.go`, `load.go` | `docs/schemas/setup-recipe-v1.schema.yaml`, setup tests |
 
 Workspace provider plugins cannot override an existing provider or use command authentication; user-level provider overlays can. Project code-intelligence command configuration is ignored unless `security.trust_project_commands` was enabled by user config.
 

@@ -168,3 +168,19 @@ func TestConfiguredOutlinePropagatesRunnerErrorWithoutHostFallback(t *testing.T)
 		t.Fatalf("calls=%+v err=%v", runner.calls, err)
 	}
 }
+
+func TestBundledChecksDoNotAcquirePackages(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	r := &fakeRunner{}
+	c := LoadTrustedWithRunner(t.TempDir(), false, r)
+	_, _, _ = c.Diagnose(t.Context(), "sample.go")
+	if len(r.calls) != 1 || r.calls[0].options.Env["GOPROXY"] != "off" || r.calls[0].options.Env["GOTOOLCHAIN"] != "local" {
+		t.Fatal("online Go check")
+	}
+	for _, file := range []string{"sample.ts", "sample.js"} {
+		_, lang, ok := c.LangFor(file)
+		if !ok || lang.Format[0] != "prettier" || len(lang.Diagnose) > 0 && lang.Diagnose[0] != "tsc" {
+			t.Fatal("implicit Node acquisition")
+		}
+	}
+}

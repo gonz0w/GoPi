@@ -3,7 +3,6 @@ package gui
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -272,8 +271,7 @@ func newApp(parent context.Context, rt *runtime.Runtime, sess *session.Session, 
 	}
 	hc, _ := help.Load(helpDirs...)
 	bar := uiyaml.LoadStatusBar(uiyaml.StatusBarPaths(rt.Cfg.Runtime.Workspace, packDirs)...)
-	setupDirs := append([]string{filepath.Join(rt.Cfg.Runtime.Workspace, "packs", "setup")}, setup.DefaultDirs(rt.Cfg.Runtime.Workspace, packDirs)...)
-	sc := setup.Load(setupDirs...)
+	sc := setup.Default(rt.Cfg.Runtime.Workspace)
 	a := &App{
 		rt: rt, sess: sess, agent: agentName,
 		themes: cat, theme: th, lays: lc, lay: lay,
