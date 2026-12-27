@@ -5,15 +5,19 @@
 Forge maintains a reconstructible SQLite index for the active workspace. The
 default database is `<user-cache>/forge/codeintel/<workspace-hash>.db`. A custom
 `tools.codeintel.path` is resolved relative to the workspace. The index stores
-source text, definitions, references, file hashes, and an FTS5 table. Files are
-reparsed only when size or modification time changes and the content hash then
-differs. Adds, edits, deletes, tool writes, patches, and formatter output are
-reconciled without rebuilding unchanged files.
+source text, definitions, references, file hashes, and an FTS5 table. Forge reparses a
+file when its content hash or language changes.
 
-Managed file writes enter an in-memory dirty queue and are refreshed before the
-next indexed read. This avoids walking the workspace for every query. Shell or
-external-editor changes are discovered by an on-demand full sweep no more than
-once every five seconds. `Catalog.Refresh` remains an immediate forced sweep.
+Managed writes mark paths dirty. The next indexed read checks those files,
+even when a periodic sweep is due. Ordinary queries use a metadata sweep
+at most once every five seconds by default. An external edit that preserves
+size and modification time can escape this check.
+
+Call `Catalog.Refresh` to verify the workspace after external changes.
+It reads and hashes all eligible source files, including metadata matches.
+Unchanged entries keep their existing parse and index timestamp.
+The cost grows with total eligible source bytes.
+Use `Catalog.RefreshPath` for a known file. Neither operation locks external editors.
 
 The built-in tree-sitter extractors cover Go, TypeScript/TSX, JavaScript/JSX,
 Rust, Elixir, C, and Python. Configured outline commands and ctags remain
