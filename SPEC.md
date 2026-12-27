@@ -300,6 +300,11 @@ Only a matching, live claim reply permits publication through `--resume-claim`.
 Once publication starts, an ambiguous result stays unresolved until the original publication receipt verifies.
 A proposal never constitutes acceptance.
 
+The optional `--metrics` flag on `submit` and `propose` emits one [versioned report](docs/schemas/codevium-metrics-v1.schema.json) on stderr.
+Each local attempt reports elapsed times and token counts with their sources. Unavailable counters remain null.
+Metrics exclude model content, tool arguments, credentials and raw provider statistics.
+Proposal time excludes independent acceptance. No metrics write changes the publication result.
+
 The CLI `codevium verify` command and native `/codevium-verify` form require the installed local verifier.
 The client checks the signed acceptance, artifact, source and exact proposal set.
 Forge checks the project, revision, receipt and returned identities before showing the result.

@@ -76,6 +76,28 @@ forge codevium lookup --client "$BIN/codevium-client" \
   --project "$PROJECT" --incarnation "$INCARNATION" --receipt "$PUBLISH_ID"
 ```
 
+## Measure the worker
+
+Add `--metrics` to `forge codevium submit` or `forge codevium propose`.
+The worker writes one [JSON report](../schemas/codevium-metrics-v1.schema.json) to stderr after the run.
+The normal proposal result stays on stdout. On failure, a separate error line can follow the report.
+Keep error logs private. Check the exit status and original receipt before further action.
+
+- `proposal_us` covers the worker invocation in microseconds. `acceptance_us` stays null because verification runs separately.
+- `outcome` distinguishes a confirmed proposal, an unconfirmed run and an interrupted run. An interruption can leave a publication unresolved.
+- Each `initial` entry covers one target. A `repair` entry covers a local retry.
+- `context_us` covers function context construction and prompt assembly. The first entry includes preflight checks of all target contexts.
+- `first_token_us` measures the wait for the first nonempty text or reasoning delta.
+  `generation_us` measures the remaining stream time. Both stay null if no token arrives.
+- `client_us` sums installed client calls. `sandbox_us` stays null until the combined check runs.
+  `total_us` also includes file work and other overhead.
+- `stream` distinguishes complete, incomplete, interrupted and unstarted streams.
+  Missing counters stay null. A reported zero remains zero.
+  Standard usage takes precedence over provider statistics for each counter.
+  Only reported cached input tokens indicate reuse.
+
+See the [local replay](../testing/codevium-reuse.md) for a synthetic comparison.
+
 ## Verify acceptance after reconnect
 
 Use a trusted verifier workstation with the local deployment and its original requests.

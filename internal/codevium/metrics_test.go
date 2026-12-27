@@ -1,0 +1,148 @@
+package codevium
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"forge/internal/model"
+	"forge/internal/provider/openai"
+)
+
+type measuredModel struct{ events []model.ModelEvent }
+
+func (measuredModel) ID() string { return "private-model" }
+func (m measuredModel) Stream(ctx context.Context, req model.Request) (<-chan model.ModelEvent, error) {
+	ch := make(chan model.ModelEvent, len(m.events))
+	for _, ev := range m.events {
+		ch <- ev
+	}
+	close(ch)
+	return ch, nil
+}
+
+func TestWorkerMetrics(t *testing.T) {
+	for _, mode := range []string{"complete", "cancel", "incomplete", "omitted", "disabled"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+			deadline, _ := ctx.Deadline()
+			var out bytes.Buffer
+			p, err := measure(ctx, mode != "disabled", &out, func(inner context.Context) (proposal, error) {
+				if got, _ := inner.Deadline(); !deadline.Equal(got) {
+					t.Fatal("deadline changed")
+				}
+				events := []model.ModelEvent{{Type: model.TextDelta, Text: "private output"}}
+				if mode != "omitted" {
+					events = append(events, model.ModelEvent{Type: model.UsageEvent, Usage: &model.Usage{
+						InputTokens: 8, InputSource: model.TokenUsage, CachedSource: model.TokenUsage,
+						ProviderStats: map[string]any{"authorization": "private credential"},
+					}})
+				}
+				if mode == "cancel" {
+					cancel()
+				}
+				if mode != "incomplete" {
+					events = append(events, model.ModelEvent{Type: model.CompletedEvent})
+				}
+				body, err := fill(inner, measuredModel{events}, "private intent", "private source")
+				if err != nil {
+					return proposal{}, err
+				}
+				if body != "private output" {
+					t.Fatal("stream changed")
+				}
+				return proposal{Revision: "private revision"}, nil
+			})
+			failed := mode == "cancel" || mode == "incomplete"
+			if (err != nil) != failed || !failed && p.Revision != "private revision" {
+				t.Fatal("result changed")
+			}
+			if mode == "disabled" {
+				if out.Len() != 0 {
+					t.Fatal("unsolicited metrics")
+				}
+				return
+			}
+			var r report
+			if json.Unmarshal(out.Bytes(), &r) != nil || len(r.Attempts) != 1 || r.AcceptanceUS != nil || strings.Contains(out.String(), "private") || strings.Contains(out.String(), "authorization") {
+				t.Fatal("invalid report")
+			}
+			a := r.Attempts[0]
+			if mode == "omitted" {
+				if a.Cached != nil || a.Input != nil {
+					t.Fatal("invented usage")
+				}
+			} else if a.Input == nil || a.Input.Tokens != 8 || a.Cached == nil || a.Cached.Tokens != 0 || a.Cached.Source != "usage" || a.Output != nil {
+				t.Fatal("lost presence")
+			}
+			if a.FirstTokenUS == nil || a.GenerationUS == nil || a.SandboxUS != nil || a.TotalUS > r.ProposalUS {
+				t.Fatal("invalid timing")
+			}
+			if mode == "incomplete" && a.Stream != "incomplete" || mode == "cancel" && a.Stream != "interrupted" || !failed && a.Stream != "complete" {
+				t.Fatal("wrong stream state")
+			}
+		})
+	}
+}
+
+func TestEmptyInterruptedMetrics(t *testing.T) {
+	ctx, r := startReport(t.Context())
+	_, err := fill(ctx, measuredModel{}, "private", "private")
+	if !errors.Is(err, badEdit) || r.Attempts[0].FirstTokenUS != nil || r.Attempts[0].GenerationUS != nil {
+		t.Fatal("invented tokens")
+	}
+}
+
+// This synthetic experiment never claims a task or publishes a proposal.
+func TestWorkerReuse(t *testing.T) {
+	name := os.Getenv("FORGE_REPLAY_MODEL")
+	if name == "" {
+		t.Skip("requires explicit loopback model")
+	}
+	port, err := strconv.ParseUint(os.Getenv("FORGE_REPLAY_PORT"), 10, 16)
+	if err != nil || port == 0 {
+		t.Fatal("invalid replay port")
+	}
+	mdl := openai.NewLoopback(name, uint16(port))
+	parent, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+	for i, goal := range []string{"Return twice n", "Return twice n", "Return three times n"} {
+		ctx, r := startReport(parent)
+		src := []byte("package p\nfunc Solve(n int) int {\n" + strings.Repeat("// Synthetic replay input with stable context.\n", 80) + "return n\n}")
+		fragment, err := timedContext(ctx, src, "Solve", "solve.go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = fill(ctx, mdl, goal, fragment)
+		r.finish(ctx, err)
+		if err != nil {
+			t.Fatal("replay incomplete")
+		}
+		b, _ := json.Marshal(r.Attempts[0])
+		t.Logf("case %d %s", i, b)
+	}
+}
+
+func TestMetricsCLISeparation(t *testing.T) {
+	for _, action := range []string{"propose", "submit"} {
+		var out, diag bytes.Buffer
+		args := []string{action, "--client", "/private/client", "--agent", "agent-a", "--work", "/private/work", "--metrics", "--intent", "private intent", "--port", "8000", "--model", "private-model"}
+		if action == "submit" {
+			args = append(args, "--targets", "private.go:Func")
+		} else {
+			args = append(args, "--state", "/private/state", "--function", "Func")
+		}
+		err := run(t.Context(), args, &out, &diag)
+		var r report
+		if err == nil || out.Len() != 0 || json.Unmarshal(diag.Bytes(), &r) != nil || r.Outcome != "unconfirmed" || len(r.Attempts) != 1 || r.Attempts[0].Stream != "not_started" || strings.Contains(diag.String(), "private") {
+			t.Fatal("diagnostics boundary")
+		}
+	}
+}

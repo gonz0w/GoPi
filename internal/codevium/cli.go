@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -14,7 +15,11 @@ import (
 
 // Run is an operator entry point. No flags come from the target repository.
 func Run(ctx context.Context, args []string, out io.Writer) error {
-	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice]]")
+	return run(ctx, args, out, os.Stderr)
+}
+func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
+	var metrics bool
+	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS] [--metrics]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics]]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -44,6 +49,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 			f.StringVar(field, name, "", "")
 		}
 		if args[0] == "submit" {
+			f.BoolVar(&metrics, "metrics", false, "")
 			f.StringVar(&job.Targets, "targets", "", "")
 			f.StringVar(&job.Intent, "intent", "", "")
 			f.StringVar(&job.Reads, "reads", "", "")
@@ -60,7 +66,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 		var err error
 		switch args[0] {
 		case "submit":
-			workspace, err = job.Submit(ctx)
+			workspace, err = measure(ctx, metrics, diagnostics, job.Submit)
 		case "lookup":
 			workspace, err = p.lookup(ctx, receipt)
 		default:
@@ -93,6 +99,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 		f.StringVar(&a.reads, "reads", "", "")
 		f.StringVar(&a.intent, "intent", "", "")
 		f.StringVar(&name, "model", "", "")
+		f.BoolVar(&metrics, "metrics", false, "")
 		f.BoolVar(&advice, "advice", false, "")
 		f.IntVar(&port, "port", 0, "")
 	default:
@@ -127,7 +134,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 				return err
 			}
 		}
-		result, err = w.propose(ctx, a)
+		result, err = measure(ctx, metrics, diagnostics, func(ctx context.Context) (proposal, error) { return w.propose(ctx, a) })
 	}
 	if err != nil {
 		return err

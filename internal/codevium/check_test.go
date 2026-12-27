@@ -149,7 +149,19 @@ func TestCompilerRepair(t *testing.T) {
 				}
 				return testResult(sandbox.ExecutionResult{Stdout: fixture(t, "broken"), ExitCode: 1})
 			}}
+			ctx, metrics := startReport(ctx)
 			_, err = w.propose(ctx, assignment{baseline: base, file: "broken/x.go", name: "Double", intent: "double"})
+			metrics.finish(ctx, err)
+			if mode == "pass" {
+				if len(metrics.Attempts) != 2 || metrics.Attempts[0].Kind != "initial" || metrics.Attempts[1].Kind != "repair" {
+					t.Fatal("incorrect attempts")
+				}
+				for _, a := range metrics.Attempts {
+					if a.Stream != "complete" || a.SandboxUS == nil || a.ClientUS <= 0 || a.TotalUS < a.ClientUS+*a.SandboxUS {
+						t.Fatal("missing stage timing")
+					}
+				}
+			}
 			_, claimed := os.Stat(filepath.Join(state, "claimed"))
 			_, sent := os.Stat(filepath.Join(state, "sent"))
 			if err == nil || (claimed == nil) != (mode == "pass") || (sent == nil) != (mode == "pass") {

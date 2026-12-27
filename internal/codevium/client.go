@@ -104,6 +104,10 @@ func (c localClient) call(ctx context.Context, action string, out any, args ...s
 }
 
 func executeClient(ctx context.Context, binary, dir, action string, out any, argv []string) error {
+	if a := currentAttempt(ctx); a != nil {
+		start := time.Now()
+		defer func() { a.ClientUS += time.Since(start).Microseconds() }()
+	}
 	cmd := exec.CommandContext(ctx, binary, argv...)
 	cmd.Dir = dir
 	var stdout, stderr bytes.Buffer
