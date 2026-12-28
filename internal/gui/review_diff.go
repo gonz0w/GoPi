@@ -6,8 +6,9 @@ import (
 )
 
 type patchHunk struct {
-	header string
-	lines  []string
+	oldStart, newStart int
+	header             string
+	lines              []string
 }
 
 type reviewDetail struct {
@@ -132,7 +133,7 @@ func unifiedReview(path, before, after string, addition bool) reviewDetail {
 		start, stop := span[0], span[1]
 		left += start - cursor
 		right += start - cursor
-		h := patchHunk{}
+		h := patchHunk{oldStart: left, newStart: right}
 		a, b := 0, 0
 		for _, line := range script[start:stop] {
 			if line[0] != '+' {

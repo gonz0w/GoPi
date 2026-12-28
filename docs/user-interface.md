@@ -137,6 +137,26 @@ Each side has a 32 KiB limit. Both sides together can have up to 4096
 lines. For large changes, the comparison stops at 1,048,576 table cells.
 Source remains available if only the comparison exceeds its limit.
 
+### Request a revision
+
+In a complete diff, click up to four lines across files or hunks.
+A check mark shows each selection. Click a selected line to remove it.
+On compact screens, close the drawer to return to the composer.
+
+Write one comment for the selected lines. Next cycles through the
+references below the composer. Remove drops the displayed reference.
+With the composer active, Esc clears the references and keeps the comment.
+A session switch drops pending references.
+
+Send checks access, file digests and hunk positions again. If a file
+changed or disappeared, Forge keeps the draft and shows a warning.
+Remove stale references before you try again.
+
+The comment and the reference list each have a 4 KiB limit.
+The selected agent receives the comment, paths, hunk ranges, line
+numbers, sides and revision digests in a normal prompt. The attachment
+omits source text. Send does not post a review or apply a patch.
+
 ## Sessions
 
 The sidebar lists root sessions with pinned sessions first, then most recently

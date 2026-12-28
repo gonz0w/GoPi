@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -91,7 +92,8 @@ func TestReviewNavigation(t *testing.T) {
 	}
 }
 
-func TestReviewCopyRechecksDigest(t *testing.T) {
+func reviewWriteFixture(t *testing.T, prior, next string) (*App, *artifactCard, string) {
+	t.Helper()
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home)
@@ -105,7 +107,7 @@ func TestReviewCopyRechecksDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rt.Close()
+	t.Cleanup(func() { rt.Close() })
 	cfg.Policies["review"] = config.Policy{Tools: config.ToolRules{Allow: []string{"files.*"}}, Filesystem: config.FSRules{Read: []string{"workspace/**"}, Write: []string{"workspace/**"}}}
 	rt.Policies = policy.New(cfg.Policies, ws)
 	rt.Agents.Register(agent.Agent{Name: "default", Policy: "review", Tools: []string{"files.*"}})
@@ -114,7 +116,7 @@ func TestReviewCopyRechecksDigest(t *testing.T) {
 	a.agent = "default"
 	a.sess = session.New("default", "fixture")
 	workflow := filepath.Join(ws, "review.yaml")
-	if err := os.WriteFile(workflow, []byte("name: review\nnodes:\n  edit:\n    type: tool\n    tool: files.write\n    input: {path: sample, content: 'new text'}\nedges:\n  - {from: START, to: edit}\n  - {from: edit, to: END}\n"), 0644); err != nil {
+	if err := os.WriteFile(workflow, []byte(fmt.Sprintf("name: review\nnodes:\n  edit:\n    type: tool\n    tool: files.write\n    input: {path: sample, content: %q}\nedges:\n  - {from: START, to: edit}\n  - {from: edit, to: END}\n", next)), 0644); err != nil {
 		t.Fatal(err)
 	}
 	file := filepath.Join(ws, "sample")
@@ -123,7 +125,7 @@ func TestReviewCopyRechecksDigest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	put("prior text")
+	put(prior)
 	ch, stop := rt.Events.Subscribe(event.EventFilter{Types: []string{event.ChangeRecorded}})
 	defer stop()
 	run, _, err := rt.RunGraphFile(t.Context(), a.sess, workflow, graph.State{})
@@ -140,6 +142,10 @@ func TestReviewCopyRechecksDigest(t *testing.T) {
 	if card == nil {
 		t.Fatal("no review card")
 	}
+	return a, card, file
+}
+func TestReviewCopyRechecksDigest(t *testing.T) {
+	a, card, file := reviewWriteFixture(t, "prior text", "new text")
 	a.openReview(card, 0, true)
 	drainSessionWorkers(a)
 	want := unifiedReview("sample", "prior text", "new text", false).patch
@@ -147,7 +153,9 @@ func TestReviewCopyRechecksDigest(t *testing.T) {
 		t.Fatal(a.clipText, a.preview.review.detail)
 	}
 	a.clipText = ""
-	put("external")
+	if err := os.WriteFile(file, []byte("external"), 0644); err != nil {
+		t.Fatal(err)
+	}
 	a.openReview(card, 0, true)
 	drainSessionWorkers(a)
 	if a.clipText != "" || !strings.Contains(a.preview.review.detail.notice, "changed") {
