@@ -63,6 +63,7 @@ type activityEventDetail struct {
 }
 
 type projectSnapshot struct {
+	reviewer   roadmapReviewer
 	rows       []inspectorRow
 	Report     planning.StatusReport
 	Graph      planning.GraphSnapshot
@@ -411,6 +412,7 @@ func prettyEventData(raw json.RawMessage) string {
 }
 
 func (a *App) openInspector(tab inspectorTab) {
+	a.plan = nil
 	a.releasePreview()
 	a.inspectorTab = tab
 	if tab == inspectorWork || tab == inspectorProject {
@@ -523,6 +525,9 @@ func (a *App) layoutInspectorSurface(gtx layout.Context) layout.Dimensions {
 func (a *App) layoutInspectorPanel(gtx layout.Context) layout.Dimensions {
 	if a.preview != nil {
 		return a.layoutPreview(gtx, a.preview)
+	}
+	if a.plan != nil {
+		return a.layoutPlan(gtx, a.plan)
 	}
 	for i := range a.inspectorTabs {
 		if a.inspectorTabs[i].Clicked(gtx) {
