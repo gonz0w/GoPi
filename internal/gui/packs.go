@@ -803,6 +803,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 		if maxOperations <= 0 {
 			maxOperations = 8
 		}
+		lastRunID := ""
 		workflow := name
 		workflowInput := input
 		var st graph.State
@@ -830,7 +831,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 			resume := func(runID string) (graph.State, error) {
 				return rt.Resume(ctx, runID)
 			}
-			_, st, err = runWorkflowOperation(start, resume, resumeRunID, maxTurnRollovers)
+			lastRunID, st, err = runWorkflowOperation(start, resume, resumeRunID, maxTurnRollovers)
 			resumeRunID = ""
 			operations++
 			if err != nil || len(continuations) == 0 {
@@ -888,8 +889,8 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 			}
 		}
 		if err == nil {
-			rt.Events.Publish(event.New(event.WorkflowCompleted, "workflow/"+name, "", sess.ID, map[string]any{
-				"workflow": name, "operations": operations,
+			rt.Events.Publish(event.New(event.WorkflowCompleted, "workflow/"+name, lastRunID, sess.ID, map[string]any{
+				"workflow": name, "operations": operations, "has_result": note != "" && st["error"] == nil,
 			}))
 		}
 		a.post(func() {

@@ -15,6 +15,7 @@ import (
 )
 
 type block struct {
+	artifact    *artifactCard
 	ID          string
 	RunID       string
 	CallID      string
@@ -118,6 +119,9 @@ func (a *App) applyTranscriptEvent(ev event.Event) bool {
 	case event.WorkflowStarted:
 		a.addWorkflowCommand(stringValue(data, "command"))
 	case event.WorkflowCompleted:
+		if a.addPackOutput(ev, data) {
+			return true
+		}
 		a.completeWorkflow(data, ev.Timestamp)
 	case event.ModelToolCall:
 		callID := firstString(data, "call_id", "id")
@@ -329,6 +333,15 @@ func (a *App) discardIncompleteModelBlocks() {
 	a.blocks = out
 }
 
+func (a *App) restoreBlocks(fresh []block) {
+	for _, b := range a.blocks {
+		if b.artifact != nil {
+			fresh = append(fresh, b)
+		}
+	}
+	a.blocks = fresh
+}
+
 func (a *App) reconcileTranscriptFromSession() {
 	if a.sess == nil {
 		return
@@ -346,13 +359,13 @@ func (a *App) reconcileTranscriptFromSession() {
 			}
 		}
 		if !matched {
-			a.blocks = fresh
+			a.restoreBlocks(fresh)
 			return
 		}
 	}
 	for _, section := range a.blocks {
 		if isBufferedModelBlock(section) {
-			a.blocks = fresh
+			a.restoreBlocks(fresh)
 			return
 		}
 	}
@@ -560,7 +573,7 @@ func (a *App) removeBlock(id string) {
 
 func isConversationBlock(section block) bool {
 	switch section.Kind {
-	case "user", "assistant", "thinking", "error", "warning", "workflow":
+	case "user", "assistant", "thinking", "error", "warning", "workflow", "artifact":
 		return true
 	default:
 		return false

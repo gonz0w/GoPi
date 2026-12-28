@@ -21,6 +21,7 @@ const (
 	ModelRetry              = "model.retry"
 	ModelContextBudgeted    = "model.context.budgeted"
 	RepositoryContextFrozen = "repository.context.frozen"
+	ArtifactRecorded        = "artifact.recorded"
 	ToolStarted             = "tool.started"
 	ToolOutput              = "tool.output"
 	ToolCompleted           = "tool.completed"

@@ -464,6 +464,8 @@ func (a *App) runInit() {
 }
 
 func (a *App) hydrate() {
+	a.cards = nil
+	a.checks = nil
 	a.markdown = markdownCache{}
 	a.textSelect = nil
 	a.selectionCopy = nil
@@ -531,18 +533,30 @@ func mergeHydratedActivities(messages, events []activityItem) []activityItem {
 }
 
 func (a *App) hydrateWorkflowBlocks(events []event.Event) {
+	var files []*artifactCard
 	for _, ev := range events {
 		data := eventData(ev.Data)
 		switch ev.Type {
+		case event.ArtifactRecorded:
+			if c := a.addArtifact(ev); c != nil && c.receipt.Kind == "file" {
+				files = append(files, c)
+			}
 		case event.WorkflowStarted:
 			a.addWorkflowCommand(stringValue(data, "command"))
 		case event.AgentTurnCompleted:
 			a.completeAgentTurn(ev, data)
 		case event.WorkflowCompleted:
+			if a.addPackOutput(ev, data) {
+				continue
+			}
 			a.completeWorkflow(data, ev.Timestamp)
 		case event.GraphNodeDone:
 			a.completeWorkflowNode(ev)
 		}
+	}
+	// Older cards remain available for manual checks.
+	for i := len(files) - 1; i >= 0 && i >= len(files)-32; i-- {
+		a.checkCard(files[i])
 	}
 }
 

@@ -198,3 +198,19 @@ Remote advice requires a private user approval and explicit invocation.
 The provider receives a fixed prompt and a topic from a closed list.
 The model cannot set the endpoint, spend limit or request scope.
 Only the operator can configure the profile. Keep the one-use marker after a lost reply.
+
+## Artifact access
+
+A receipt conveys no authority. For a file check, the current agent and
+the producer must both advertise `files.read`. Their current policies must
+allow that tool and the path. Forge binds the receipt to the workspace
+path and rejects traversal, symlink components and nonregular files.
+It opens the file under the workspace root and checks file identity.
+The GUI receives current bytes only when the bounded read matches the
+recorded digest. Forge never follows evidence URIs. The same-user trust
+limits above still apply.
+
+Only structured Go tool results supply receipt metadata. A positive
+task verdict does not establish a successful check run. The session store
+contains historical references and statuses. The planning database retains
+authority over the current state.

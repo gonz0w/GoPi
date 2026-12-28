@@ -546,6 +546,9 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 		slog.Error("tool failed", "tool", call.Name, "run_id", runID, "duration", time.Since(started), "error", msg)
 		return res, err
 	}
+	for _, receipt := range rt.artifactReceipts(ag.Name, call.Name, res) {
+		publish(event.New(event.ArtifactRecorded, "runtime/artifact", runID, sess.ID, receipt))
+	}
 	rt.maintainKnowledgeAfterTool(ctx, call, res)
 	duration := time.Since(started)
 	publish(event.New(event.ToolOutput, src, runID, sess.ID, map[string]any{"call_id": call.ID, "tool": call.Name, "node": nodeID, "status": "running", "duration_ms": duration.Milliseconds(), "output": fsx.Clip(res.Content, 4000)}))

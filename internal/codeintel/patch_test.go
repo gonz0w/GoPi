@@ -1,6 +1,7 @@
 package codeintel
 
 import (
+	"forge/internal/tool"
 	"os"
 	"path/filepath"
 	"strings"
@@ -131,5 +132,22 @@ func assertNoTempFiles(t *testing.T, dir string) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestPatchReceiptsUseCommittedBytes(t *testing.T) {
+	dir := t.TempDir()
+	writeTestFile(t, filepath.Join(dir, "a.txt"), "before\n")
+	var got []tool.FileReceipt
+	record := func(r tool.FileReceipt) { got = append(got, r) }
+	diff := "--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-before\n+after\n"
+	if _, err := applyPatch(dir, diff, record); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0] != tool.Written("a.txt", []byte("after\n")) {
+		t.Fatal(got)
+	}
+	if _, err := applyPatch(dir, diff, record); err == nil || len(got) != 1 {
+		t.Fatal("receipt for unsuccessful patch")
 	}
 }

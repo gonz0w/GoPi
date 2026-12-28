@@ -301,6 +301,9 @@ func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
 							return a.layoutActivityRow(gtx)
 						}
 						section := &a.blocks[indices[i]]
+						if section.artifact != nil {
+							return a.layoutArtifact(gtx, section.artifact)
+						}
 						if isBufferedModelBlock(*section) {
 							return layout.Dimensions{}
 						}

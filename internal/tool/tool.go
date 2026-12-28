@@ -2,14 +2,28 @@ package tool
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 
 	"forge/internal/execution"
 )
 
 type JSONSchema map[string]any
 
+// FileReceipt binds a successful mutation to the bytes committed by the tool.
+// It is internal metadata, never a model-supplied output field.
+type FileReceipt struct {
+	Path   string
+	Digest string
+}
+
+func Written(path string, data []byte) FileReceipt {
+	return FileReceipt{Path: path, Digest: fmt.Sprintf("%x", sha256.Sum256(data))}
+}
+
 type Result struct {
+	Written      []FileReceipt `json:"-"`
 	Content      string
 	Data         json.RawMessage
 	Continuation json.RawMessage

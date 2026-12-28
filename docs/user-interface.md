@@ -72,6 +72,29 @@ viewport to the bottom after the user scrolls away. `Jump to latest` restores
 follow mode. The Stop control and activity row animate in full-motion themes.
 They remain static in reduced or disabled motion modes.
 
+## Artifacts
+
+New runs can add output cards to Conversation. Each card names the source
+turn, kind and recorded status. Activity opens the run. Copy ref copies a
+relative file path, planning ID or run ID. A pack result links to the run
+that returned it. Older sessions without receipts keep their original view.
+
+- Draft marks file writes, patches, pack results, research and settled attempts.
+- Verified applies only to a check report with evidence where every check ran and passed.
+- Failed marks failed or incomplete checks and negative verdicts.
+- Recorded marks a positive task verdict. Awaiting approval marks a positive milestone validation at that time.
+
+A check report does not verify a file or grant approval. Project shows current
+lifecycle state. Codevium owns acceptance for assigned work.
+
+Recheck compares the current file with the recorded digest. Forge checks
+the newest 32 file cards in the background on resume. Older cards start
+unchecked. A rename can leave a missing path. A changed file has different
+bytes. Inaccessible includes policy denial, symlinks and nonregular files.
+Forge reports a different workspace or an oversized file separately.
+The read limit is the smaller of `tools.files.max_read_bytes` and 4 MiB.
+The card stores no file snapshot. Recheck after external edits.
+
 ## Sessions
 
 The sidebar lists root sessions with pinned sessions first, then most recently
