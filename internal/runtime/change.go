@@ -272,3 +272,39 @@ func (t *toolRuntime) finishChanges(ctx context.Context, written []tool.FileRece
 		t.publish(event.New(event.ChangeRecorded, "runtime/change", t.runID, t.sessionID, base))
 	}
 }
+
+// ReadTurnChange joins successive writes only if every prior sample belongs to
+// the same owner and the next observation begins at the exact committed bytes.
+func (rt *Runtime) ReadTurnChange(ctx context.Context, viewer string, events []event.Event) (string, string, string) {
+	if len(events) == 0 || len(events) > maxChanges {
+		return "", "", "incomplete"
+	}
+	last := events[len(events)-1]
+	before, after, state := rt.ReadChange(ctx, viewer, last)
+	if state != "available" || len(events) == 1 {
+		return before, after, state
+	}
+	next, _ := ChangeFromEvent(last)
+	rt.baselines.mu.Lock()
+	defer rt.baselines.mu.Unlock()
+	for i := len(events) - 2; i >= 0; i-- {
+		ev := events[i]
+		c, ok := ChangeFromEvent(ev)
+		if !ok || ev.SessionID != last.SessionID || ev.RunID != last.RunID || c.Workspace != next.Workspace || c.GraphRun != next.GraphRun || c.Path != next.Path || c.Producer != next.Producer || c.State != "committed" || c.After != next.Before {
+			return "", "", "uncertain"
+		}
+		found := false
+		for _, e := range rt.baselines.entries {
+			if e.id == ev.ID && e.session == ev.SessionID && e.run == ev.RunID && e.change == c {
+				before = e.text
+				found = true
+				break
+			}
+		}
+		if !found {
+			return "", "", "baseline expired"
+		}
+		next = c
+	}
+	return before, after, state
+}

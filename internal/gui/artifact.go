@@ -14,6 +14,8 @@ import (
 )
 
 type artifactCard struct {
+	changes                        []event.Event
+	incomplete                     bool
 	openBtn                        widget.Clickable
 	receipt                        runtime.Artifact
 	id, turn, title, state         string
@@ -105,7 +107,11 @@ func (a *App) nextCheck() {
 func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensions {
 	r := c.receipt
 	if c.openBtn.Clicked(gtx) {
-		a.openPreview(c)
+		if len(c.changes) > 0 {
+			a.openReview(c, 0, false)
+		} else {
+			a.openPreview(c)
+		}
 	}
 	if c.copyBtn.Clicked(gtx) {
 		a.copyText(r.Reference)
@@ -153,12 +159,18 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							if len(c.changes) > 0 {
+								return a.button(gtx, &c.openBtn, btnSoft, "Review changes", a.pal.Card, a.pal.Accent)
+							}
 							if r.Kind != "file" {
 								return layout.Dimensions{}
 							}
 							return a.button(gtx, &c.openBtn, btnSoft, "Open", a.pal.Card, a.pal.Accent)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							if len(c.changes) > 0 {
+								return layout.Dimensions{}
+							}
 							return a.button(gtx, &c.copyBtn, btnGhost, "Copy", a.pal.Card, a.pal.Fg)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {

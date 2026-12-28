@@ -112,6 +112,31 @@ PNG and JPEG files must fit within 4096 pixels per side and four million
 pixels total. The file read limit still applies. Forge keeps one preview
 and drops it when you switch sessions or close it.
 
+### Review changes from a turn
+
+On the Turn changes card, click Review changes. Select a file.
+The inspector shows additions, deletions and three lines of context.
+Click a hunk header to fold or expand it. Source shows the file at
+review time. Diff returns to the patch.
+
+Use Command on macOS or Ctrl on Linux with Up or Down to select a file.
+Use the same modifier with Right for source or Left for the diff.
+Press Esc to return to chat.
+
+Turn edits start with the file as Forge found it. The Git columns
+show index and worktree status before and after the tool call.
+Workspace changes such as a rename or deletion can have uncertain
+ownership. See [turn evidence](security/policy-model.md#turn-evidence).
+
+Copy patch checks access and the file digest again. It copies the
+selected file's unified diff. Forge withholds the patch for incomplete
+turns, conflicts, expired samples, binary files and sensitive text.
+
+Review accepts up to 128 records per turn and 32 writes per file.
+Each side has a 32 KiB limit. Both sides together can have up to 4096
+lines. For large changes, the comparison stops at 1,048,576 table cells.
+Source remains available if only the comparison exceeds its limit.
+
 ## Sessions
 
 The sidebar lists root sessions with pinned sessions first, then most recently

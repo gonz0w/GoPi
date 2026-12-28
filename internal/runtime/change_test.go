@@ -134,6 +134,19 @@ func TestChangeDirtyIndexAndTurns(t *testing.T) {
 	if _, c := write("two", "added", "created"); c.Prior != "unlisted" || c.Kind != "addition" {
 		t.Fatal(c)
 	}
+	chain1, _ := write("chain", "a", "third")
+	chain2, _ := write("chain", "a", "fourth")
+	if before, after, state := rt.ReadTurnChange(ctx, ag.Name, []event.Event{chain1, chain2}); before != "second" || after != "fourth" || state != "available" {
+		t.Fatal(before, after, state)
+	}
+	if _, _, state := rt.ReadTurnChange(ctx, ag.Name, []event.Event{ev2, chain2}); state != "uncertain" {
+		t.Fatal(state)
+	}
+	put("a", "concurrent")
+	chain3, _ := write("chain", "a", "fifth")
+	if _, _, state := rt.ReadTurnChange(ctx, ag.Name, []event.Event{chain2, chain3}); state != "uncertain" {
+		t.Fatal(state)
+	}
 	if !bytes.Equal(original, index()) {
 		t.Fatal("observations changed the index")
 	}

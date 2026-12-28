@@ -413,6 +413,10 @@ func (a *App) apply(ev event.Event) {
 	if sessionID := a.SessionID(); sessionID != "" && ev.SessionID != sessionID && ev.ConversationSessionID != sessionID {
 		return
 	}
+	if ev.Type == event.ChangeRecorded {
+		a.addChange(ev)
+		return
+	}
 	if ev.Type == event.ArtifactRecorded {
 		if card := a.addArtifact(ev); card != nil {
 			a.checkCard(card)

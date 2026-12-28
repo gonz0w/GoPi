@@ -249,3 +249,9 @@ Git can report a rename as a deletion and an addition.
 An unchanged status code can hide edits. Only a successful file
 commit supplies a receipt. A command or external edit has uncertain
 attribution even if Git reports a change.
+
+[Turn review](../user-interface.md#review-changes-from-a-turn) rechecks
+file access and the final digest before it copies a patch. For repeated
+writes, each sample must match the previous receipt. A different session,
+run, graph owner, workspace, agent or path breaks the chain. The clipboard
+belongs to the operating system after a copy.

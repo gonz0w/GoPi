@@ -538,6 +538,8 @@ func (a *App) hydrateWorkflowBlocks(events []event.Event) {
 	for _, ev := range events {
 		data := eventData(ev.Data)
 		switch ev.Type {
+		case event.ChangeRecorded:
+			a.addChange(ev)
 		case event.ArtifactRecorded:
 			if c := a.addArtifact(ev); c != nil && c.receipt.Kind == "file" {
 				files = append(files, c)

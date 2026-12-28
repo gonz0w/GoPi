@@ -118,6 +118,11 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: ",", Required: key.ModShortcut},
 		key.Filter{Name: "I", Required: key.ModShortcut},
 	}
+	if a.preview != nil && a.preview.review != nil {
+		for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameLeftArrow, key.NameRightArrow} {
+			filters = append(filters, key.Filter{Name: name, Required: key.ModShortcut})
+		}
+	}
 	if a.busy {
 		filters = append(filters, key.Filter{Name: "C", Required: key.ModShortcut})
 	}
@@ -215,6 +220,9 @@ func (a *App) applyFocus(gtx layout.Context) {
 
 func (a *App) onKey(ke key.Event) {
 	mod := ke.Modifiers
+	if a.preview != nil && a.preview.review != nil && mod.Contain(key.ModShortcut) && a.reviewKey(ke.Name) {
+		return
+	}
 	switch {
 	case ke.Name == "Q" && mod.Contain(key.ModShortcut), ke.Name == "W" && mod.Contain(key.ModShortcut):
 		a.quit()
