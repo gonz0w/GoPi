@@ -47,7 +47,7 @@ func (a *App) layoutNode(gtx layout.Context, n uilayout.Node) layout.Dimensions 
 }
 
 func (a *App) layoutFlex(gtx layout.Context, axis layout.Axis, n uilayout.Node) layout.Dimensions {
-	children := visibleLayoutChildren(n.Children, a.compact(gtx))
+	children := visibleLayoutChildren(n.Children, a.mode, a.panels)
 	if len(children) == 0 {
 		return layout.Dimensions{Size: gtx.Constraints.Min}
 	}
@@ -55,6 +55,10 @@ func (a *App) layoutFlex(gtx layout.Context, axis layout.Axis, n uilayout.Node) 
 	for i := range children {
 		ch := children[i]
 		idx := i
+		leading := axis == layout.Horizontal && ch.Split && idx > 0 && strings.EqualFold(ch.Type, "inspector")
+		if leading {
+			flexChildren = append(flexChildren, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return a.layoutSplit(gtx, axis, ch, true) }))
+		}
 		weight := ch.Grow
 		if weight > 0 {
 			flexChildren = append(flexChildren, layout.Flexed(weight, func(gtx layout.Context) layout.Dimensions {
@@ -65,41 +69,39 @@ func (a *App) layoutFlex(gtx layout.Context, axis layout.Axis, n uilayout.Node) 
 		flexChildren = append(flexChildren, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return a.layoutSized(gtx, axis, children[idx], true)
 		}))
-		if ch.Split && idx+1 < len(children) {
-			id := ch.ID
-			if id == "" {
-				id = ch.Type
-			}
+		if ch.Split && !leading && idx+1 < len(children) {
 			flexChildren = append(flexChildren, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.layoutSplit(gtx, axis, id)
+				return a.layoutSplit(gtx, axis, ch, false)
 			}))
 		}
 	}
 	return layout.Flex{Axis: axis}.Layout(gtx, flexChildren...)
 }
 
-func visibleLayoutChildren(children []uilayout.Node, compact bool) []uilayout.Node {
-	if !compact {
-		return children
-	}
-	visible := make([]uilayout.Node, 0, len(children))
-	for _, child := range children {
-		switch strings.ToLower(child.Type) {
-		case "sidebar", "inspector":
+func visibleLayoutChildren(children []uilayout.Node, mode paneMode, p panelPrefs) []uilayout.Node {
+	var visible []uilayout.Node
+	for i, child := range children {
+		kind := strings.ToLower(child.Type)
+		if kind == "sidebar" && (mode == narrow || p.HideSessions) || kind == "inspector" && (mode != wide || p.HideInspector) {
+			if visible == nil {
+				visible = append(make([]uilayout.Node, 0, len(children)), children[:i]...)
+			}
 			continue
-		default:
+		}
+		if visible != nil {
 			visible = append(visible, child)
 		}
+	}
+	if visible == nil {
+		return children
 	}
 	return visible
 }
 
-func (a *App) compact(gtx layout.Context) bool {
-	breakpoint := a.lay.Responsive.CompactBreakpoint
-	if breakpoint <= 0 {
-		breakpoint = 760
-	}
-	return gtx.Constraints.Max.X < gtx.Dp(unit.Dp(breakpoint))
+func (a *App) panelPixels(gtx layout.Context, n uilayout.Node) int {
+	// Reserve a usable composer and the splitter in the remaining row.
+	available := max(0, gtx.Constraints.Max.X-gtx.Dp(360+5))
+	return min(gtx.Dp(unit.Dp(a.panelWidth(n))), available)
 }
 
 func (a *App) layoutSized(gtx layout.Context, axis layout.Axis, n uilayout.Node, rigid bool) layout.Dimensions {
@@ -116,6 +118,10 @@ func (a *App) layoutSized(gtx layout.Context, axis layout.Axis, n uilayout.Node,
 		if n.Max > 0 && w > gtx.Dp(unit.Dp(n.Max)) {
 			w = gtx.Dp(unit.Dp(n.Max))
 		}
+		if strings.EqualFold(n.Type, "sidebar") || strings.EqualFold(n.Type, "inspector") {
+			w = a.panelPixels(gtx, n)
+		}
+		w = min(gtx.Constraints.Max.X, w)
 		gtx.Constraints.Min.X = w
 		gtx.Constraints.Max.X = w
 	}
@@ -127,7 +133,11 @@ func (a *App) layoutSized(gtx layout.Context, axis layout.Axis, n uilayout.Node,
 	return a.layoutNode(gtx, n)
 }
 
-func (a *App) layoutSplit(gtx layout.Context, parent layout.Axis, id string) layout.Dimensions {
+func (a *App) layoutSplit(gtx layout.Context, parent layout.Axis, n uilayout.Node, reverse bool) layout.Dimensions {
+	id := n.ID
+	if id == "" {
+		id = n.Type
+	}
 	sp := a.splitDrag[id]
 	if sp == nil {
 		sp = &splitter{}
@@ -145,7 +155,7 @@ func (a *App) layoutSplit(gtx layout.Context, parent layout.Axis, id string) lay
 	defer clip.Rect(rect).Push(gtx.Ops).Pop()
 	event.Op(gtx.Ops, sp)
 	for {
-		ev, ok := gtx.Event(pointer.Filter{Target: sp, Kinds: pointer.Press | pointer.Drag | pointer.Release})
+		ev, ok := gtx.Event(pointer.Filter{Target: sp, Kinds: pointer.Press | pointer.Drag | pointer.Release | pointer.Cancel})
 		if !ok {
 			break
 		}
@@ -169,9 +179,29 @@ func (a *App) layoutSplit(gtx layout.Context, parent layout.Axis, id string) lay
 			if parent == layout.Vertical {
 				cur = pe.Position.Y
 			}
-			a.splits[id] += int((cur - sp.last) / gtx.Metric.PxPerDp)
-			sp.last = cur
+			delta := int(gtx.Metric.PxToDp(int(cur - sp.last)))
+			if reverse {
+				delta = -delta
+			}
+			if parent == layout.Horizontal && (strings.EqualFold(n.Type, "sidebar") || strings.EqualFold(n.Type, "inspector")) {
+				width := max(1, min(4096, a.panelWidth(n)+delta))
+				if n.Max > 0 {
+					width = min(width, n.Max)
+				}
+				width = max(width, n.Min)
+				if strings.EqualFold(n.Type, "sidebar") {
+					a.panels.SessionWidth = width
+				} else {
+					a.panels.InspectorWidth = width
+				}
+			} else {
+				a.splits[id] += delta
+				sp.last = cur
+			}
 		case pointer.Release, pointer.Cancel:
+			if sp.dragging && (strings.EqualFold(n.Type, "sidebar") || strings.EqualFold(n.Type, "inspector")) {
+				a.savePanels()
+			}
 			sp.dragging = false
 		}
 	}

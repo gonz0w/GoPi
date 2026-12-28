@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -8,30 +9,92 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func saveUIPref(themeID, layoutID string) {
+func preferences() (string, map[string]any, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		slog.Warn("resolve UI preference directory", "error", err)
-		return
+		return "", nil, err
 	}
-	dir := filepath.Join(home, ".forge")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		slog.Warn("create UI preference directory", "error", err)
-		return
+	path := filepath.Join(home, ".forge", "ui.yaml")
+	doc := map[string]any{}
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return path, doc, nil
 	}
-	ui := map[string]string{}
-	if themeID != "" {
-		ui["theme"] = themeID
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return "", nil, errors.New("invalid UI preferences")
 	}
-	if layoutID != "" {
-		ui["layout"] = layoutID
+	raw, err := os.ReadFile(path)
+	if err != nil || yaml.Unmarshal(raw, &doc) != nil || doc == nil {
+		return "", nil, errors.New("unreadable UI preferences")
 	}
-	raw, err := yaml.Marshal(map[string]any{"ui": ui})
+	return path, doc, nil
+}
+
+func loadPanels() panelPrefs {
+	_, doc, err := preferences()
 	if err != nil {
-		slog.Warn("encode UI preferences", "error", err)
-		return
+		return panelPrefs{}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "ui.yaml"), raw, 0o600); err != nil {
-		slog.Warn("save UI preferences", "error", err)
+	ui, _ := doc["ui"].(map[string]any)
+	raw, err := yaml.Marshal(ui["panels"])
+	var p panelPrefs
+	if err != nil || yaml.Unmarshal(raw, &p) != nil {
+		return panelPrefs{}
 	}
+	p.SessionWidth = max(0, min(4096, p.SessionWidth))
+	p.InspectorWidth = max(0, min(4096, p.InspectorWidth))
+	return p
+}
+
+func saveUIPref(themeID, layoutID string) {
+	if err := updatePreferences(func(ui map[string]any) {
+		if themeID != "" {
+			ui["theme"] = themeID
+		}
+		if layoutID != "" {
+			ui["layout"] = layoutID
+		}
+	}); err != nil {
+		slog.Warn("Could not save UI preferences")
+	}
+}
+
+func (a *App) savePanels() {
+	if err := updatePreferences(func(ui map[string]any) { ui["panels"] = a.panels }); err != nil {
+		a.announceWarning("Panel choices apply only to this session")
+	}
+}
+
+func updatePreferences(change func(map[string]any)) error {
+	path, doc, err := preferences()
+	if err != nil {
+		return err
+	}
+	ui, ok := doc["ui"].(map[string]any)
+	if !ok {
+		if _, exists := doc["ui"]; exists {
+			return errors.New("invalid UI section")
+		}
+		ui = map[string]any{}
+		doc["ui"] = ui
+	}
+	change(ui)
+	raw, err := yaml.Marshal(doc)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".ui-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, err = f.Write(raw)
+	if closeErr := f.Close(); err != nil || closeErr != nil {
+		return errors.New("cannot write UI preferences")
+	}
+	return os.Rename(f.Name(), path)
 }

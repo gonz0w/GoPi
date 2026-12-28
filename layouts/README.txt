@@ -7,7 +7,7 @@ Required fields: id, root
 
 Pane types:
   column, row          flex containers
-  header               top chrome (layout + theme dropdowns)
+  header               top chrome (sessions, project, connection, inspector, settings)
   sidebar              session list
   conversation         transcript
   composer             prompt
@@ -20,7 +20,7 @@ Node fields:
   width, height        logical pixels (Dp)
   min, max             clamp for resizable panes
   grow                 flex weight (1 = take leftover space)
-  split                resizable divider after this pane
+  split                resizable divider before a trailing inspector or after other panes
   children
 
 Top-level conversation defaults:
@@ -40,10 +40,12 @@ Top-level sidebar options:
 All dimensions and breakpoints are logical pixels (Dp). Unknown node types
 are rejected. Malformed custom layouts are skipped and reported by
 Catalog.Diagnostics; bundled layouts remain available.
-Below compact_breakpoint, sidebar and inspector panes are omitted.
+Below compact_breakpoint, both panels open as drawers. At that breakpoint
+the sidebar can dock. At wide_breakpoint the inspector can dock too.
+Settings > Reset panels restores the layout widths and visibility.
 Status bars render within the exact space assigned by their node, so placing one
 inside a content column centers its middle segments in that column. Placing one
 at the root makes it span the complete layout.
 
 Bundled: codex | compact | zen | wide
-Select with the Layout dropdown or /layout. Reload edited files with /reload-ui.
+Select with the Settings menu or /layout. Reload edited files with /reload-ui.

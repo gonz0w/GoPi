@@ -9,7 +9,7 @@ described in [precedence](../configuration/precedence.md).
 | Path | Purpose |
 | --- | --- |
 | `~/.forge/config.yaml` | User Forge config |
-| `~/.forge/ui.yaml` | GUI-written theme/layout preferences |
+| `~/.forge/ui.yaml` | User theme, layout, panel visibility and preferred widths in dp |
 | `~/.forge/tui.yaml` | Legacy UI preference fallback |
 | `~/.forge/forge.db` | Default runtime store for sessions, messages, runs, events, and checkpoints |
 | `~/.forge/connections.yaml` | Provider connection metadata |

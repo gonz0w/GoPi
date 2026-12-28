@@ -36,11 +36,11 @@ func TestActivityFrameHonorsMotionMode(t *testing.T) {
 
 func TestCompactLayoutHidesSecondaryPanes(t *testing.T) {
 	children := []uilayout.Node{{Type: "sidebar"}, {Type: "conversation"}, {Type: "inspector"}}
-	visible := visibleLayoutChildren(children, true)
+	visible := visibleLayoutChildren(children, narrow, panelPrefs{})
 	if len(visible) != 1 || visible[0].Type != "conversation" {
 		t.Fatalf("visible children = %+v", visible)
 	}
-	if got := visibleLayoutChildren(children, false); len(got) != 3 {
+	if got := visibleLayoutChildren(children, wide, panelPrefs{}); len(got) != 3 {
 		t.Fatalf("desktop children = %+v", got)
 	}
 }

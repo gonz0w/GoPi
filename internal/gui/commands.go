@@ -143,6 +143,8 @@ func (a *App) command(text string) bool {
 		a.announceInfo("Nothing to cancel")
 	case "/init":
 		a.runInit()
+	case "/settings":
+		a.startSettings()
 	case "/theme":
 		if arg == "" {
 			a.startThemePick()
