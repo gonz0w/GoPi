@@ -25,6 +25,8 @@ import (
 )
 
 type pickItem struct {
+	attachment      *runtime.Attachment
+	copyValue       string
 	ID, Title, Desc string
 	Status          string
 	PreviousStatus  string
@@ -35,11 +37,13 @@ type overlayKind int
 
 const (
 	overlayNone overlayKind = iota
+	overlayInference
 	overlayPick
 	overlayInput
 	overlayHelp
 	overlayDetail
 	overlayInspector
+	overlaySessions
 )
 
 type pickKind int
@@ -47,6 +51,7 @@ type pickKind int
 const (
 	pickProvider pickKind = iota
 	pickDiscovered
+	pickAttachment
 	pickAuth
 	pickModel
 	pickTheme
@@ -61,6 +66,10 @@ const (
 	pickSessionAction
 	pickAgent
 	pickCommand
+	pickSettings
+	pickStart
+	pickCopy
+	pickSwitchProject
 )
 
 type focusOwner int
@@ -83,6 +92,7 @@ const (
 	inputSessionRename
 	inputSessionDelete
 	inputWorkspace
+	inputProjectPath
 )
 
 type flow struct {
@@ -123,6 +133,18 @@ type statusNotice struct {
 }
 
 type App struct {
+	inference                    inferenceView
+	turn                         *turnTicket
+	queued                       *followup
+	queueBtn                     widget.Clickable
+	attach                       attachmentPicker
+	refs                         []runtime.Attachment
+	attachBtn                    widget.Clickable
+	feedback                     *feedbackDraft
+	feedbackNext, feedbackRemove widget.Clickable
+	preview                      *artifactPreview
+	previewLoading               bool
+
 	rt     *runtime.Runtime
 	sess   *session.Session
 	agent  string
@@ -136,6 +158,10 @@ type App struct {
 	help   *help.Catalog
 	setup  *setup.Catalog
 
+	cards           map[string]*artifactCard
+	checks          []*artifactCard
+	checking        bool
+	markdown        markdownCache
 	blocks          []block
 	activities      []activityItem
 	busy            bool
@@ -192,6 +218,8 @@ type App struct {
 	sessionSearch  bool
 	splits         map[string]int
 
+	promptMode           runtime.PromptMode
+	modeBtn, profileBtn  widget.Clickable
 	editor               widget.Editor
 	secretEd             widget.Editor
 	chatList             widget.List
@@ -199,8 +227,14 @@ type App struct {
 	helpList             widget.List
 	sessList             widget.List
 	sessionEd            widget.Editor
-	layoutBtn            widget.Clickable
-	themeBtn             widget.Clickable
+	settingsBtn          widget.Clickable
+	startButtons         [len(taskStarts)]widget.Clickable
+	projectBtn           widget.Clickable
+	sessionsBtn          widget.Clickable
+	panels               panelPrefs
+	mode                 paneMode
+	nextWorkspace        string
+	branch               string
 	modelBtn             widget.Clickable
 	newBtn               widget.Clickable
 	searchBtn            widget.Clickable
@@ -234,8 +268,13 @@ type App struct {
 	detailsCopy          widget.Clickable
 	detailsDataCopy      widget.Clickable
 	detailsBack          widget.Clickable
+	evidence             *evidencePanel
+	plan                 *planReview
+	planOpen             widget.Clickable
 	projectReload        widget.Clickable
 	project              projectSnapshot
+	workCache            []inspectorRow
+	projectEpoch         uint64
 	projectLoaded        bool
 	projectLoading       bool
 	projectErr           string
@@ -305,6 +344,8 @@ func newApp(parent context.Context, rt *runtime.Runtime, sess *session.Session, 
 	a.helpList.Axis = layout.Vertical
 	a.sessList.Axis = layout.Vertical
 	a.inspectorList.Axis = layout.Vertical
+	a.panels = loadPanels()
+	a.branch = readBranch(rt.Cfg.Runtime.Workspace)
 	a.ui = a.readUISnapshot()
 	a.hydrate()
 	a.subscribe()
@@ -389,6 +430,23 @@ func (a *App) subscribe() {
 
 func (a *App) apply(ev event.Event) {
 	if sessionID := a.SessionID(); sessionID != "" && ev.SessionID != sessionID && ev.ConversationSessionID != sessionID {
+		return
+	}
+	a.observeInference(ev)
+	if ev.Type != event.ModelTextDelta && ev.Type != event.ModelReasonDelta {
+		a.workCache = nil
+	}
+	if ev.Type == event.WorkflowCompleted || ev.Type == event.GraphCompleted {
+		a.invalidateProject()
+	}
+	if ev.Type == event.ChangeRecorded {
+		a.addChange(ev)
+		return
+	}
+	if ev.Type == event.ArtifactRecorded {
+		if card := a.addArtifact(ev); card != nil {
+			a.checkCard(card)
+		}
 		return
 	}
 	if ev.SessionID != a.SessionID() {
@@ -567,6 +625,19 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	a.attach.stop()
+	if a.overlay == overlayInspector {
+		a.evidence = nil
+		a.plan = nil
+		a.releasePreview()
+	}
+	if a.pickKind == pickCopy {
+		a.pickItems = nil
+	}
+	if a.overlay == overlaySessions {
+		a.sessionSearch = false
+		a.sessionEd.SetText("")
+	}
 	if a.overlay == overlayInput && a.inputKind == inputWorkspace {
 		a.secretEd = widget.Editor{SingleLine: true, Submit: true}
 	}
@@ -590,6 +661,9 @@ func (a *App) ensureClicks(dst *[]widget.Clickable, n int) {
 }
 
 func (a *App) filteredPicks() []pickItem {
+	if a.pickKind == pickSwitchProject || a.pickKind == pickAttachment {
+		return a.pickItems
+	}
 	if a.pickKind == pickCommand {
 		matches := rankCommands(a.commandCatalog(), a.pickFilter)
 		out := make([]pickItem, 0, len(matches))

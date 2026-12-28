@@ -797,12 +797,14 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 	a.busy = true
 	a.activeStartedAt = time.Now()
 	a.status = "running " + name
+	ticket := a.beginTurn()
 	rt := a.rt
 	sess := a.sess
 	a.worker(func(context.Context) {
 		if maxOperations <= 0 {
 			maxOperations = 8
 		}
+		lastRunID := ""
 		workflow := name
 		workflowInput := input
 		var st graph.State
@@ -830,7 +832,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 			resume := func(runID string) (graph.State, error) {
 				return rt.Resume(ctx, runID)
 			}
-			_, st, err = runWorkflowOperation(start, resume, resumeRunID, maxTurnRollovers)
+			lastRunID, st, err = runWorkflowOperation(start, resume, resumeRunID, maxTurnRollovers)
 			resumeRunID = ""
 			operations++
 			if err != nil || len(continuations) == 0 {
@@ -888,11 +890,14 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 			}
 		}
 		if err == nil {
-			rt.Events.Publish(event.New(event.WorkflowCompleted, "workflow/"+name, "", sess.ID, map[string]any{
-				"workflow": name, "operations": operations,
+			rt.Events.Publish(event.New(event.WorkflowCompleted, "workflow/"+name, lastRunID, sess.ID, map[string]any{
+				"workflow": name, "operations": operations, "has_result": note != "" && st["error"] == nil,
 			}))
 		}
+		stopped := ctx.Err() != nil
+		cancel()
 		a.post(func() {
+			stopped = stopped || a.cancelling
 			a.busy = false
 			a.cancelling = false
 			a.cancel = nil
@@ -920,6 +925,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 					a.add("system", note)
 				}
 			}
+			a.finishTurn(ticket, err != nil || st["error"] != nil, stopped)
 		})
 	})
 }
@@ -1060,6 +1066,7 @@ func (a *App) dispatchPackCommand(cmd pack.Command, args string) {
 		if prompt == "" {
 			prompt = cmd.Description
 		}
+		a.inference.reset()
 		a.agent = cmd.Agent
 		a.submit(prompt)
 	case pack.KindWorkflow:

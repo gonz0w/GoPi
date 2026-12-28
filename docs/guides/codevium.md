@@ -59,7 +59,7 @@ For a Codevium repair, review both original proposals and the validation report 
 Supply the resolution in the intent and use the repair task ID in the form or `--repair "$REPAIR_TASK"`.
 
 Choose one to four distinct Go files. Select one function per file.
-Forge checks every target before inference. Each call receives one function and its same-file helper context.
+Forge checks every target before inference. By default each call receives one function and its same-file helper context.
 The model receives no tools or profile. Declared reads record dependencies without extra model context.
 Forge checks the combined edits in the offline Docker sandbox described below.
 Only the first target permits one retry for a failure at that path.
@@ -75,6 +75,49 @@ forge codevium lookup --client "$BIN/codevium-client" \
   --config "$AGENT_PROFILE" --work "$WORK" --agent agent-a \
   --project "$PROJECT" --incarnation "$INCARNATION" --receipt "$PUBLISH_ID"
 ```
+
+## Select cross-file Go context
+
+For one CLI `submit` target, add the following flags to the verified submission above
+and replace its targets and intent with the actual assignment.
+
+```sh
+--context-files pkg/helper.go,pkg/type.go,pkg/entry_test.go --reads go.mod
+```
+
+For a target such as `pkg/entry.go:Entry`, select up to 32 additional Go files
+in the same directory. The grant must cover each path. The target and selected
+files together must fit in 2 MiB. Forge checks the verified baseline on every
+run. It consults no previous search index. It evaluates build constraints for
+Linux on the worker architecture with cgo disabled.
+
+Forge follows function and type references within the package and includes
+the first matching test that directly calls the target, when available.
+Each excerpt carries the physical line range, file SHA-256 and selection reason.
+Ambiguous declarations, unresolved dependencies, selectors in the dependency
+chain or overflow stop submission before inference. The source allowance is
+16 KiB including citations, about 4,096 estimated tokens. Review the selected
+files or use the default mode when this limited resolver cannot bind a symbol.
+
+Additional files that supply excerpts become client reads. Explicit reads stay
+in the sorted, deduplicated list even when they supply no excerpt. Selection
+does not authorize edits to these files.
+
+### Synthetic comparison
+
+Run `go test -count=1 -v ./internal/codevium -run '^TestContextComparison$'`.
+One macOS run used the same 16 KiB ceiling for each strategy and averaged
+100 builds per strategy. Recall counts the helper, type and test. Irrelevant
+tokens count unrelated declarations. Estimates use four bytes per token.
+
+| Strategy | Recall | Omissions | Irrelevant tokens | Total tokens | Mean build time |
+|---|---|---|---|---|---|
+| Target file | 0/3 | 3 | 9 | 22 | 11 µs |
+| Same-file helpers | 0/3 | 3 | 0 | 11 | 17 µs |
+| Scoped declarations | 3/3 | 0 | 0 | 157 | 103 µs |
+
+This fixture places all three dependencies outside the target file. It measures
+retrieval cost and coverage only. It supplies no evidence of model accuracy.
 
 ## Measure the worker
 
@@ -97,6 +140,26 @@ Keep error logs private. Check the exit status and original receipt before furth
   Only reported cached input tokens indicate reuse.
 
 See the [local replay](../testing/codevium-reuse.md) for a synthetic comparison.
+The [task brief replay](../testing/codevium-brief.md) compares prompt cost and hidden test results.
+
+## Interpret Go checks
+
+With `--metrics`, the attempt that reaches candidate preparation includes
+`checks`. Earlier streams may have no checks. Refresh a pinned copy of the
+[metrics schema](../schemas/codevium-metrics-v1.schema.json) for this optional field.
+
+- `parse_format` reports whether the Go formatter could parse and format each changed file. It leaves surrounding code untouched.
+- `selection` is `affected_package` for a single unexported target in a known root module. Forge requires grant coverage of `go.mod`. Exported functions, multiple targets and unclear boundaries use `shared_surface`, `multiple_targets` or `uncertain`. Workspace files and nested modules make the boundary uncertain.
+- `advisory_package` reports the selected package from the same run. A skipped observation can mean no package selection or no passing test in that package. A package pass cannot override a dependent failure.
+- `extra_analyzer` stays skipped. The pinned Go test command already includes standard vet checks. Forge adds no host analyzer or package download.
+- `required_full` must pass. Failed tests and compiler errors can supply a verified repair location. A skipped run, unavailable runner, incomplete evidence, timeout or cached result cannot authorize publication. Interruptions and ambiguous failures count as incomplete.
+
+No stage reuses prior evidence. Each attempt takes a new copy of the exact
+candidate and runs the same pinned toolchain, offline settings and flags.
+Only function bodies can change. A module change requires a new verified baseline.
+
+The [isolated comparison](../testing/codevium-checks.md) explains why the
+worker skips a separate package command.
 
 ## Verify acceptance after reconnect
 

@@ -354,17 +354,21 @@ func (t patchTool) Execute(ctx context.Context, input json.RawMessage, rt tool.R
 			return tool.Result{Content: err.Error(), IsError: true}, err
 		}
 	}
-	msg, err := ApplyPatch(rt.Workspace(), in.Diff)
+	var written []tool.FileReceipt
+	for _, f := range files {
+		tool.ObserveWrite(ctx, rt, f.path)
+	}
+	msg, err := commitPatch(rt.Workspace(), in.Diff, func(path string) { tool.ObserveWrite(ctx, rt, path) }, func(r tool.FileReceipt) { written = append(written, r) })
 	for _, file := range files {
 		_ = t.c.MarkDirty(file.path)
 	}
 	if err != nil {
-		return tool.Result{Content: err.Error(), IsError: true}, err
+		return tool.Result{Content: err.Error(), IsError: true, Written: written}, err
 	}
 	if extra := rt.Hook(ctx, "after_write", ""); extra != "" {
 		msg += "\n" + extra
 	}
-	return tool.Result{Content: msg}, nil
+	return tool.Result{Content: msg, Written: written}, nil
 }
 
 type formatTool struct{ c *Catalog }

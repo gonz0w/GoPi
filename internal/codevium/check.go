@@ -103,6 +103,9 @@ func testResult(result sandbox.ExecutionResult) error {
 		}
 		switch e.Action {
 		case "output":
+			if e.Test == "" && strings.HasPrefix(e.Output, "ok  \t") && strings.HasSuffix(strings.TrimSpace(e.Output), "\t(cached)") {
+				return cachedResult
+			}
 			d.add(e.Output)
 			running[k] = d
 		case "pause", "cont", "bench":

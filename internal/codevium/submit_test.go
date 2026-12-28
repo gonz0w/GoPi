@@ -26,7 +26,11 @@ func fakeRepair(arg func(string) string) {
 			version--
 		}
 	case "propose":
-		if arg("--resume-claim") != strings.Repeat("f", 32) || arg("--reads") != "pkg/data.go" {
+		want := "pkg/data.go"
+		if _, err := os.Stat("scoped"); err == nil {
+			want = "pkg/data.go,pkg/y.go"
+		}
+		if arg("--resume-claim") != strings.Repeat("f", 32) || arg("--reads") != want {
 			os.Exit(2)
 		}
 		if os.WriteFile("sent", []byte("once"), 0600) != nil {
@@ -41,7 +45,7 @@ func fakeRepair(arg func(string) string) {
 }
 
 func TestRepairProposal(t *testing.T) {
-	for _, mode := range []string{"ok", "stale", "outside", "duplicate", "failed check"} {
+	for _, mode := range []string{"ok", "scoped", "changed baseline", "restricted", "stale", "outside", "duplicate", "failed check"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, b []byte, mode os.FileMode) {
@@ -55,11 +59,23 @@ func TestRepairProposal(t *testing.T) {
 			for _, name := range []string{"x", "y", "data"} {
 				write(filepath.Join(base, "pkg", name+".go"), []byte("package p\nfunc "+name+"(n int) int { return n }\n"), 0644)
 			}
+			scoped := mode == "scoped" || mode == "changed baseline" || mode == "restricted"
+			if scoped {
+				write(filepath.Join(state, "scoped"), nil, 0600)
+				write(filepath.Join(base, "pkg/x.go"), []byte("package p\nfunc x(n int) int { return y(n) }\n"), 0644)
+				write(filepath.Join(base, "pkg/unused.go"), []byte("package p\nfunc Hidden(){}"), 0644)
+			}
 			tree, err := snapshot(base, t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
 			s := readyTask()
+			if mode == "restricted" {
+				s.Task.Checkpoint.Grant.Paths = []string{"pkg/x.go", "pkg/data.go", "pkg/unused.go"}
+			}
+			if mode == "changed baseline" {
+				write(filepath.Join(base, "pkg/y.go"), []byte("package p"), 0644)
+			}
 			s.Task.Checkpoint.Role = "repair"
 			s.Task.Checkpoint.Grant.Actions = append(s.Task.Checkpoint.Grant.Actions, "inspect", "checkpoint")
 			raw, _ := json.Marshal(s)
@@ -75,6 +91,9 @@ func TestRepairProposal(t *testing.T) {
 			mdl := &fixedModel{}
 			w := worker{model: mdl, client: c, check: func(_ context.Context, dir string) error {
 				for _, file := range []string{"pkg/x.go", "pkg/y.go"} {
+					if scoped && file == "pkg/y.go" {
+						continue
+					}
 					b, err := os.ReadFile(filepath.Join(dir, file))
 					if err != nil || !bytes.Contains(b, []byte("n * 2")) {
 						t.Fatal("incomplete candidate")
@@ -86,6 +105,10 @@ func TestRepairProposal(t *testing.T) {
 				return nil
 			}}
 			a := assignment{baseline: base, file: "pkg/x.go", name: "x", intent: "double", others: []target{{"pkg/y.go", "y"}}, reads: "pkg/data.go"}
+			if scoped {
+				a.others = nil
+				a.contextFiles = "pkg/y.go,pkg/unused.go"
+			}
 			switch mode {
 			case "outside":
 				a.others[0].file = "other.go"
@@ -99,6 +122,22 @@ func TestRepairProposal(t *testing.T) {
 			}
 			result, err := w.propose(t.Context(), a)
 			_, sent := os.Stat(filepath.Join(state, "sent"))
+			if scoped {
+				if mode != "scoped" {
+					if err == nil || len(mdl.requests) != 0 || !os.IsNotExist(sent) {
+						t.Fatal("unexpected disclosure")
+					}
+					return
+				}
+				if err != nil || sent != nil || len(mdl.requests) != 1 {
+					t.Fatal("scoped proposal failed", err)
+				}
+				prompt := mdl.requests[0].Messages[1].Content
+				if !strings.Contains(prompt, "func y(") || strings.Contains(prompt, "unused.go") || strings.Contains(prompt, "Hidden") || strings.Contains(prompt, "data.go") {
+					t.Fatal("wrong prompt scope")
+				}
+				return
+			}
 			if mode == "ok" {
 				if err != nil || result.Task != s.Task.ID || sent != nil || len(mdl.requests) != 2 {
 					t.Fatalf("repair failed: %v", err)

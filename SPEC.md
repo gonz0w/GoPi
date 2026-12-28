@@ -50,7 +50,7 @@ Go `1.26.12` is the declared build language version. (`go.mod`)
 
 | Capability | Contract |
 | --- | --- |
-| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
+| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. Empty conversations offer explicit setup, saved-task selection and editable prompt starters. The sidebar groups unpinned sessions by local date. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
 | Agents and tools | **Requirement/Current:** configure named model, prompt, tools, policy, sandbox, limits, and skills; expose only registered and policy-covered tools. (`internal/config/config.go`, `internal/agent/runner.go`) |
 | Workflows | **Requirement/Current:** execute and resume YAML graphs containing agent, tool, router, join, parallel, and subgraph nodes. (`internal/graph/node.go`, `docs/workflows/specification.md`) |
 | Code intelligence | **Requirement/Current:** maintain a reconstructible tree-sitter/FTS5 repository index and provide bounded repository maps and code tools. Explicit `Catalog.Refresh` verifies contents even when metadata matches. Timed sweeps can skip clean metadata matches. Pack cites call and import sites. It drops ambiguous facts before inferred facts and extracted facts last. (`docs/code-intelligence.md`, `internal/codeintel/`) |
@@ -165,11 +165,39 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 
 **Conversation — Requirement/Current:** show user input, finalized assistant/reasoning output, meaningful workflow outcomes, and one inline failure notice. Operational model, tool, policy, sandbox, and graph phases belong in Activity, not the transcript. Child-agent draft output must not leak into the parent conversation; only finalized projected turns do. (`internal/gui/transcript.go`, `internal/gui/transcript_test.go`)
 
+**Inspector.** [Work, Activity and Project](docs/user-interface.md#inspector) share the native panel and drawer. Work defaults to the current session and labels project actions separately. Project reads workflow state from the planning service. Session switches and lifecycle updates invalidate prior snapshots. Tool start events include the agent name. Historical tool calls show argument size instead of raw arguments.
+
+**Request context — Current:** Activity groups each model request with its budget and retries. [Request context](docs/user-interface.md#request-context) explains source counts and how the GUI labels token totals.
+
+**Inference details — Current:** The header opens request metrics from budget, start and completion events. The GUI correlates session, run, request and model revision. It samples Forge heap use on demand. See [Inference details](docs/user-interface.md#inference-details).
+
+**Follow-up queue — Current:** During a chat or workflow, the GUI holds one editable plain message in memory. Only the owning completion callback can dispatch it. Failure, cancellation, approval waits or changed session or authorization pause delivery. Replayed events never dispatch a message. See [Queue a follow-up](docs/user-interface.md#queue-a-follow-up).
+
+**Explicit context — Current:** The composer offers bounded graph and task search, exact workspace paths and recent file artifacts. Submission rechecks selected revisions and permissions. Only a local model with a direct loopback transport can receive this data. Forge adds selections to a copy of the user message for that turn. See [Attach context](docs/user-interface.md#attach-context).
+
+**Composer modes — Current:** Execute uses the existing agent tool bridge. Ask and Plan send text prompts without an executor. Both reject pack and workspace slash commands before dispatch. Plan proposes steps in chat. The composer resolves the current agent profile and reuses connection and model commands. (`internal/gui/modes.go`, `internal/runtime/run.go`)
+
+**Roadmap review — Current:** Work shows the local roadmap version, phase states and task dependencies. Reviewers can confirm a proposal or revise one phase description. The planning service checks the active milestone and expected version in the write transaction. A revision creates a proposal. Approval never starts execution. (`internal/gui/plan.go`, `internal/planning/roadmap.go`)
+
 **Activity — Requirement/Current:** normalize operational events into one logical item using run, node, request, and call identities. Graph-node, policy, tool, and sandbox phases for one operation must correlate where identifiers permit. Persisted events hydrate historical activity, while persisted messages can restore missing tool output. (`internal/gui/inspector.go`, `internal/gui/commands.go`, `internal/gui/transcript_test.go`)
 
 **Details — Requirement/Current:** selecting Activity opens a drill-down that shows identity/status/timing once, meaningful output once, an event timeline, and remaining normalized structured data without duplicating output or metadata. It must offer Copy, Copy JSON, and Back to activity while restoring the previous list position. (`internal/gui/inspector.go`, `internal/gui/json_view.go`)
 
-**Presentation requirements/current behavior:** completed assistant content uses the Markdown renderer; long assistant/reasoning sections follow layout collapse thresholds; scrolling away disables follow mode until Jump to latest; transient status/notices stay outside Conversation. Compact widths omit sidebar and inspector panes. (`internal/gui/chrome.go`, `internal/gui/markdown.go`, `internal/layout/layout.go`, `docs/user-interface.md`)
+**Artifact presentation.** Packs can select [native artifact viewers and card actions](docs/packs/specification.md#artifact-cards). Go validates mappings and keeps ownership of dispatch, status and access checks.
+
+**Artifact cards.** New `artifact.recorded` events from `runtime/artifact` carry kind, status, reference, producer and a workspace digest. File events include the SHA-256 digest of committed bytes. New check events include runner counts and the first failure position when available. The runtime distinguishes failed, partial, skipped, missing, cancelled and verified results. Older receipts retain their recorded status. Decision details can include bounded rationale and evidence references. The inspector links outputs by run and direct child activity. Drafting an investigation has no execution or delivery effect. A `workflow.completed` event with `has_result` identifies a pack result by run ID. Conversation deduplicates by event ID and restores cards from session events. No additional lifecycle store or schema migration is required. See [Artifacts](docs/user-interface.md#artifacts) and [Artifact access](docs/security/policy-model.md#artifact-access).
+
+**Turn changes.** Each `change.recorded` event from `runtime/change` belongs to its session and run. Graph events also name the graph run and node. A committed file receipt identifies the bytes Forge wrote. [Git observations](docs/security/policy-model.md#turn-evidence) describe workspace state and confer no ownership. Resume keeps the original checkpoint owner.
+
+**Turn review.** [Review changes](docs/user-interface.md#review-changes-from-a-turn) groups recorded files by run. Forge joins writes only across matching digests and owners. It rechecks access and the current file before display and clipboard export. Review never changes the workspace or index.
+
+**Review feedback.** [Line feedback](docs/user-interface.md#request-a-revision) adds up to four checked line references to one editable comment. Forge rechecks read access and revision continuity before it submits the prompt. The attachment contains coordinates and digests only.
+
+**Confirmed restore.** [File restore](docs/user-interface.md#restore-a-reviewed-file) requires an owned, live file checkpoint. The inspector previews the scope before confirmation. Forge checks current access and file identity again before replacement. This operation does not rewind graph execution or modify the Git index.
+
+**Artifact previews.** The native inspector or drawer opens one authorized file on demand. It rechecks the digest and discards stale reads. [Preview limits](docs/user-interface.md#preview-a-file) apply before display. Conversation input, selection and scroll remain independent.
+
+**Presentation requirements/current behavior:** completed assistant content uses the Markdown renderer with a bounded per-session cache. Copy parts and the keyboard chooser copy code and file references as inert text. The final answer for a run within a turn links to its expanded Activity group. Long assistant/reasoning sections follow layout collapse thresholds; scrolling away disables follow mode until Jump to latest; transient status/notices stay outside Conversation. Below the compact breakpoint, Sessions and Inspector open as drawers. Sessions can dock from the compact breakpoint and Inspector from the wide breakpoint when their nodes exist. Settings manages theme, layout and panel reset. The GUI stores preferred widths in dp and dock visibility in `~/.forge/ui.yaml` under `ui.panels`. A confirmed folder switch restarts the GUI with a fresh session after clean shutdown. (`internal/gui/chrome.go`, `internal/gui/markdown.go`, `internal/layout/layout.go`, `docs/user-interface.md`)
 
 **Current limitations:** tables, images, and executable HTML are not rich-rendered; collapse state is not persisted; compact mode hides panes instead of opening drawers; desktop shortcuts are macOS-oriented. (`docs/user-interface.md`)
 
@@ -340,10 +368,20 @@ A failed check yields no acceptance record. This read needs no Forge lifecycle d
 
 A local proposal requires at least one passing named Go test and complete output.
 A failed build or named test permits one local repair only with a single unambiguous location.
+Before the isolated run Forge checks that every edited file parses and formats.
+A single fresh pinned `go test -json -count=1 -timeout=45s ./...` run supplies
+required evidence on a copy of the exact candidate. Cached output cannot pass.
+Optional [check metrics](docs/guides/codevium.md#interpret-go-checks) separate
+advisory observations from that gate. No test result carries over to another edit.
 Forge matches compiler output to the failed build and test output to the failed test and package.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.
-Forge follows up to two same-file call edges for helper context within 16 KiB.
+By default Forge follows up to two same-file call edges within 16 KiB.
+For a single verified submit target, `--context-files` opts into
+[scoped Go context](docs/guides/codevium.md#select-cross-file-go-context).
+Only approved files in the grant may contribute. The worker cites baseline
+declarations and sends the sorted unique union of additional cited paths and
+explicit reads to the client. The 16 KiB limit includes citations.
 The original intent and snippet stay fixed. Only the previous answer and failure location follow.
 Additional declared reads must remain inside the current task grant.
 

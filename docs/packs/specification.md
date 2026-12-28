@@ -34,6 +34,31 @@ this documentation set.
 Requirements are displayed. They are not dependency resolution or an execution
 gate.
 
+## Artifact cards
+
+Add `artifact_views` to `pack.yaml` to customize conversation cards by kind. For example, this verification report opens the evidence panel and offers a link to Activity.
+
+```yaml
+id: reports
+name: Reports
+artifact_views:
+  version: 1
+  mappings:
+    - kind: verification
+      title: Verification report
+      icon: report
+      viewer: evidence
+      actions: [activity]
+```
+
+Use `preview` for `file`. Use `evidence` for `checks`, `verification`, `validation`, `research`, `attempt` or `pack result`. Any kind can use `activity` to open the run instead. Grouped changes always keep the native review controls.
+
+Choose `report`, `file` or `list` for the icon. Start the title with an ASCII letter or digit. Use up to 48 ASCII letters, digits, spaces, periods, underscores or hyphens. Omit trailing spaces.
+
+List each extra action once. Use `copy` for the recorded reference, `activity` for the run unless it is already the viewer, and `recheck` for files only. Use `[]` for no extra buttons. The list controls visibility. Go still enforces access on each read.
+
+Restart Forge to reload packs. The first valid mapping per kind applies across the registry. Forge reports invalid or duplicate mappings at startup. It skips unsupported versions and uses the default card for unmapped kinds. Existing packs need no edits.
+
 ## Contributions
 
 File basenames provide IDs when an embedded `id` is absent. Pack agents require

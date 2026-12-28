@@ -426,6 +426,9 @@ func TestChecksTaskUnionCallsRunChecks(t *testing.T) {
 	if !ok {
 		t.Fatalf("check_report missing: %s", result.Data)
 	}
+	if result.Checks == nil || result.Checks.Passed != 2 {
+		t.Fatal(result.Checks)
+	}
 	if report["all_pass"] != true || report["all_ran"] != true || report["skipped"] != false {
 		t.Fatalf("check_report=%v", report)
 	}
@@ -533,6 +536,9 @@ func TestChecksEmptyUnionSkipsRun(t *testing.T) {
 	result, err := env.registry.Execute(env.verifierCtx, "lifecycle.checks", raw, env.runtime)
 	if err != nil || result.IsError {
 		t.Fatalf("lifecycle.checks result=%+v err=%v", result, err)
+	}
+	if result.Checks == nil || result.Checks.Passed != 0 {
+		t.Fatal(result.Checks)
 	}
 	if len(env.runtime.calls) != 0 {
 		t.Fatalf("Run calls=%d, want 0", len(env.runtime.calls))

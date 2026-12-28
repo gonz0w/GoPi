@@ -21,7 +21,7 @@ import (
 	"gioui.org/widget/material"
 )
 
-var spinFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+var spinFrames = []string{"|", "/", "–", "\\"}
 
 func (a *App) activityFrame() string {
 	if a.theme.Motion.Mode != "full" {
@@ -37,73 +37,43 @@ func (a *App) layoutHeader(gtx layout.Context, n uilayout.Node) layout.Dimension
 		gtx.Constraints.Max.Y = h
 	}
 	a.fill(gtx, a.pal.Header)
-	st := a.rt.ConnectionStatus()
-	modelName := "no model"
-	modelCol := a.pal.Danger
-	if st.Model != "" {
-		modelName = st.Model
-		modelCol = a.pal.Accent
-	} else if a.sess != nil && a.sess.Model != "" && a.sess.Model != "default" {
-		modelName = a.sess.Model
-		modelCol = a.pal.Accent
-	}
-	if a.busy {
-		modelName = a.activityFrame() + "  " + a.status
-		modelCol = a.pal.Accent
-	}
-	if a.layoutBtn.Clicked(gtx) {
-		a.startLayoutPick()
-	}
-	if a.themeBtn.Clicked(gtx) {
-		a.startThemePick()
-	}
+	connection, col := a.inferenceCaption(), a.pal.Accent
 	if a.modelBtn.Clicked(gtx) {
-		a.command("/model")
+		a.openInference()
+	}
+	if a.settingsBtn.Clicked(gtx) {
+		a.startSettings()
+	}
+	if a.projectBtn.Clicked(gtx) {
+		a.chooseProject()
+	}
+	if a.sessionsBtn.Clicked(gtx) {
+		a.toggleSessions()
 	}
 	if a.inspectBtn.Clicked(gtx) {
-		a.openInspector(inspectorActivity)
-		if a.compact(gtx) {
-			a.showInspectorOverlay()
+		a.toggleInspector()
+	}
+	project := filepath.Base(a.rt.Cfg.Runtime.Workspace)
+	if a.branch != "" {
+		project += " · " + a.branch
+	}
+	control := func(btn *widget.Clickable, name string, c color.NRGBA) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return a.button(gtx, btn, btnGhost, name, a.pal.Header, c) })
 		}
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Left: unit.Dp(16), Right: unit.Dp(14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.label(gtx, 15, a.pal.Fg, "FORGE", font.Bold, 1)
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						if gtx.Constraints.Max.X < gtx.Dp(420) {
-							return layout.Dimensions{}
-						}
-						return a.label(gtx, 12, a.pal.Muted, "local agents · you stay in the loop", font.Normal, 1)
-					}),
-					layout.Flexed(1, layout.Spacer{}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.button(gtx, &a.inspectBtn, btnGhost, "Inspect", a.pal.Header, a.pal.Accent)
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.button(gtx, &a.layoutBtn, btnGhost, "Layout · "+a.lay.Title(), a.pal.Header, color.NRGBA{})
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						name := a.theme.Name
-						if name == "" {
-							name = a.theme.ID
-						}
-						return a.button(gtx, &a.themeBtn, btnGhost, "Theme · "+name, a.pal.Header, color.NRGBA{})
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.button(gtx, &a.modelBtn, btnGhost, modelName, a.pal.Header, modelCol)
-					}),
-				)
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				gtx.Constraints.Min.Y = 0
+				return a.label(gtx, 14, a.pal.Fg, "FORGE", font.Bold, 1)
 			})
 		}),
-		layout.Rigid(a.hLine),
+		layout.Rigid(control(&a.sessionsBtn, "Sessions", a.pal.Fg)),
+		layout.Flexed(1, control(&a.projectBtn, project, a.pal.Fg)),
+		layout.Flexed(0.85, control(&a.modelBtn, connection, col)),
+		layout.Rigid(control(&a.inspectBtn, "Inspector", a.pal.Accent)),
+		layout.Rigid(control(&a.settingsBtn, "Settings", a.pal.Fg)),
 	)
 }
 
@@ -118,7 +88,11 @@ func (a *App) layoutSidebar(gtx layout.Context, n uilayout.Node) layout.Dimensio
 			a.requestFocus(focusSessionSearch)
 		} else {
 			a.sessionEd.SetText("")
-			a.requestFocus(focusComposer)
+			if a.overlay == overlaySessions {
+				a.requestFocus(focusOverlay)
+			} else {
+				a.requestFocus(focusComposer)
+			}
 		}
 	}
 	visible := a.visibleSessions()
@@ -172,7 +146,18 @@ func (a *App) layoutSidebar(gtx layout.Context, n uilayout.Node) layout.Dimensio
 						})
 					}
 					return material.List(a.th, &a.sessList).Layout(gtx, len(visible), func(gtx layout.Context, i int) layout.Dimensions {
-						return a.sessionRow(gtx, visible[i], i)
+						group := sessionGroup(visible[i], gtx.Now)
+						if i > 0 && sessionGroup(visible[i-1], gtx.Now) == group {
+							return a.sessionRow(gtx, visible[i], i)
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Inset{Left: 16, Top: 8, Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return a.label(gtx, 11, a.pal.Muted, group, font.Medium, 1)
+								})
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return a.sessionRow(gtx, visible[i], i) }),
+						)
 					})
 				}),
 			)
@@ -206,11 +191,11 @@ func (a *App) sessionSearchBox(gtx layout.Context) layout.Dimensions {
 
 func (a *App) sessionRow(gtx layout.Context, s *session.Session, i int) layout.Dimensions {
 	title := clipRunes(sessionTitle(s), 42)
-	when := s.UpdatedAt.Local().Format("Jan 2  15:04")
-	if s.UpdatedAt.IsZero() {
-		when = s.CreatedAt.Local().Format("Jan 2  15:04")
-	}
+	when := sessionTime(s).Format("15:04")
 	active := a.sess != nil && s.ID == a.sess.ID
+	if active {
+		when = "Active · " + when
+	}
 	return layout.Inset{Left: unit.Dp(8), Right: unit.Dp(8), Top: unit.Dp(2), Bottom: unit.Dp(2)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		macro := op.Record(gtx.Ops)
@@ -277,7 +262,7 @@ func (a *App) sessionRow(gtx layout.Context, s *session.Session, i int) layout.D
 }
 
 func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
-	if !a.hasChat() && !a.busy {
+	if !a.hasChat() && !a.busy && a.queued == nil {
 		return a.layoutWelcome(gtx)
 	}
 	if a.latestBtn.Clicked(gtx) {
@@ -308,10 +293,13 @@ func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
 							return a.layoutActivityRow(gtx)
 						}
 						section := &a.blocks[indices[i]]
+						if section.artifact != nil {
+							return a.layoutArtifact(gtx, section.artifact)
+						}
 						if isBufferedModelBlock(*section) {
 							return layout.Dimensions{}
 						}
-						return a.layoutBlock(gtx, section, i == itemCount-1)
+						return a.layoutBlock(gtx, section, i == itemCount-1, a.turnSummaryAt(indices, i))
 					})
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -324,6 +312,7 @@ func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
 						})
 					})
 				}),
+				layout.Rigid(a.layoutFollowup),
 			)
 		})
 	})
@@ -360,13 +349,15 @@ func (a *App) layoutActivityRow(gtx layout.Context) layout.Dimensions {
 	return layout.Inset{Bottom: unit.Dp(4)}.Layout(gtx, func(layout.Context) layout.Dimensions { return dims })
 }
 
-func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimensions {
+func (a *App) layoutBlock(gtx layout.Context, bl *block, last, showSummary bool) layout.Dimensions {
 	progress := a.motionProgress(gtx, bl.AppearedAt, false)
-	offset := op.Offset(image.Pt(0, int(float32(gtx.Dp(4))*(1-progress)))).Push(gtx.Ops)
-	defer offset.Pop()
-	opacity := paint.PushOpacity(gtx.Ops, progress)
-	defer opacity.Pop()
-	visual := a.visualFor(bl.Kind)
+	if progress < 1 {
+		offset := op.Offset(image.Pt(0, int(float32(gtx.Dp(4))*(1-progress)))).Push(gtx.Ops)
+		defer offset.Pop()
+		opacity := paint.PushOpacity(gtx.Ops, progress)
+		defer opacity.Pop()
+	}
+	visual := a.transcriptVisual(bl.Kind)
 	fg := visual.FG
 	bot := unit.Dp(a.lay.Conversation.MessageGap)
 	if bot <= 0 {
@@ -378,7 +369,7 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 	copyClick := a.blockControl(a.blockCopy, bl.ID)
 	toggleClick := a.blockControl(a.blockToggle, bl.ID)
 	if copyClick.Clicked(gtx) {
-		a.copyText(bl.Text)
+		a.copyTranscript(bl.Text)
 	}
 	if toggleClick.Clicked(gtx) {
 		bl.Collapsed = !bl.Collapsed
@@ -399,8 +390,10 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 						return layout.Dimensions{}
 					}
 					return layout.Inset{Top: unit.Dp(4)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						contentOpacity := paint.PushOpacity(gtx.Ops, a.motionProgress(gtx, bl.ChangedAt, false))
-						defer contentOpacity.Pop()
+						if p := a.motionProgress(gtx, bl.ChangedAt, false); p < 1 {
+							contentOpacity := paint.PushOpacity(gtx.Ops, p)
+							defer contentOpacity.Pop()
+						}
 						if bl.Collapsed {
 							return a.plainTranscriptText(gtx, bl.ID+":preview", previewText(bl.Text, a.lay.Conversation.PreviewLines), fg, bl.Kind == "thinking")
 						}
@@ -427,7 +420,7 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 					})
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					if bl.Kind != "assistant" || bl.RunID == "" {
+					if !showSummary {
 						return layout.Dimensions{}
 					}
 					return a.layoutTurnActivityLink(gtx, bl)
@@ -467,8 +460,14 @@ func (a *App) layoutBlockHeader(gtx layout.Context, bl *block, visual contentVis
 		title = visual.Prefix
 	}
 	status := bl.Status
+	if status == "complete" {
+		status = ""
+	}
 	if bl.Duration > 0 {
-		status += " · " + bl.Duration.Round(time.Millisecond).String()
+		if status != "" {
+			status += " · "
+		}
+		status += bl.Duration.Round(time.Millisecond).String()
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -477,6 +476,16 @@ func (a *App) layoutBlockHeader(gtx layout.Context, bl *block, visual contentVis
 		layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return a.label(gtx, 10, a.pal.Muted, status, font.Normal, 1)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if !a.hasCopyParts(bl) {
+				return layout.Dimensions{}
+			}
+			button := a.blockControl(a.blockCopy, bl.ID+":parts")
+			if button.Clicked(gtx) {
+				a.startCopyPick([]block{*bl})
+			}
+			return a.button(gtx, button, btnGhost, "Copy parts", a.pal.Bg, a.pal.Accent)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if bl.Text == "" {
@@ -498,39 +507,43 @@ func (a *App) plainTranscriptText(gtx layout.Context, key, text string, fg color
 }
 
 func (a *App) layoutMarkdown(gtx layout.Context, bl *block, bodyFG color.NRGBA) layout.Dimensions {
-	parts := parseMarkdown(bl.Text)
-	codeIndex := 0
+	parts := a.markdown.parts(bl.Text)
 	children := make([]layout.FlexChild, 0, len(parts))
-	for partIndex, part := range parts {
-		partIndex := partIndex
-		part := part
+	codeIndex := 0
+	for i, part := range parts {
+		idx := codeIndex
+		if part.Kind == "code" {
+			codeIndex++
+		}
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if part.Kind == "code" {
-				idx := codeIndex
-				codeIndex++
-				return a.layoutCodeBlock(gtx, bl.ID, idx, part)
-			}
-			size, weight := unit.Sp(14), font.Normal
-			inset := layout.Inset{Bottom: unit.Dp(7)}
-			if part.Kind == "heading" {
-				size, weight = unit.Sp(18), font.Medium
-				if part.Level > 2 {
-					size = 16
-				}
-				inset.Top = unit.Dp(5)
-			}
-			return inset.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				label := material.Body1(a.th, part.Text)
-				label.Color, label.TextSize, label.Font.Weight = bodyFG, size, weight
-				if part.Kind == "quote" {
-					label.Color = a.pal.Secondary
-					label.Font.Style = font.Italic
-				}
-				return a.layoutSelectableLabel(gtx, fmt.Sprintf("%s:markdown:%d", bl.ID, partIndex), label)
-			})
+			return a.layoutMarkdownPart(gtx, bl.ID, i, idx, part, bodyFG)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+func (a *App) layoutMarkdownPart(gtx layout.Context, id string, partIndex, codeIndex int, part markdownPart, bodyFG color.NRGBA) layout.Dimensions {
+	if part.Kind == "code" {
+		return a.layoutCodeBlock(gtx, id, codeIndex, part)
+	}
+	size, weight := unit.Sp(14), font.Normal
+	inset := layout.Inset{Bottom: unit.Dp(7)}
+	if part.Kind == "heading" {
+		size, weight = unit.Sp(18), font.Medium
+		if part.Level > 2 {
+			size = 16
+		}
+		inset.Top = unit.Dp(5)
+	}
+	return inset.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		label := material.Body1(a.th, part.Text)
+		label.Color, label.TextSize, label.Font.Weight = bodyFG, size, weight
+		if part.Kind == "quote" {
+			label.Color = a.pal.Secondary
+			label.Font.Style = font.Italic
+		}
+		return a.markedLabel(gtx, fmt.Sprintf("%s:markdown:%d", id, partIndex), label, part.marks)
+	})
 }
 
 func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, part markdownPart) layout.Dimensions {
@@ -541,7 +554,7 @@ func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, par
 	a.codeCopy[blockID] = controls
 	control := a.codeCopy[blockID][index]
 	if control.Clicked(gtx) {
-		a.copyText(part.Text)
+		a.copyTranscript(part.Text)
 	}
 	macro := op.Record(gtx.Ops)
 	dims := layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(9), Left: unit.Dp(10), Right: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -560,7 +573,7 @@ func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, par
 				label := material.Body1(a.th, part.Text)
 				label.Color, label.TextSize = a.pal.CodeFG, 13
 				label.Font.Typeface = "Go Mono"
-				return a.layoutSelectableLabel(gtx, fmt.Sprintf("%s:code:%d", blockID, index), label)
+				return a.markedLabel(gtx, fmt.Sprintf("%s:code:%d", blockID, index), label, part.marks)
 			}),
 		)
 	})
@@ -572,81 +585,6 @@ func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, par
 	a.paintSurface(gtx, dims.Size, a.pal.CodeBG, a.pal.CodeBorder, unit.Dp(radius))
 	call.Add(gtx.Ops)
 	return dims
-}
-
-func (a *App) layoutWelcome(gtx layout.Context) layout.Dimensions {
-	st := a.rt.ConnectionStatus()
-	inited := a.ui.initialized
-	type step struct {
-		ok       bool
-		cmd, why string
-	}
-	steps := []step{
-		{st.Model != "", "/connect", "attach a model"},
-		{inited, "/init", "this folder becomes a project"},
-		{false, "/help", "the map"},
-		{false, "/tools", "what to install"},
-	}
-	for _, l := range a.launchItems() {
-		hint := l.Hint
-		if hint == "" {
-			hint = "pack command"
-		}
-		steps = append(steps, step{false, l.Slash, hint})
-	}
-	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Max.X = gtx.Dp(520)
-		if gtx.Constraints.Max.X > gtx.Constraints.Min.X && gtx.Constraints.Min.X > 0 {
-			// keep
-		}
-		macro := op.Record(gtx.Ops)
-		dims := layout.Inset{Top: unit.Dp(22), Bottom: unit.Dp(22), Left: unit.Dp(24), Right: unit.Dp(24)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			var children []layout.FlexChild
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 18, a.pal.Accent, "A thin harness. Small models. Real tools.", font.Medium, 2)
-			}))
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout))
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 13, a.pal.Muted, "You drive. Tests decide. Packs are optional.", font.Normal, 2)
-			}))
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(18)}.Layout))
-			for _, s := range steps {
-				s := s
-				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					mark, mcol := "○", a.pal.Muted
-					if s.ok {
-						mark, mcol = "●", a.pal.Accent
-					}
-					return layout.Inset{Bottom: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.label(gtx, 13, mcol, mark, font.Normal, 1)
-							}),
-							layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.label(gtx, 13, a.pal.Accent, s.cmd, font.Medium, 1)
-							}),
-							layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return a.label(gtx, 13, a.pal.Muted, s.why, font.Normal, 1)
-							}),
-						)
-					})
-				}))
-			}
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout))
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 12, a.pal.Muted, "Type to chat · Enter sends · Shift+Enter for a newline · ↑ history when the box is empty · Esc closes dialogs", font.Normal, 2)
-			}))
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-		})
-		call := macro.Stop()
-		rr := gtx.Dp(14)
-		bg := a.pal.Card
-		paint.FillShape(gtx.Ops, bg, clip.RRect{Rect: image.Rectangle{Max: dims.Size}, NE: rr, NW: rr, SE: rr, SW: rr}.Op(gtx.Ops))
-		call.Add(gtx.Ops)
-		return dims
-	})
 }
 
 func (a *App) layoutSelectableLabel(gtx layout.Context, key string, label material.LabelStyle) layout.Dimensions {
@@ -683,6 +621,9 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 		}
 	}
 	if text := a.editor.Text(); text != a.slashText {
+		if !a.busy && a.feedback == nil && a.overlay == overlayNone && (text == "@" || strings.HasSuffix(text, " @") || strings.HasSuffix(text, "\n@")) {
+			a.openAttachments(true)
+		}
 		a.slashText = text
 		a.slashDismissed = false
 		a.slashIdx = 0
@@ -693,16 +634,6 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 		} else {
 			a.submitEditor()
 		}
-	}
-	var hints []string
-	for _, spec := range a.commandCatalog() {
-		if spec.Hint || spec.Slash == "/init" && !a.ui.initialized {
-			hints = append(hints, spec.Slash)
-		}
-	}
-	hint := strings.Join(hints, "  ")
-	if a.busy {
-		hint = "/cancel or the Stop button interrupts the run"
 	}
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(a.hLine),
@@ -726,7 +657,21 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: unit.Dp(18), Right: unit.Dp(16), Bottom: unit.Dp(6)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 11, a.pal.Muted, hint, font.Normal, 1)
+				if a.feedback != nil {
+					return a.layoutFeedback(gtx)
+				}
+				if a.busy {
+					if a.turn != nil && !a.cancelling && a.queued == nil {
+						if a.queueBtn.Clicked(gtx) && a.overlay == overlayNone {
+							a.queuePrompt()
+						}
+						return a.queueBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return a.label(gtx, 12, a.pal.Accent, "Queue follow-up · Enter", font.Medium, 1)
+						})
+					}
+					return a.label(gtx, 11, a.pal.Muted, "/cancel or the Stop button interrupts the run", font.Normal, 1)
+				}
+				return a.layoutIntent(gtx)
 			})
 		}),
 	)
@@ -839,7 +784,7 @@ func (a *App) layoutStatusBar(gtx layout.Context, n uilayout.Node) layout.Dimens
 		gtx.Constraints.Max.Y = h
 	}
 	a.fill(gtx, a.pal.Status)
-	view := resolveStatusBar(a.bar, a.vars(), a.compact(gtx))
+	view := resolveStatusBar(a.bar, a.vars(), a.mode == narrow)
 	render := func(gtx layout.Context, items []statusText, fallback color.NRGBA) layout.Dimensions {
 		children := make([]layout.FlexChild, 0, len(items)*2)
 		for i, item := range items {

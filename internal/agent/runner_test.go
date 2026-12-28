@@ -145,7 +145,7 @@ func TestRunCompactsAtSoftCeilingAndReportsCategories(t *testing.T) {
 		return []model.ModelEvent{{Type: model.TextDelta, Text: "ok"}, {Type: model.CompletedEvent}}
 	}}
 	if err := Run(context.Background(), Params{
-		Agent: Agent{Name: "worker", SystemPrompt: "instructions"}, Session: sess, Model: mdl, Tools: tools, Events: bus,
+		Agent: Agent{Name: "worker", SystemPrompt: "instructions", SkillBodies: 1, SkillMenu: 2}, Session: sess, Model: mdl, Tools: tools, Events: bus,
 		RepositoryContext: "repository", MaxTokens: maxTokens,
 	}); err != nil {
 		t.Fatal(err)
@@ -160,6 +160,16 @@ func TestRunCompactsAtSoftCeilingAndReportsCategories(t *testing.T) {
 	}
 	if data["compacted"] != true || data["target_budget"] != float64(target) || data["budget"] != float64(maxTokens) {
 		t.Fatalf("budget telemetry=%+v", data)
+	}
+	summary := data["context_summary"].(map[string]any)
+	sent := 0
+	for _, msg := range request.Messages {
+		if msg.Role != "system" {
+			sent++
+		}
+	}
+	if summary["messages"] != float64(sent) || summary["excluded"] != float64(3-sent) || summary["tools"] != float64(len(request.Tools)) || summary["skill_bodies"] != float64(1) || summary["skill_menu"] != float64(2) {
+		t.Fatal(summary)
 	}
 	beforeCategories, ok := data["before_categories"].(map[string]any)
 	if !ok {
@@ -732,6 +742,9 @@ func TestRunEmitsRequestTelemetry(t *testing.T) {
 			}
 			if completed["node"] != "work" || completed["provider"] != "openai" || completed["provider_model"] != "gpt-test" {
 				t.Fatalf("telemetry context=%+v", completed)
+			}
+			if completed["first_delta_us"] == nil || completed["output_observed"] != true {
+				t.Fatal(completed)
 			}
 			usage := completed["provider_usage"].(map[string]any)
 			if usage["input_tokens"] != float64(120) || usage["cached_input_tokens"] != float64(40) {

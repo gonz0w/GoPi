@@ -20,6 +20,7 @@ type report struct {
 	start         time.Time
 }
 type attempt struct {
+	Checks       *goChecks    `json:"checks,omitempty"`
 	Kind         string       `json:"kind"`
 	ContextUS    int64        `json:"context_us"`
 	FirstTokenUS *int64       `json:"first_token_us"`

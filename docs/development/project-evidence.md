@@ -18,8 +18,9 @@ The server can preserve both across client changes. Forge can select the smalles
 | Who decides success? | The local workflow applies its gates. | Forge reports local checks. Only Codevium records acceptance. |
 
 Keep Codevium claims out of Prime Directive. Keep credentials, private profiles and tool authority outside the prompt.
-The current submit worker gives the model a function and same-file context. Declared reads alone add no prompt text.
-The proposed comparison needs a separate fixture before any change to that boundary.
+By default, the submit worker gives the model a function and same-file context.
+For a single target, the operator can select [cross-file Go context](../guides/codevium.md#select-cross-file-go-context) within the grant.
+Declared reads alone add no prompt text. Test proposed evidence retrieval in a separate fixture.
 
 ## A handoff without a transcript
 

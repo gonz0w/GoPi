@@ -179,14 +179,21 @@ func (t Write) Execute(ctx context.Context, input json.RawMessage, rt tool.Runti
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		return tool.Result{Content: err.Error(), IsError: true}, ferr.Tool("write", err.Error())
 	}
-	if err := fsx.AtomicWrite(p, []byte(in.Content), 0o644); err != nil {
+	tool.ObserveWrite(ctx, rt, in.Path)
+	staged, err := fsx.StageWrite(p, []byte(in.Content), 0o644)
+	if err != nil {
+		return tool.Result{Content: err.Error(), IsError: true}, ferr.Tool("write", err.Error())
+	}
+	defer staged.Cleanup()
+	tool.ObserveWrite(ctx, rt, in.Path)
+	if err := staged.Commit(); err != nil {
 		return tool.Result{Content: err.Error(), IsError: true}, ferr.Tool("write", err.Error())
 	}
 	msg := "wrote " + in.Path
 	if extra := rt.Hook(ctx, "after_write", in.Path); extra != "" {
 		msg += "\n" + extra
 	}
-	return tool.Result{Content: msg}, nil
+	return tool.Result{Content: msg, Written: []tool.FileReceipt{tool.Written(in.Path, []byte(in.Content))}}, nil
 }
 
 type List struct{}

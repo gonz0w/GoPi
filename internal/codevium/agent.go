@@ -19,8 +19,8 @@ import (
 )
 
 type assignment struct {
-	baseline, file, name, intent, reads string
-	others                              []target
+	baseline, file, name, intent, reads, contextFiles string
+	others                                            []target
 }
 
 type worker struct {
@@ -34,17 +34,45 @@ const goImage = "golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3
 
 func checkGo(ctx context.Context, dir string) error {
 	box := sandbox.NewContainer("codevium", config.Sandbox{Image: goImage}, dir)
-	result, err := box.Execute(ctx, sandbox.ExecutionSpec{
+	return runGo(ctx, box.Execute)
+}
+
+func goSpec() sandbox.ExecutionSpec {
+	return sandbox.ExecutionSpec{
 		Command: []string{"go", "test", "-json", "-count=1", "-timeout=45s", "./..."}, Env: map[string]string{"GOPROXY": "off", "GOTOOLCHAIN": "local"},
 		Timeout: 90 * time.Second, CPU: 2, MemoryMB: 2048, MaxOutputBytes: 1 << 20,
-	})
+	}
+}
+
+func runGo(ctx context.Context, execute func(context.Context, sandbox.ExecutionSpec) (sandbox.ExecutionResult, error)) error {
+	var checks *goChecks
+	if m := currentAttempt(ctx); m != nil {
+		checks = m.Checks
+	}
+	result, err := execute(ctx, goSpec())
 	if err != nil {
+		if checks != nil {
+			checks.Required = "unavailable"
+		}
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			if checks != nil {
+				checks.Required = "incomplete"
+			}
 			return errors.New("isolated Go check interrupted, verify Docker cleanup before retrying")
 		}
 		return errors.New("isolated Go check failed or unavailable")
 	}
-	return testResult(result)
+	if result.ExitCode >= 125 && result.ExitCode <= 127 {
+		if checks != nil {
+			checks.Required = "unavailable"
+		}
+		return errors.New("isolated Go check unavailable")
+	}
+	err = testResult(result)
+	if checks != nil {
+		checks.observe(result, err)
+	}
+	return err
 }
 
 func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
@@ -111,6 +139,9 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			seen[p] = true
 		}
 	}
+	if a.contextFiles != "" && len(a.others) > 0 {
+		return empty, denied
+	}
 	if len(a.others) > 0 {
 		if err := w.editOthers(ctx, a, s, files, candidate, unchanged); err != nil {
 			return empty, err
@@ -121,7 +152,19 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if err != nil {
 		return empty, badSource
 	}
-	fragment, err := timedContext(ctx, src, a.name, a.file)
+	var fragment string
+	if a.contextFiles != "" {
+		if w.client.selection == nil {
+			return empty, denied
+		}
+		start := time.Now()
+		fragment, a.reads, err = scopedContext(base, a, s, w.client.role(), files)
+		if m := currentAttempt(ctx); m != nil {
+			m.ContextUS += time.Since(start).Microseconds()
+		}
+	} else {
+		fragment, err = timedContext(ctx, src, a.name, a.file)
+	}
 	if err != nil {
 		return empty, err
 	}
@@ -137,12 +180,16 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		if err != nil {
 			return empty, err
 		}
+		plan := planGo(ctx, base, a, files, s)
 		edited, err := replaceBody(src, a.name, body)
 		if err != nil {
 			return empty, err
 		}
 		if err = os.WriteFile(path, edited, 0644); err != nil {
 			return empty, badSource
+		}
+		if err := plan.validate(candidate, a); err != nil {
+			return empty, err
 		}
 		// Tests get a separate copy. Test writes cannot enter the proposal.
 		if _, err = snapshot(candidate, trial); err != nil {

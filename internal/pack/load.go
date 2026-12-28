@@ -12,13 +12,14 @@ import (
 )
 
 type Registry struct {
-	packs        []*Pack
-	skills       map[string]Skill
-	commands     map[string]Command
-	commandPacks map[string]string
-	views        map[string]View
-	cmdOrder     []string
-	diagnostics  []string
+	artifactViews map[string]ArtifactView
+	packs         []*Pack
+	skills        map[string]Skill
+	commands      map[string]Command
+	commandPacks  map[string]string
+	views         map[string]View
+	cmdOrder      []string
+	diagnostics   []string
 }
 
 func Load(dirs ...string) (*Registry, error) {
@@ -42,6 +43,9 @@ func Load(dirs ...string) (*Registry, error) {
 				continue
 			}
 			p, err := loadPack(filepath.Join(dir, e.Name()))
+			if err != nil && !os.IsNotExist(err) {
+				r.diagnostics = append(r.diagnostics, fmt.Sprintf("pack %q ignored: cannot read or decode pack.yaml", e.Name()))
+			}
 			if err != nil || p == nil || p.Manifest.ID == "" {
 				continue
 			}
@@ -58,6 +62,8 @@ func Load(dirs ...string) (*Registry, error) {
 
 func (r *Registry) add(p *Pack) {
 	r.packs = append(r.packs, p)
+	r.registerArtifacts(p.Manifest.ID, &p.artifacts)
+	p.artifacts = yaml.Node{}
 	for id, s := range p.Skills {
 		r.skills[id] = s
 	}
@@ -139,6 +145,11 @@ func (r *Registry) Requires() []Require {
 }
 
 func (r *Registry) ApplySkills(base string, names []string) string {
+	text, _ := r.ApplySkillsWithCount(base, names)
+	return text
+}
+
+func (r *Registry) ApplySkillsWithCount(base string, names []string) (string, int) {
 	var parts []string
 	if strings.TrimSpace(base) != "" {
 		parts = append(parts, base)
@@ -167,7 +178,7 @@ func (r *Registry) ApplySkills(base string, names []string) string {
 			add(s)
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	return strings.Join(parts, "\n\n"), len(added)
 }
 
 func (r *Registry) ApplySkillTools(base []string, names []string) []string {
@@ -262,15 +273,20 @@ func loadPack(dir string) (*Pack, error) {
 	if err != nil {
 		return nil, err
 	}
-	var man Manifest
-	if err := yaml.Unmarshal(raw, &man); err != nil {
+	var doc struct {
+		Manifest  `yaml:",inline"`
+		Artifacts yaml.Node `yaml:"artifact_views"`
+	}
+	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
+	man := doc.Manifest
 	if man.ID == "" {
 		man.ID = filepath.Base(dir)
 	}
 	p := &Pack{
 		Manifest:  man,
+		artifacts: doc.Artifacts,
 		Dir:       dir,
 		Agents:    map[string]config.Agent{},
 		Policies:  map[string]config.Policy{},

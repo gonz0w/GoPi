@@ -517,6 +517,10 @@ func cmdInteractive(ctx context.Context, rt *runtime.Runtime, agentName, session
 		if code == 0 && result.SessionID != "" {
 			fmt.Fprintf(os.Stdout, "forge --session %s\n", result.SessionID)
 		}
+		if code == 0 && result.Restart() != nil {
+			fmt.Fprintln(os.Stderr, "Cannot reopen project")
+			code = 1
+		}
 		os.Exit(code)
 	})
 	return commandResult{} // app.Main is non-returning on desktop platforms.

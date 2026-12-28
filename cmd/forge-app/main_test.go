@@ -95,3 +95,14 @@ func captureStderr(t *testing.T, fn func()) string {
 	}
 	return string(output)
 }
+
+func TestLaunchWorkspace(t *testing.T) {
+	if got := launchWorkspace("/original", "", []string{"--workspace", "/chosen folder"}); got != "/chosen folder" {
+		t.Fatal(got)
+	}
+	for _, args := range [][]string{nil, {"--workspace", "relative"}, {"--workspace", "/other", "extra"}} {
+		if got := launchWorkspace("/original", "", args); got != "/original" {
+			t.Fatal(got)
+		}
+	}
+}

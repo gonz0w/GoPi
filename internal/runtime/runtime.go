@@ -49,6 +49,7 @@ import (
 )
 
 type Runtime struct {
+	baselines    baselineCache
 	Cfg          *config.Config
 	Events       *event.Bus
 	Store        store.Store
@@ -489,7 +490,7 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 	}
 	slog.Info("tool started", "tool", call.Name, "agent", ag.Name, "run_id", runID, "session_id", sess.ID)
 	publish(event.New(event.ToolStarted, src, runID, sess.ID, map[string]any{
-		"call_id": call.ID, "tool": call.Name, "status": "running", "duration_ms": int64(0),
+		"call_id": call.ID, "tool": call.Name, "agent": ag.Name, "status": "running", "duration_ms": int64(0),
 		"node":           nodeID,
 		"argument_bytes": len(call.Arguments), "argument_sha256": fmt.Sprintf("%x", sha256.Sum256(call.Arguments)),
 	}))
@@ -533,8 +534,20 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 		return res, err
 	}
 	tr := &toolRuntime{rt: rt, agent: ag, runID: runID, sessionID: sess.ID, conversationSessionID: conversationSessionID, callID: call.ID, nodeID: nodeID}
+	tr.startChanges(ctx, call.Name)
 	res, err := rt.Tools.Execute(ctx, call.Name, call.Arguments, tr)
+	tr.finishChanges(ctx, res.Written, err != nil || res.IsError)
 	if err != nil || res.IsError {
+		if call.Name == "lifecycle.checks" {
+			receipt := Artifact{Kind: "checks", Status: "missing", Reference: "lifecycle.checks", Producer: ag.Name, Workspace: workspaceID(rt.Cfg.Runtime.Workspace)}
+			if ctx.Err() != nil {
+				receipt.Status = "cancelled"
+				receipt.Checks = &tool.CheckSummary{Cancelled: true}
+			}
+			if receipt.valid() {
+				publish(event.New(event.ArtifactRecorded, "runtime/artifact", runID, sess.ID, receipt))
+			}
+		}
 		msg := res.Content
 		if msg == "" && err != nil {
 			msg = err.Error()
@@ -545,6 +558,9 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 		publish(event.New(event.ToolFailed, src, runID, sess.ID, map[string]any{"call_id": call.ID, "tool": call.Name, "node": nodeID, "status": "failed", "duration_ms": time.Since(started).Milliseconds(), "error": msg}))
 		slog.Error("tool failed", "tool", call.Name, "run_id", runID, "duration", time.Since(started), "error", msg)
 		return res, err
+	}
+	for _, receipt := range rt.artifactReceipts(ag.Name, call.Name, res) {
+		publish(event.New(event.ArtifactRecorded, "runtime/artifact", runID, sess.ID, receipt))
 	}
 	rt.maintainKnowledgeAfterTool(ctx, call, res)
 	duration := time.Since(started)
@@ -703,6 +719,7 @@ func (rt *Runtime) authorizeLifecycleTool(ctx context.Context, ag agent.Agent, t
 }
 
 type toolRuntime struct {
+	changes               *changeSet
 	rt                    *Runtime
 	agent                 agent.Agent
 	runID                 string

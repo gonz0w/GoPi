@@ -49,6 +49,7 @@ var coreCommandCatalog = []CommandSpec{
 	{Slash: "/connect", Title: "Connect provider", Description: "Connect a model provider", Category: "Models", Hint: true},
 	{Slash: "/model", Title: "Select model", Description: "Pick or select a model", Category: "Models", Arguments: argModel},
 	{Slash: "/agent", Title: "Select agent", Description: "List or switch agents", Category: "Models", Arguments: argAgent},
+	{Slash: "/settings", Title: "Settings", Description: "Choose theme, layout or reset panels", Category: "Appearance"},
 	{Slash: "/theme", Title: "Select theme", Description: "Pick or apply a color theme", Category: "Appearance", Arguments: argTheme},
 	{Slash: "/layout", Title: "Select layout", Description: "Pick or apply a window layout", Category: "Appearance", Arguments: argLayout},
 	{Slash: "/reload-ui", Title: "Reload interface", Description: "Reload validated themes, layouts, and status bar", Category: "Appearance", BusyAllowed: true},
@@ -388,7 +389,7 @@ func (a *App) pickBlockedWhileBusy() bool {
 		return false
 	}
 	switch a.pickKind {
-	case pickHelp, pickCommand, pickView:
+	case pickHelp, pickCommand, pickView, pickCopy:
 		return false
 	default:
 		a.busyReject("selection")

@@ -35,6 +35,7 @@ func failureLocation(output string) Location {
 }
 
 type Report struct {
+	Counts        tool.CheckSummary `json:"-"`
 	Failure       Location
 	AllRan        bool
 	AllPass       bool
@@ -53,9 +54,30 @@ func RunChecks(ctx context.Context, rt tool.Runtime, checks []planning.PlannedCh
 	if len(checks) == 0 {
 		return Report{}
 	}
-	for _, check := range checks {
+	for i, check := range checks {
+		if ctx.Err() != nil {
+			report.Counts.Cancelled = true
+			report.AllRan, report.AllPass = false, false
+			return report
+		}
 		ev, ran, pass, hash := runNamedCheck(ctx, rt, check)
 		report.Evidence = append(report.Evidence, ev)
+		switch {
+		case ctx.Err() != nil:
+			report.Counts.Cancelled = true
+			report.AllRan, report.AllPass = false, false
+			return report
+		case !ran:
+			report.Counts.Skipped++
+		case pass:
+			report.Counts.Passed++
+		default:
+			report.Counts.Failed++
+			if report.Counts.FirstFailure == 0 {
+				report.Counts.FirstFailure = i + 1
+				report.Counts.Name = check.Name
+			}
+		}
 		if !ran {
 			report.AllRan = false
 			report.AllPass = false

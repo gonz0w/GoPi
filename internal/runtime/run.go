@@ -143,6 +143,26 @@ func (rt *Runtime) DeleteSession(ctx context.Context, id string) error {
 	return rt.Sessions.DeleteSession(ctx, id)
 }
 
+// PromptMode limits a single interactive turn. Execute preserves normal checks.
+type PromptMode uint8
+
+const (
+	Execute PromptMode = iota
+	Ask
+	Plan
+)
+
+type promptModeKey struct{}
+
+func (rt *Runtime) PromptWithMode(ctx context.Context, sess *session.Session, agentName, text string, mode PromptMode) error {
+	switch mode {
+	case Execute, Ask, Plan:
+	default:
+		return ferr.Config("mode", "unknown prompt mode")
+	}
+	return rt.Prompt(context.WithValue(ctx, promptModeKey{}, mode), sess, agentName, text)
+}
+
 func (rt *Runtime) Prompt(ctx context.Context, sess *session.Session, agentName, text string) error {
 	sess.Add(model.Message{Role: "user", Content: text})
 	if err := rt.Sessions.Save(ctx, sess); err != nil {
@@ -159,6 +179,15 @@ func (rt *Runtime) runAgent(ctx context.Context, sess *session.Session, agentNam
 	ag, mdl, err := rt.resolveAgentModel(agentName)
 	if err != nil {
 		return err
+	}
+	if version, ok := ctx.Value(followupKey{}).(uint64); ok && rt.Models.Revision() != version {
+		return fmt.Errorf("model changed before follow-up")
+	}
+	if _, ok := ctx.Value(turnContextKey{}).(turnSelection); ok {
+		mdl = localContextModel(mdl)
+		if mdl == nil {
+			return fmt.Errorf("attachments require a local model")
+		}
 	}
 	if ag.Name == "interviewer" || sess.Agent == "interviewer" {
 		if sess.Agent != ag.Name {
@@ -280,12 +309,33 @@ func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, 
 		}
 		rt.Events.Publish(event.ToConversation(event.NewChild(event.RepositoryContextFrozen, "codeintel", runID, parentRunID, sess.ID, data), conversationSessionID))
 	}
+	var executor agent.Executor = toolBridge{rt: rt, agent: ag, runID: runID, sess: sess, operational: operationalPrincipal(ctx, ag)}
+	if mode, _ := ctx.Value(promptModeKey{}).(PromptMode); mode != Execute {
+		executor = nil
+		ag.Tools = nil
+		if mode == Plan {
+			ag.SystemPrompt += "\nDraft a proposed plan in chat. List steps, dependencies and checks. Do not call tools or claim execution."
+		} else {
+			ag.SystemPrompt += "\nAnswer the question in chat. Do not call tools or claim execution."
+		}
+	}
+	selected, _ := ctx.Value(turnContextKey{}).(turnSelection)
+	if m, ok := repositoryContextMetadata(sess); ok {
+		selected.summary.Repository = m.Sources
+	}
+	if selected.data != "" {
+		// Neither tools nor child runs inherit the user's selection.
+		ctx = context.WithValue(ctx, turnContextKey{}, struct{}{})
+	}
 	err = agent.Run(ctx, agent.Params{
+		ModelRevision:         rt.Models.Revision(),
+		TurnContext:           selected.data,
+		Summary:               selected.summary,
 		SingleFill:            ag.Name == "executor" && specloop.ExecutionFill(ctx) != nil,
 		Agent:                 ag,
 		Session:               sess,
 		Model:                 mdl,
-		Tools:                 toolBridge{rt: rt, agent: ag, runID: runID, sess: sess, operational: operationalPrincipal(ctx, ag)},
+		Tools:                 executor,
 		Events:                rt.Events,
 		Save:                  func() error { return rt.Sessions.Save(ctx, sess) },
 		RunID:                 runID,

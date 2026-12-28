@@ -19,6 +19,14 @@ func NewWith(id, modelName, baseURL, apiKey string, headers map[string]string) *
 	return &Client{openai: openai.NewWith(id, modelName, baseURL, apiKey, headers)}
 }
 
+func (c *Client) LocalContextModel() model.Model {
+	local, ok := c.openai.LocalContextModel().(*openai.Client)
+	if !ok {
+		return nil
+	}
+	return &Client{openai: local}
+}
+
 func (c *Client) ID() string { return c.openai.ID() }
 
 func (c *Client) Stream(ctx context.Context, request model.Request) (<-chan model.ModelEvent, error) {

@@ -51,6 +51,9 @@ The trial changed only the destination directory in the outer publication config
 Both services stopped after the trial. The private deployment, request journals and model data stay out of Git.
 This trial covers one local repair and a separate verifier. It does not qualify production delivery or unattended conflict resolution.
 
+The [worker overlap comparison](codevium-overlap.md) measures two disjoint
+assignments with the same independent verification boundary.
+
 ## Active task capacity
 
 A second trial reproduced [#74](https://github.com/gonz0w/GoPi/issues/74) on Codevium `8308f38`.
