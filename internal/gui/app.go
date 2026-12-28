@@ -25,6 +25,7 @@ import (
 )
 
 type pickItem struct {
+	copyValue       string
 	ID, Title, Desc string
 	Status          string
 	PreviousStatus  string
@@ -64,6 +65,7 @@ const (
 	pickCommand
 	pickSettings
 	pickStart
+	pickCopy
 	pickSwitchProject
 )
 
@@ -141,6 +143,7 @@ type App struct {
 	help   *help.Catalog
 	setup  *setup.Catalog
 
+	markdown        markdownCache
 	blocks          []block
 	activities      []activityItem
 	busy            bool
@@ -580,6 +583,9 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	if a.pickKind == pickCopy {
+		a.pickItems = nil
+	}
 	if a.overlay == overlaySessions {
 		a.sessionSearch = false
 		a.sessionEd.SetText("")

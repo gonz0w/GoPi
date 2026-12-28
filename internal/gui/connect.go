@@ -177,6 +177,9 @@ func (a *App) picked(it pickItem) {
 		a.finishModel(it.ID)
 	case pickTheme:
 		a.applyTheme(it.ID)
+	case pickCopy:
+		a.closeOverlay()
+		a.copyTranscript(it.copyValue)
 	case pickStart:
 		a.closeOverlay()
 		a.startTaskAction(it.ID)
