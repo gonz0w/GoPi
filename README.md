@@ -2,7 +2,9 @@
 
 [Contributor policy](PROJECT.md) · [Work on a Codevium task](docs/guides/codevium.md)
 
-Forge is a lightweight, fast, extensible AI agent harness written in Go.
+Forge is a local Go agent runtime. Its target is a dedicated
+[console and worker for Codevium](docs/codevium-console.md).
+The preview supports scoped Codevium assignments and standalone projects.
 GoPi publishes the Forge preview source under [BSD-3-Clause](LICENSE).
 See [issues](https://github.com/gonz0w/GoPi/issues) and [milestones](https://github.com/gonz0w/GoPi/milestones).
 The preview target is the headless CLI on macOS and Linux.
@@ -51,15 +53,16 @@ Go code. Start with [`docs/index.md`](docs/index.md) and the versioned schemas i
 
 ## Prime Directive
 
-Prime Directive is Forge's project-local, evidence-driven delivery workflow.
+Standalone Prime Directive is Forge's project-local, evidence-driven delivery workflow.
 `/project` interviews for intent.
 It then coordinates research, backlog and milestone planning, implementation,
 testing, verification, and closeout. It stops when the project is complete.
 `/go` resumes interrupted delivery from persisted state.
 It uses fresh task-scoped agent contexts.
 Stage-specific commands remain available for inspection and manual recovery.
-`.forge/workflow.db` is the sole project lifecycle authority.
-These commands require an installed `prime-directive` pack.
+Only standalone projects use `.forge/workflow.db` as lifecycle authority.
+Codevium owns all assignments from its service.
+Standalone commands require an installed `prime-directive` pack.
 From a source checkout, run the reviewed `./deploy.sh` deployment first.
 
 See [`docs/prime-directive.md`](docs/prime-directive.md).

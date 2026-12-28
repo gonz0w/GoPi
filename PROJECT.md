@@ -42,6 +42,9 @@ Adoption grants no cleanup, network, publication or release permissions.
 
 ## Work through Forge
 
+The owner selected [Codevium as the exclusive product target](docs/codevium-console.md) in [#30](https://github.com/gonz0w/GoPi/issues/30).
+Keep new project coordination and delivery authority in Codevium.
+
 The contributor tracker governs changes to Forge itself.
 For standalone Prime Directive work, only `.forge/workflow.db` owns lifecycle state.
 For an external assignment, follow [Codevium](docs/guides/codevium.md).
