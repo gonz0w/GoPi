@@ -177,6 +177,9 @@ func (a *App) picked(it pickItem) {
 		a.finishModel(it.ID)
 	case pickTheme:
 		a.applyTheme(it.ID)
+	case pickStart:
+		a.closeOverlay()
+		a.startTaskAction(it.ID)
 	case pickSettings:
 		switch it.ID {
 		case "theme":

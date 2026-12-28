@@ -50,7 +50,7 @@ Go `1.26.12` is the declared build language version. (`go.mod`)
 
 | Capability | Contract |
 | --- | --- |
-| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
+| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. Empty conversations offer explicit setup, saved-task selection and editable prompt starters. The sidebar groups unpinned sessions by local date. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
 | Agents and tools | **Requirement/Current:** configure named model, prompt, tools, policy, sandbox, limits, and skills; expose only registered and policy-covered tools. (`internal/config/config.go`, `internal/agent/runner.go`) |
 | Workflows | **Requirement/Current:** execute and resume YAML graphs containing agent, tool, router, join, parallel, and subgraph nodes. (`internal/graph/node.go`, `docs/workflows/specification.md`) |
 | Code intelligence | **Requirement/Current:** maintain a reconstructible tree-sitter/FTS5 repository index and provide bounded repository maps and code tools. Explicit `Catalog.Refresh` verifies contents even when metadata matches. Timed sweeps can skip clean metadata matches. Pack cites call and import sites. It drops ambiguous facts before inferred facts and extracted facts last. (`docs/code-intelligence.md`, `internal/codeintel/`) |

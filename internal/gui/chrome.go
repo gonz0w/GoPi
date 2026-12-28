@@ -73,7 +73,8 @@ func (a *App) layoutHeader(gtx layout.Context, n uilayout.Node) layout.Dimension
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.W.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return a.label(gtx, 14, a.pal.Fg, "FORGE", font.Bold, 1) })
+				gtx.Constraints.Min.Y = 0
+				return a.label(gtx, 14, a.pal.Fg, "FORGE", font.Bold, 1)
 			})
 		}),
 		layout.Rigid(control(&a.sessionsBtn, "Sessions", a.pal.Fg)),
@@ -153,7 +154,18 @@ func (a *App) layoutSidebar(gtx layout.Context, n uilayout.Node) layout.Dimensio
 						})
 					}
 					return material.List(a.th, &a.sessList).Layout(gtx, len(visible), func(gtx layout.Context, i int) layout.Dimensions {
-						return a.sessionRow(gtx, visible[i], i)
+						group := sessionGroup(visible[i], gtx.Now)
+						if i > 0 && sessionGroup(visible[i-1], gtx.Now) == group {
+							return a.sessionRow(gtx, visible[i], i)
+						}
+						return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								return layout.Inset{Left: 16, Top: 8, Bottom: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+									return a.label(gtx, 11, a.pal.Muted, group, font.Medium, 1)
+								})
+							}),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions { return a.sessionRow(gtx, visible[i], i) }),
+						)
 					})
 				}),
 			)
@@ -187,11 +199,11 @@ func (a *App) sessionSearchBox(gtx layout.Context) layout.Dimensions {
 
 func (a *App) sessionRow(gtx layout.Context, s *session.Session, i int) layout.Dimensions {
 	title := clipRunes(sessionTitle(s), 42)
-	when := s.UpdatedAt.Local().Format("Jan 2  15:04")
-	if s.UpdatedAt.IsZero() {
-		when = s.CreatedAt.Local().Format("Jan 2  15:04")
-	}
+	when := sessionTime(s).Format("15:04")
 	active := a.sess != nil && s.ID == a.sess.ID
+	if active {
+		when = "Active · " + when
+	}
 	return layout.Inset{Left: unit.Dp(8), Right: unit.Dp(8), Top: unit.Dp(2), Bottom: unit.Dp(2)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
 		macro := op.Record(gtx.Ops)
@@ -557,78 +569,6 @@ func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, par
 	a.paintSurface(gtx, dims.Size, a.pal.CodeBG, a.pal.CodeBorder, unit.Dp(radius))
 	call.Add(gtx.Ops)
 	return dims
-}
-
-func (a *App) layoutWelcome(gtx layout.Context) layout.Dimensions {
-	st := a.rt.ConnectionStatus()
-	inited := a.ui.initialized
-	type step struct {
-		ok       bool
-		cmd, why string
-	}
-	steps := []step{
-		{st.Model != "", "/connect", "attach a model"},
-		{inited, "/init", "this folder becomes a project"},
-		{false, "/help", "the map"},
-		{false, "/tools", "what to install"},
-	}
-	for _, l := range a.launchItems() {
-		hint := l.Hint
-		if hint == "" {
-			hint = "pack command"
-		}
-		steps = append(steps, step{false, l.Slash, hint})
-	}
-	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(520))
-		macro := op.Record(gtx.Ops)
-		dims := layout.Inset{Top: unit.Dp(22), Bottom: unit.Dp(22), Left: unit.Dp(24), Right: unit.Dp(24)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-			var children []layout.FlexChild
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 18, a.pal.Accent, "A thin harness. Small models. Real tools.", font.Medium, 2)
-			}))
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout))
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 13, a.pal.Muted, "You drive. Tests decide. Packs are optional.", font.Normal, 2)
-			}))
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(18)}.Layout))
-			for _, s := range steps {
-				s := s
-				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					mark, mcol := "○", a.pal.Muted
-					if s.ok {
-						mark, mcol = "●", a.pal.Accent
-					}
-					return layout.Inset{Bottom: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.label(gtx, 13, mcol, mark, font.Normal, 1)
-							}),
-							layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-								return a.label(gtx, 13, a.pal.Accent, s.cmd, font.Medium, 1)
-							}),
-							layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-							layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-								return a.label(gtx, 13, a.pal.Muted, s.why, font.Normal, 1)
-							}),
-						)
-					})
-				}))
-			}
-			children = append(children, layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout))
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 12, a.pal.Muted, "Type to chat · Enter sends · Shift+Enter for a newline · ↑ history when the box is empty · Esc closes dialogs", font.Normal, 2)
-			}))
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-		})
-		call := macro.Stop()
-		rr := gtx.Dp(14)
-		bg := a.pal.Card
-		paint.FillShape(gtx.Ops, bg, clip.RRect{Rect: image.Rectangle{Max: dims.Size}, NE: rr, NW: rr, SE: rr, SW: rr}.Op(gtx.Ops))
-		call.Add(gtx.Ops)
-		return dims
-	})
 }
 
 func (a *App) layoutSelectableLabel(gtx layout.Context, key string, label material.LabelStyle) layout.Dimensions {

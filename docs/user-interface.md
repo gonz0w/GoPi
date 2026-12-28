@@ -4,6 +4,21 @@ Forge's desktop interface is a Gio application. YAML controls visual tokens,
 pane geometry, status-bar segments, and command metadata. Go owns focus,
 interaction state, animation, validation, persistence, and command execution.
 
+## Start a task
+
+An empty conversation offers Connect model when disconnected. Once connected,
+Initialize project creates `.forge` in the current folder if needed. Neither
+action runs automatically. Choose Explain code, Plan a feature, Review changes
+or Fix a bug to draft a prompt. Edit it before sending. Clear an existing
+draft first. Cmd-J (Ctrl-J on Linux) opens the same choices. Use the arrow
+keys and Enter to choose one, or Esc to return to the composer.
+
+Continue previous task appears when another saved root session has a title
+or a user message. Choose a session to open in the current workspace. The
+list comes from the user session store and can include work from other
+folders. Opening a session does not change folders or send a prompt.
+Use + New to start another task.
+
 ## Commands and Composer
 
 Type `/` in an empty composer to open inline command completion. `Cmd-K` opens
@@ -43,7 +58,7 @@ They remain static in reduced or disabled motion modes.
 ## Sessions
 
 The sidebar lists root sessions with pinned sessions first, then most recently
-updated sessions. Search matches session titles and conversation-derived
+updated sessions grouped by local calendar day. The selected row says Active. Search matches session titles and conversation-derived
 fallback titles. A session action menu supports rename, pin or unpin, and
 deletion. Deletion requires the exact displayed title and recursively removes
 child sessions and their persisted data.
