@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"forge/internal/agent"
 	"forge/internal/config"
 	"forge/internal/event"
+	"forge/internal/planning"
 	"forge/internal/policy"
 	"forge/internal/runtime"
 	"forge/internal/session"
@@ -108,5 +110,59 @@ func TestArtifactSessionOwnership(t *testing.T) {
 	drainSessionWorkers(a)
 	if len(a.cards) != 0 || len(a.blocks) != 0 {
 		t.Fatal("stale result escaped session")
+	}
+}
+
+func TestArtifactEvidenceReplay(t *testing.T) {
+	a, file := artifactFixture(t, "report.md", []byte("sample"))
+	r := runtime.Artifact{Kind: "checks", Status: "partial", Producer: "worker", Workspace: fmt.Sprintf("%x", sha256.Sum256([]byte(a.rt.Cfg.Runtime.Workspace))), Reference: "task", Evidence: 3, Checks: &tool.CheckSummary{Passed: 1, Failed: 1, Skipped: 1, FirstFailure: 2, Name: "format"}}
+	fail := event.Sanitize(event.New(event.ArtifactRecorded, "runtime/artifact", "turn", a.SessionID(), r))
+	r.Status = "verified"
+	r.Checks = &tool.CheckSummary{Passed: 3}
+	retry := event.Sanitize(event.New(event.ArtifactRecorded, "runtime/artifact", "retry", a.SessionID(), r))
+	pack := event.New(event.WorkflowCompleted, "workflow/build", "turn", a.SessionID(), map[string]any{"workflow": "build", "has_result": true})
+	a.hydrateWorkflowBlocks([]event.Event{file, fail, fail, pack, retry})
+	drainSessionWorkers(a)
+	if len(a.cards) != 4 || a.cards[retry.ID].receipt.Status != "verified" {
+		t.Fatal(a.cards)
+	}
+	a.openEvidence(a.cards[pack.ID])
+	if len(a.evidence.outputs) != 2 {
+		t.Fatal(a.evidence.outputs)
+	}
+	a.openEvidence(a.cards[fail.ID])
+	p := a.evidence
+	rows := strings.Join(p.rows, " ")
+	if !strings.Contains(rows, "1 passed · 1 failed · 1 skipped") || !strings.Contains(rows, "check 2 of 3 · format") {
+		t.Fatal(rows)
+	}
+	a.editor.SetText("keep")
+	a.investigate(p)
+	if a.editor.Text() != "keep" {
+		t.Fatal("overwrote draft")
+	}
+	a.editor.SetText("")
+	a.investigate(p)
+	if a.busy || !strings.Contains(a.editor.Text(), "check 2") || a.evidence != nil {
+		t.Fatal("draft")
+	}
+	a.editor.SetText("")
+	a.investigate(p)
+	if a.editor.Text() != "" {
+		t.Fatal("stale panel")
+	}
+}
+
+func TestArtifactAttemptEvidence(t *testing.T) {
+	a, _ := artifactFixture(t, "a", nil)
+	p := &evidencePanel{card: &artifactCard{receipt: runtime.Artifact{Kind: "attempt", Reference: "one", Workspace: fmt.Sprintf("%x", sha256.Sum256([]byte(a.rt.Cfg.Runtime.Workspace)))}}}
+	a.project.Graph.Evidence = []planning.GraphEvidenceRef{{ID: "e", AttemptID: "one", CriterionID: "criterion-1", URI: "private"}, {ID: "wrong", AttemptID: "two"}}
+	rows := strings.Join(a.attemptRows(p), " ")
+	if rows != "Evidence e · criterion criterion-1" {
+		t.Fatal(rows)
+	}
+	a.rt.Cfg.Runtime.Workspace = t.TempDir()
+	if len(a.attemptRows(p)) != 0 {
+		t.Fatal("cross-workspace evidence")
 	}
 }

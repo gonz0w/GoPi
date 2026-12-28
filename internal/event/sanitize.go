@@ -89,6 +89,12 @@ func SanitizeText(value string) string {
 	return value
 }
 
+// SanitizeProse treats credential assignments as literals even when a short
+// value resembles a source identifier. Use it for recorded decision notes.
+func SanitizeProse(text string) string {
+	return assignmentRE.ReplaceAllString(SanitizeText(text), "${1}***")
+}
+
 // IsSensitiveKey reports keys whose values must never be emitted. Separators
 // and casing are ignored to cover common JSON and structured-log conventions.
 func IsSensitiveKey(key string) bool {

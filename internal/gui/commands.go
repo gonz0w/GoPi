@@ -471,6 +471,7 @@ func (a *App) hydrate() {
 	a.releasePreview()
 	a.clearFeedback()
 	a.cards = nil
+	a.evidence = nil
 	a.checks = nil
 	a.markdown = markdownCache{}
 	a.textSelect = nil

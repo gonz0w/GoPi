@@ -199,6 +199,10 @@ The provider receives a fixed prompt and a topic from a closed list.
 The model cannot set the endpoint, spend limit or request scope.
 Only the operator can configure the profile. Keep the one-use marker after a lost reply.
 
+## Evidence details
+
+Forge counts runner outcomes before encoding the tool result. The inspector reads validated receipts and never derives a pass from notes or model text. It limits decision notes to 240 bytes, redacts credential assignments and omits notes containing URL delimiters. Check details include only counts, a failure position and an optional identifier. The investigation draft uses fixed text and a numeric position. Attempt lookups require a matching workspace and attempt ID. Evidence references grant no access.
+
 ## Artifact access
 
 A receipt conveys no authority. For a file check, the current agent and

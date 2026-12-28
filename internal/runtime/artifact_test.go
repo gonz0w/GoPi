@@ -85,9 +85,9 @@ func TestArtifactWriteAndRecheck(t *testing.T) {
 func TestOnlyRecordedChecksCanVerifyArtifacts(t *testing.T) {
 	rt, _ := testRuntime(t, &trackingModel{})
 	for _, tc := range []struct{ name, data, want string }{
-		{"lifecycle.checks", `{"check_report":{"task_id":"t","all_ran":true,"all_pass":true,"evidence":[{"content":"private"}]}}`, "verified"},
-		{"lifecycle.checks", `{"check_report":{"task_id":"t","all_ran":false,"all_pass":true,"evidence":[{}]}}`, "failed"},
-		{"lifecycle.checks", `{"check_report":{"task_id":"t","all_ran":true,"all_pass":true,"evidence":[]}}`, ""},
+		{"lifecycle.checks", `{"check_report":{"task_id":"t","all_ran":true,"all_pass":true,"evidence":[{"content":"private"}]}}`, ""},
+		{"lifecycle.checks", `{"check_report":{"task_id":"t","all_ran":false,"all_pass":true,"evidence":[{}]}}`, ""},
+		{"lifecycle.checks", `{"check_report":{"task_id":"t","all_ran":true,"all_pass":true,"evidence":[]}}`, "missing"},
 		{"lifecycle.verify", `{"id":"v","milestone_id":"m","current":true,"verdict":"pass"}`, "awaiting approval"},
 		{"lifecycle.verify", `{"id":"v","task_id":"t","verdict":"pass"}`, "recorded"},
 		{"lifecycle.task", `{"id":"a","settlement":{"summary":"verified private"}}`, "draft"},
@@ -105,5 +105,42 @@ func TestOnlyRecordedChecksCanVerifyArtifacts(t *testing.T) {
 		if len(r) != 1 || r[0].Status != tc.want || strings.Contains(string(raw), "private") {
 			t.Fatal(tc.name, r)
 		}
+	}
+}
+
+func TestArtifactCheckDetails(t *testing.T) {
+	rt, _ := testRuntime(t, &trackingModel{})
+	for _, tc := range []struct {
+		counts tool.CheckSummary
+		want   string
+	}{
+		{tool.CheckSummary{Passed: 2}, "verified"},
+		{tool.CheckSummary{Passed: 1, Failed: 1, FirstFailure: 2, Name: "password=private"}, "failed"},
+		{tool.CheckSummary{Skipped: 1, Failed: 1, FirstFailure: 2}, "partial"},
+		{tool.CheckSummary{Skipped: 2}, "skipped"},
+		{tool.CheckSummary{Passed: 1, Cancelled: true}, "cancelled"},
+		{tool.CheckSummary{Passed: 3}, ""},
+	} {
+		data, _ := json.Marshal(map[string]any{"check_report": map[string]any{"task_id": "task", "all_ran": true, "all_pass": tc.want == "verified", "evidence": []any{map[string]string{"content": "private"}, map[string]string{"uri": "private"}}}})
+		got := rt.artifactReceipts("worker", "lifecycle.checks", tool.Result{Checks: &tc.counts, Data: data})
+		if tc.want == "" && len(got) == 0 {
+			continue
+		}
+		if len(got) != 1 || got[0].Status != tc.want {
+			t.Fatal(tc, got)
+		}
+		ev := event.Sanitize(event.New(event.ArtifactRecorded, "runtime/artifact", "run", "s", got[0]))
+		if _, ok := ArtifactFromEvent(ev); !ok || strings.Contains(string(ev.Data), "private") {
+			t.Fatal(string(ev.Data))
+		}
+		got[0].Checks.Passed = 200
+		if got[0].valid() {
+			t.Fatal("inconsistent totals")
+		}
+	}
+	got := rt.artifactReceipts("worker", "lifecycle.verify", tool.Result{Data: json.RawMessage(`{"id":"v","task_id":"t","notes":"Mismatch password=private","verdict":"fail","evidence":[{"id":"e","uri":"private","attempt_id":"a","acceptance_criterion_id":"c","content":"private"}]}`)})
+	raw, _ := json.Marshal(got)
+	if len(got) != 1 || strings.Contains(string(raw), "private") || got[0].Decision.Links[0] != (EvidenceLink{"e", "a", "c"}) || !strings.Contains(got[0].Decision.Reason, "Mismatch") {
+		t.Fatal(string(raw))
 	}
 }
