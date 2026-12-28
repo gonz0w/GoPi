@@ -32,6 +32,7 @@ const (
 )
 
 type activityItem struct {
+	contextInfo *requestContext
 	ID          string
 	RunID       string
 	ParentRunID string
@@ -225,6 +226,9 @@ func isInspectableEventType(eventType string) bool {
 }
 
 func (a *App) recordActivityEvent(ev event.Event) {
+	if a.recordRequestActivity(ev) {
+		return
+	}
 	ev = event.Sanitize(ev)
 	data := eventData(ev.Data)
 	if strings.HasPrefix(ev.Type, "sandbox.") {
@@ -940,7 +944,11 @@ func (a *App) layoutDetailsInspector(gtx layout.Context) layout.Dimensions {
 			children = append(children,
 				layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 10, visual.Accent, "OUTPUT", font.Medium, 1)
+					label := "OUTPUT"
+					if item.contextInfo != nil {
+						label = "REQUEST CONTEXT"
+					}
+					return a.label(gtx, 10, visual.Accent, label, font.Medium, 1)
 				}),
 				layout.Rigid(layout.Spacer{Height: unit.Dp(5)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {

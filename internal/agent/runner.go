@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +30,7 @@ type effectExecutor interface {
 }
 
 type Params struct {
+	Summary               event.ContextSummary
 	firstDelta            *time.Time
 	ModelRevision         uint64
 	SingleFill            bool
@@ -173,6 +175,28 @@ func Run(ctx context.Context, p Params) error {
 		}
 		budgetTelemetry["compacted"] = compacted
 		budgetTelemetry["dropped_messages"] = droppedMessages
+		summary := p.Summary
+		summary.SkillBodies, summary.SkillMenu = p.Agent.SkillBodies, p.Agent.SkillMenu
+		summary.Tools = len(req.Tools)
+		for _, msg := range req.Messages {
+			if msg.Role != "system" {
+				summary.Messages++
+			}
+		}
+		summary.Excluded = max(0, len(p.Session.Messages)-summary.Messages)
+		if p.TurnContext != "" {
+			retained := false
+			for _, m := range req.Messages {
+				if m.Role == "user" && strings.HasSuffix(m.Content, p.TurnContext) {
+					retained = true
+					break
+				}
+			}
+			if !retained {
+				summary.Symbols, summary.Tasks, summary.Files, summary.Artifacts = 0, 0, 0, 0
+			}
+		}
+		budgetTelemetry["context_summary"] = summary
 		budgetTelemetry["after_categories"] = contextCategories(p.Agent.SystemPrompt, p.RepositoryContext, conversationMessages(req.Messages), req.Tools)
 		advertisedTools := append([]model.ToolSpec(nil), req.Tools...)
 		p.Events.Publish(agentEvent(p, event.ModelContextBudgeted, "model/"+p.Model.ID(), budgetTelemetry))

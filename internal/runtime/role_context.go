@@ -16,9 +16,10 @@ import (
 
 // Keep each card on its own line for exact token fitting.
 type rolePack struct {
-	budget int
-	text   strings.Builder
-	cards  []codeintel.Card
+	trimmed bool
+	budget  int
+	text    strings.Builder
+	cards   []codeintel.Card
 }
 
 func (p *rolePack) add(line string) bool {
@@ -27,6 +28,9 @@ func (p *rolePack) add(line string) bool {
 		size++
 	}
 	if line == "" || (size+3)/4 > p.budget {
+		if line != "" {
+			p.trimmed = true
+		}
 		return false
 	}
 	if p.text.Len() > 0 {
@@ -60,7 +64,7 @@ func (p *rolePack) include(cards []codeintel.Card, err error) {
 }
 
 // These roles never fall back to an unrelated graph neighborhood.
-func (rt *Runtime) roleContext(ctx context.Context, ag agent.Agent, budget int) (string, []codeintel.Card, bool) {
+func (rt *Runtime) roleContext(ctx context.Context, ag agent.Agent, budget int, trimmed *bool) (string, []codeintel.Card, bool) {
 	p := rolePack{budget: budget}
 	locator := codeintel.Locator{Catalog: rt.Intel, Allow: func(path string) bool {
 		return rt.Policies != nil && rt.Policies.CheckPath(ag.Policy, path, "read") == nil
@@ -109,6 +113,7 @@ func (rt *Runtime) roleContext(ctx context.Context, ag agent.Agent, budget int) 
 	default:
 		return "", nil, false
 	}
+	*trimmed = p.trimmed
 	return p.text.String(), p.cards, true
 }
 

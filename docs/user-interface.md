@@ -44,6 +44,14 @@ preserves the unfinished draft while moving through previous entries. While a
 run is active, unsafe commands are disabled. Cancellation and exit remain
 available.
 
+### Request context
+
+Open Activity and select a model turn. **Prepared** describes the request after packing. **Sent** means the request completed successfully. Retries stay with that request.
+
+The total uses the provider's reported input when available. Otherwise it shows an exact count from the tokenizer or an estimate. Category counts marked `~` are estimates and may differ from the total. Instructions include skill bodies and menu entries. Conversation includes any retained attachments.
+
+Check **Excluded** for session messages left out of the request. **Truncated** marks history compaction or a repository budget limit. Role context counts retained symbol cards and lifecycle records. When graph text was trimmed, the graph counts describe selection before the final fit. Older sessions may lack a breakdown.
+
 ### Inference details
 
 Select the model indicator in the header. The percentage shows the latest request’s input against its input budget. A tilde marks an estimate. Forge uses a provider count when available. A workflow request may use a different model from the current chat.
