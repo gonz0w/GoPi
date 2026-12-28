@@ -3,9 +3,11 @@ package gui
 import (
 	"context"
 	"fmt"
+	"image"
 	"path/filepath"
 
 	"forge/internal/event"
+	"forge/internal/pack"
 	"forge/internal/runtime"
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -108,10 +110,50 @@ func (a *App) nextCheck() {
 	})
 }
 
+type cardPresentation struct {
+	view                       pack.ArtifactView
+	copyRef, activity, recheck bool
+}
+
+func (a *App) presentation(c *artifactCard) cardPresentation {
+	if len(c.changes) > 0 {
+		return cardPresentation{activity: true}
+	}
+	k := c.receipt.Kind
+	if a.rt != nil {
+		if v, ok := a.rt.Packs.ArtifactView(k); ok {
+			return cardPresentation{view: v, copyRef: v.Allows("copy"), activity: v.Allows("activity"), recheck: k == "file" && v.Allows("recheck")}
+		}
+	}
+	return cardPresentation{copyRef: true, activity: true, recheck: k == "file"}
+}
+
+func (a *App) cardHeading(gtx layout.Context, v pack.ArtifactView) layout.Dimensions {
+	if v.Title == "" {
+		return layout.Dimensions{}
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			kind := iconReport
+			switch v.Icon {
+			case "file":
+				kind = iconFile
+			case "list":
+				kind = iconList
+			}
+			size := gtx.Dp(14)
+			drawIconButtonGlyph(gtx, kind, a.pal.Accent, size)
+			return layout.Dimensions{Size: image.Pt(size+gtx.Dp(6), size)}
+		}), layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return a.label(gtx, 13, a.pal.Fg, v.Title, font.Medium, 2) }))
+}
+
 func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensions {
 	r := c.receipt
-	if c.openBtn.Clicked(gtx) {
-		if len(c.changes) > 0 {
+	p := a.presentation(c)
+	if c.openBtn.Clicked(gtx) && a.cards[c.id] == c {
+		if p.view.Viewer == "activity" {
+			a.openInspectorForRun(c.turn)
+		} else if len(c.changes) > 0 {
 			a.openReview(c, 0, false)
 		} else if r.Kind != "file" {
 			a.openEvidence(c)
@@ -119,13 +161,13 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 			a.openPreview(c)
 		}
 	}
-	if c.copyBtn.Clicked(gtx) {
+	if c.copyBtn.Clicked(gtx) && p.copyRef && a.cards[c.id] == c {
 		a.copyText(r.Reference)
 	}
-	if c.activityBtn.Clicked(gtx) {
+	if c.activityBtn.Clicked(gtx) && p.activity && a.cards[c.id] == c {
 		a.openInspectorForRun(c.turn)
 	}
-	if c.checkBtn.Clicked(gtx) {
+	if c.checkBtn.Clicked(gtx) && p.recheck && a.cards[c.id] == c {
 		if a.preview != nil && a.preview.card == c {
 			a.openPreview(c)
 		} else {
@@ -148,6 +190,7 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 		macro := op.Record(gtx.Ops)
 		dims := layout.UniformInset(14).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return a.cardHeading(gtx, p.view) }),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.label(gtx, 11, a.pal.Muted, r.Kind+" · "+shortRunID(c.turn), font.Medium, 1)
 				}),
@@ -168,22 +211,28 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 							if len(c.changes) > 0 {
 								return a.button(gtx, &c.openBtn, btnSoft, "Review changes", a.pal.Card, a.pal.Accent)
 							}
+							if p.view.Viewer == "activity" {
+								return a.button(gtx, &c.openBtn, btnSoft, "Activity", a.pal.Card, a.pal.Accent)
+							}
 							if r.Kind != "file" {
 								return a.button(gtx, &c.openBtn, btnSoft, "Details", a.pal.Card, a.pal.Accent)
 							}
 							return a.button(gtx, &c.openBtn, btnSoft, "Open", a.pal.Card, a.pal.Accent)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if len(c.changes) > 0 {
+							if !p.copyRef {
 								return layout.Dimensions{}
 							}
 							return a.button(gtx, &c.copyBtn, btnGhost, "Copy", a.pal.Card, a.pal.Fg)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							if !p.activity {
+								return layout.Dimensions{}
+							}
 							return a.button(gtx, &c.activityBtn, btnGhost, "Activity", a.pal.Card, a.pal.Accent)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							if r.Kind != "file" {
+							if !p.recheck {
 								return layout.Dimensions{}
 							}
 							return a.button(gtx, &c.checkBtn, btnGhost, "Recheck", a.pal.Card, a.pal.Accent)

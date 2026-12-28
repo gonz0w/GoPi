@@ -11,6 +11,7 @@ import (
 	"forge/internal/agent"
 	"forge/internal/config"
 	"forge/internal/event"
+	"forge/internal/pack"
 	"forge/internal/planning"
 	"forge/internal/policy"
 	"forge/internal/runtime"
@@ -164,5 +165,50 @@ func TestArtifactAttemptEvidence(t *testing.T) {
 	a.rt.Cfg.Runtime.Workspace = t.TempDir()
 	if len(a.attemptRows(p)) != 0 {
 		t.Fatal("cross-workspace evidence")
+	}
+}
+
+func artifactPack(t *testing.T, views string) *pack.Registry {
+	t.Helper()
+	root := t.TempDir()
+	dir := filepath.Join(root, "reports")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pack.yaml"), []byte("id: reports\nname: Reports\nartifact_views:\n  version: 1\n  mappings:\n"+views), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := pack.Load(root)
+	if err != nil || len(r.Diagnostics()) != 0 {
+		t.Fatal(err, r.Diagnostics())
+	}
+	return r
+}
+
+const reportViews = `    - {kind: verification, title: Verification report, icon: report, viewer: evidence, actions: [activity]}
+    - {kind: file, title: Source file, icon: file, viewer: activity, actions: []}
+`
+
+func TestArtifactPresentationReload(t *testing.T) {
+	a := queueApp(t)
+	c := &artifactCard{receipt: runtime.Artifact{Kind: "verification", Status: "failed"}}
+	a.rt.Packs = artifactPack(t, reportViews)
+	p := a.presentation(c)
+	if p.copyRef || p.recheck || !p.activity || p.view.Viewer != "evidence" || c.receipt.Status != "failed" {
+		t.Fatal(p)
+	}
+	c.receipt.Kind = "file"
+	p = a.presentation(c)
+	if p.copyRef || p.recheck || p.activity || p.view.Viewer != "activity" {
+		t.Fatal(p)
+	}
+	c.changes = []event.Event{{}}
+	if p = a.presentation(c); p.view.Title != "" || !p.activity || p.copyRef || p.recheck {
+		t.Fatal(p)
+	}
+	c.changes = nil
+	a.rt.Packs = artifactPack(t, "    []\n")
+	if p = a.presentation(c); p.view.Title != "" || !p.activity || !p.copyRef || !p.recheck {
+		t.Fatal(p)
 	}
 }

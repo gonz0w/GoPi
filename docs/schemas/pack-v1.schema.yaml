@@ -20,6 +20,50 @@ properties:
     minimum: 1
   managed:
     type: boolean
+  artifact_views:
+    type: object
+    required: [version, mappings]
+    additionalProperties: false
+    properties:
+      version: {type: integer, const: 1}
+      mappings:
+        type: array
+        items:
+          type: object
+          additionalProperties: false
+          required: [kind, title, icon, viewer, actions]
+          properties:
+            kind: {enum: [file, checks, verification, validation, research, attempt, "pack result"]}
+            title:
+              type: string
+              pattern: "^[A-Za-z0-9]([A-Za-z0-9 ._-]{0,46}[A-Za-z0-9._-])?$"
+            icon: {enum: [report, file, list]}
+            viewer: {enum: [preview, evidence, activity]}
+            actions:
+              type: array
+              uniqueItems: true
+              items: {enum: [activity, copy, recheck]}
+          allOf:
+            - if:
+                properties:
+                  kind: {const: file}
+              then:
+                properties:
+                  viewer: {enum: [preview, activity]}
+              else:
+                properties:
+                  viewer: {enum: [evidence, activity]}
+                  actions:
+                    not:
+                      contains: {const: recheck}
+            - if:
+                properties:
+                  viewer: {const: activity}
+              then:
+                properties:
+                  actions:
+                    not:
+                      contains: {const: activity}
   launch:
     type: array
     items:
