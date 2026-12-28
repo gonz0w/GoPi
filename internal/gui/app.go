@@ -130,6 +130,9 @@ type statusNotice struct {
 }
 
 type App struct {
+	preview        *artifactPreview
+	previewLoading bool
+
 	rt     *runtime.Runtime
 	sess   *session.Session
 	agent  string
@@ -592,6 +595,9 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	if a.overlay == overlayInspector {
+		a.releasePreview()
+	}
 	if a.pickKind == pickCopy {
 		a.pickItems = nil
 	}
