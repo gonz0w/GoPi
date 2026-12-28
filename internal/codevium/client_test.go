@@ -55,6 +55,22 @@ func TestMain(m *testing.M) {
 	} else if arg("--agent") != "agent-a" {
 		os.Exit(2)
 	}
+	// Record attempts before dispatch so even a rejected duplicate is visible.
+	modeData, _ := os.ReadFile("mode")
+	unknown := string(modeData) == "unknown publication"
+	if unknown && os.Args[2] != "task-status" {
+		op := os.Args[2]
+		if op == "recover-proposal" {
+			op += " " + arg("--receipt")
+		}
+		trace, err := os.OpenFile("sequence", os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+		if err != nil {
+			os.Exit(2)
+		}
+		if _, err := fmt.Fprintln(trace, op); err != nil || trace.Close() != nil {
+			os.Exit(2)
+		}
+	}
 	switch os.Args[2] {
 	case "task-status":
 		if arg("--as") != arg("--agent") {
@@ -125,6 +141,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprint(os.Stderr, "private diagnostic publication receipt "+strings.Repeat("f", 32)+" requires recovery")
 		os.Exit(1)
 	case "recover-proposal":
+		if unknown {
+			fmt.Fprintln(os.Stderr, "unknown receipt")
+			os.Exit(1)
+		}
 		json.NewEncoder(os.Stdout).Encode(proposal{Receipt: arg("--receipt"), Revision: strings.Repeat("a", 64), Task: strings.Repeat("b", 32)})
 	default:
 		os.Exit(2)
@@ -154,7 +174,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "unknown publication", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -247,7 +267,9 @@ func TestPublicationBoundary(t *testing.T) {
 			if mode == "advice" {
 				w.advice = &advisor{policy: approval{Task: s.Task.ID, Topic: "integer-boundaries", Endpoint: "https://example.invalid/v1", Model: "fixture", MaxTokens: 120, Expires: s.Task.Checkpoint.Grant.Deadline}, remote: &fixedModel{}}
 			}
-			_, err = w.propose(t.Context(), a)
+			ctx, metrics := startReport(t.Context())
+			proposed, err := w.propose(ctx, a)
+			metrics.finish(ctx, err)
 			if mode == "advice" && (len(mdl.requests) != 3 || !w.advice.used || len(w.advice.remote.(*fixedModel).requests) != 1) {
 				t.Fatal("unexpected local or remote budget")
 			}
@@ -288,7 +310,7 @@ func TestPublicationBoundary(t *testing.T) {
 				}
 				return
 			}
-			if mode != "lost reply" {
+			if mode != "lost reply" && mode != "unknown publication" {
 				if !os.IsNotExist(claimErr) {
 					t.Fatal("unexpected claim")
 				}
@@ -302,6 +324,28 @@ func TestPublicationBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			p, err := c.recover(t.Context(), receipt)
+			if mode == "unknown publication" {
+				if !errors.Is(err, unresolved) || p != (proposal{}) || proposed != (proposal{}) || metrics.Outcome != "unconfirmed" {
+					t.Fatal("ambiguous publication treated as confirmed")
+				}
+				sequence, readErr := os.ReadFile(filepath.Join(state, "sequence"))
+				if readErr != nil || string(sequence) != "claim\npropose\nrecover-proposal "+receipt+"\n" {
+					t.Fatal("expected one claim, one publication and only the original receipt lookup")
+				}
+				pair := [2]pairResult{{report: &report{Outcome: "proposal"}, proposal: proposal{Task: "a", Revision: "one"}}, {report: metrics, err: err}}
+				if completedPair(pair) == nil {
+					t.Fatal("unconfirmed pair counted")
+				}
+				pair[1].err = nil
+				if completedPair(pair) == nil {
+					t.Fatal("lost error allowed unconfirmed metrics")
+				}
+				pair[1] = pairResult{report: &report{Outcome: "proposal"}, proposal: proposal{Task: "b", Revision: "two"}}
+				if completedPair(pair) != nil {
+					t.Fatal("distinct proposals blocked before validation")
+				}
+				return
+			}
 			if err != nil || p.Receipt != receipt || p.Task != s.Task.ID {
 				t.Fatal("recovery failed", err)
 			}

@@ -173,15 +173,19 @@ func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16
 	for range remaining {
 		<-finished
 	}
+	return pair, completedPair(pair)
+}
+
+func completedPair(pair [2]pairResult) error {
 	for _, out := range pair {
-		if out.err != nil || out.report == nil {
-			return pair, errors.New("worker stopped, inspect original private journals")
+		if out.err != nil || out.report == nil || out.report.Outcome != "proposal" {
+			return errors.New("worker stopped, inspect original private journals")
 		}
 	}
 	if pair[0].proposal.Task == pair[1].proposal.Task || pair[0].proposal.Revision == pair[1].proposal.Revision {
-		return pair, denied
+		return denied
 	}
-	return pair, nil
+	return nil
 }
 
 var overlapSource = map[string]string{
