@@ -7,6 +7,8 @@ See the [local Go edit pilot](local-model-pilot.md) for checkpoint results, scor
 
 Use the [held-out Go baseline](holdout-baseline.md) to compare strategies on a fixed set of two-file tasks.
 
+The [client handoff experiment](client-handoff.md) compares checkpoint context, scoped selection and prior evidence.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
