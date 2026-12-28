@@ -111,6 +111,7 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "W", Required: key.ModShortcut},
 		key.Filter{Name: "N", Required: key.ModShortcut},
 		key.Filter{Name: "K", Required: key.ModShortcut},
+		key.Filter{Name: "M", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "C", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "J", Required: key.ModShortcut},
 		key.Filter{Name: "B", Required: key.ModShortcut},
@@ -242,6 +243,9 @@ func (a *App) onKey(ke key.Event) {
 		return
 	case ke.Name == "N" && mod.Contain(key.ModShortcut):
 		a.command("/new")
+		return
+	case ke.Name == "M" && mod.Contain(key.ModShortcut|key.ModShift) && a.overlay == overlayNone:
+		a.cycleMode()
 		return
 	case ke.Name == "K" && mod.Contain(key.ModShortcut):
 		a.startCommandPick()

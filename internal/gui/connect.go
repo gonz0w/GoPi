@@ -34,6 +34,7 @@ func (a *App) startConnect() {
 }
 
 func (a *App) startModelPick() {
+	a.flow = flow{}
 	if a.rt.Connect == nil {
 		names := a.rt.Models.Names()
 		items := make([]pickItem, 0, len(names))

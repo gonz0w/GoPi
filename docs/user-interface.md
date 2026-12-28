@@ -21,6 +21,16 @@ Use + New to start another task.
 
 ## Commands and Composer
 
+Select the mode below the draft or press Cmd-Shift-M (Ctrl-Shift-M on Linux) to cycle through three modes.
+
+- **Execute** starts as the default. The agent can request tools under its existing policy and lifecycle permissions.
+- **Ask** requests a text answer without tools.
+- **Plan** requests proposed steps, dependencies and checks without tools. It saves no roadmap.
+
+Ask and Plan block pack and workspace slash commands. Choose Execute to run those commands. Modes apply to chat submissions. Separate inspector controls retain their own authorization checks.
+
+Select the provider and model beside the mode to open the model picker. A named profile can work without an active provider connection. **Disconnected** opens connection setup. The label identifies configuration and does not probe network health. Mode and picker changes preserve the draft.
+
 Type `/` in an empty composer to open inline command completion. `Cmd-K` opens
 the searchable command palette. Both surfaces use the same catalog of built-in
 and pack commands. Descriptions, aliases, shortcuts, and busy-state rules do

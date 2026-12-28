@@ -72,8 +72,9 @@ func (a *App) submit(text string) bool {
 	ag := a.agent
 	sess := a.sess
 	rt := a.rt
+	mode := a.promptMode
 	a.worker(func(context.Context) {
-		err := rt.Prompt(ctx, sess, ag, text)
+		err := rt.PromptWithMode(ctx, sess, ag, text, mode)
 		a.post(func() {
 			a.busy = false
 			a.cancelling = false
@@ -104,6 +105,9 @@ func (a *App) commandAllowed(text string) bool {
 		return true
 	}
 	spec, ok := a.findCommand(parsed.Name)
+	if ok && !a.modeAllows(spec) {
+		return false
+	}
 	if !ok || !a.commandBlocked(spec, parsed.Args) {
 		return true
 	}
@@ -120,6 +124,9 @@ func (a *App) command(text string) bool {
 	spec, ok := a.findCommand(parsed.Name)
 	if !ok {
 		a.announceWarning("Unknown command " + parsed.Name)
+		return false
+	}
+	if !a.modeAllows(spec) {
 		return false
 	}
 	if a.commandBlocked(spec, parsed.Args) {

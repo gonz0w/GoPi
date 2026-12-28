@@ -143,6 +143,26 @@ func (rt *Runtime) DeleteSession(ctx context.Context, id string) error {
 	return rt.Sessions.DeleteSession(ctx, id)
 }
 
+// PromptMode limits a single interactive turn. Execute preserves normal checks.
+type PromptMode uint8
+
+const (
+	Execute PromptMode = iota
+	Ask
+	Plan
+)
+
+type promptModeKey struct{}
+
+func (rt *Runtime) PromptWithMode(ctx context.Context, sess *session.Session, agentName, text string, mode PromptMode) error {
+	switch mode {
+	case Execute, Ask, Plan:
+	default:
+		return ferr.Config("mode", "unknown prompt mode")
+	}
+	return rt.Prompt(context.WithValue(ctx, promptModeKey{}, mode), sess, agentName, text)
+}
+
 func (rt *Runtime) Prompt(ctx context.Context, sess *session.Session, agentName, text string) error {
 	sess.Add(model.Message{Role: "user", Content: text})
 	if err := rt.Sessions.Save(ctx, sess); err != nil {
@@ -280,12 +300,22 @@ func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, 
 		}
 		rt.Events.Publish(event.ToConversation(event.NewChild(event.RepositoryContextFrozen, "codeintel", runID, parentRunID, sess.ID, data), conversationSessionID))
 	}
+	var executor agent.Executor = toolBridge{rt: rt, agent: ag, runID: runID, sess: sess, operational: operationalPrincipal(ctx, ag)}
+	if mode, _ := ctx.Value(promptModeKey{}).(PromptMode); mode != Execute {
+		executor = nil
+		ag.Tools = nil
+		if mode == Plan {
+			ag.SystemPrompt += "\nDraft a proposed plan in chat. List steps, dependencies and checks. Do not call tools or claim execution."
+		} else {
+			ag.SystemPrompt += "\nAnswer the question in chat. Do not call tools or claim execution."
+		}
+	}
 	err = agent.Run(ctx, agent.Params{
 		SingleFill:            ag.Name == "executor" && specloop.ExecutionFill(ctx) != nil,
 		Agent:                 ag,
 		Session:               sess,
 		Model:                 mdl,
-		Tools:                 toolBridge{rt: rt, agent: ag, runID: runID, sess: sess, operational: operationalPrincipal(ctx, ag)},
+		Tools:                 executor,
 		Events:                rt.Events,
 		Save:                  func() error { return rt.Sessions.Save(ctx, sess) },
 		RunID:                 runID,

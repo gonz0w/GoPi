@@ -167,6 +167,8 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 
 **Inspector.** [Work, Activity and Project](docs/user-interface.md#inspector) share the native panel and drawer. Work defaults to the current session and labels project actions separately. Project reads workflow state from the planning service. Session switches and lifecycle updates invalidate prior snapshots. Tool start events include the agent name. Historical tool calls show argument size instead of raw arguments.
 
+**Composer modes — Current:** Execute uses the existing agent tool bridge. Ask and Plan send text prompts without an executor. Both reject pack and workspace slash commands before dispatch. Plan proposes steps in chat. The composer resolves the current agent profile and reuses connection and model commands. (`internal/gui/modes.go`, `internal/runtime/run.go`)
+
 **Roadmap review — Current:** Work shows the local roadmap version, phase states and task dependencies. Reviewers can confirm a proposal or revise one phase description. The planning service checks the active milestone and expected version in the write transaction. A revision creates a proposal. Approval never starts execution. (`internal/gui/plan.go`, `internal/planning/roadmap.go`)
 
 **Activity — Requirement/Current:** normalize operational events into one logical item using run, node, request, and call identities. Graph-node, policy, tool, and sandbox phases for one operation must correlate where identifiers permit. Persisted events hydrate historical activity, while persisted messages can restore missing tool output. (`internal/gui/inspector.go`, `internal/gui/commands.go`, `internal/gui/transcript_test.go`)

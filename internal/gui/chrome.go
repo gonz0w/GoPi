@@ -639,16 +639,6 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 			a.submitEditor()
 		}
 	}
-	var hints []string
-	for _, spec := range a.commandCatalog() {
-		if spec.Hint || spec.Slash == "/init" && !a.ui.initialized {
-			hints = append(hints, spec.Slash)
-		}
-	}
-	hint := strings.Join(hints, "  ")
-	if a.busy {
-		hint = "/cancel or the Stop button interrupts the run"
-	}
 	dims := layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(a.hLine),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
@@ -674,7 +664,10 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 				if a.feedback != nil {
 					return a.layoutFeedback(gtx)
 				}
-				return a.label(gtx, 11, a.pal.Muted, hint, font.Normal, 1)
+				if a.busy {
+					return a.label(gtx, 11, a.pal.Muted, "/cancel or the Stop button interrupts the run", font.Normal, 1)
+				}
+				return a.layoutIntent(gtx)
 			})
 		}),
 	)

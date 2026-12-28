@@ -1797,3 +1797,39 @@ func knowledgeHasNode(t *testing.T, store *knowledge.Store, nodeID string) bool 
 	}
 	return !packed.Empty && strings.Contains(packed.Text, nodeID)
 }
+
+func TestPromptModes(t *testing.T) {
+	for _, mode := range []PromptMode{Ask, Plan, Execute, 99} {
+		call := &model.ToolCall{ID: "capture", Name: "test.principal", Arguments: json.RawMessage(`{}`)}
+		fake := &model.Fake{Turns: [][]model.ModelEvent{
+			{{Type: model.ToolCallStart, ToolCall: call}, {Type: model.ToolCallEnd, ToolCall: call}, {Type: model.CompletedEvent}},
+			{{Type: model.TextDelta, Text: "ok"}, {Type: model.CompletedEvent}},
+		}}
+		rt, _ := testRuntime(t, fake)
+		capture := &principalTool{}
+		rt.Tools.Register(capture)
+		rt.Agents.Register(agent.Agent{Name: "worker", Model: "fake", Tools: []string{capture.Name()}, Policy: "test", MaxTurns: 2})
+		s := session.New("worker", "fake")
+		err := rt.PromptWithMode(t.Context(), s, "worker", "help", mode)
+		switch mode {
+		case Execute:
+			if err != nil || capture.principal.AgentID != "worker" {
+				t.Fatal(err, capture)
+			}
+		case Ask, Plan:
+			if err == nil || len(s.Messages) != 1 || len(fake.Last.Tools) != 0 || capture.principal.AgentID != "" {
+				t.Fatal(mode, err, s.Messages)
+			}
+			if len(fake.Last.Messages) == 0 || strings.Contains(fake.Last.Messages[0].Content, "proposed plan") != (mode == Plan) {
+				t.Fatal(fake.Last.Messages)
+			}
+			if err = rt.PromptWithMode(t.Context(), s, "worker", "again", Execute); err != nil || len(fake.Last.Tools) != 1 {
+				t.Fatal(err, fake.Last.Tools)
+			}
+		default:
+			if err == nil || len(s.Messages) != 0 {
+				t.Fatal("invalid mode accepted")
+			}
+		}
+	}
+}
