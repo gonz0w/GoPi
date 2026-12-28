@@ -256,6 +256,8 @@ type App struct {
 	detailsCopy          widget.Clickable
 	detailsDataCopy      widget.Clickable
 	detailsBack          widget.Clickable
+	plan                 *planReview
+	planOpen             widget.Clickable
 	projectReload        widget.Clickable
 	project              projectSnapshot
 	workCache            []inspectorRow
@@ -610,6 +612,7 @@ func (a *App) launchItems() []pack.LaunchItem {
 
 func (a *App) closeOverlay() {
 	if a.overlay == overlayInspector {
+		a.plan = nil
 		a.releasePreview()
 	}
 	if a.pickKind == pickCopy {

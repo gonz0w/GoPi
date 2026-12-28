@@ -272,6 +272,10 @@ func (a *App) onKey(ke key.Event) {
 		}
 		return
 	case ke.Name == key.NameEscape:
+		if a.plan != nil && a.preview == nil && (a.overlay == overlayInspector || a.overlay == overlayNone) {
+			a.leavePlan()
+			return
+		}
 		if a.preview != nil && (a.overlay == overlayInspector || a.overlay == overlayNone) {
 			a.closePreview()
 			return

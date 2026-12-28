@@ -228,6 +228,8 @@ operation timeline, and remaining structured fields without repeating output or
 metadata. Complete JSON uses the active theme's code surface, monospace
 indentation, syntax colors, and a dedicated Copy JSON action.
 
+In Work, open the versioned plan and expand a step to see its description, tasks and dependencies. During local review, choose **Request changes…**, edit the description and select **Save proposal**. This creates a new version for review. To approve the whole roadmap, choose **Approve roadmap…** and confirm the version. Cancel or press Escape to leave an unfinished edit or confirmation. Forge refreshes after a decision. If the proposal changed, review the latest version before trying again. Approval leaves execution stopped.
+
 The Codex layout uses drawers for Sessions and Inspector below 760 dp.
 At 760 dp Sessions docks beside the conversation. At 1180 dp Inspector can
 dock too. Other layouts use their own `responsive.compact_breakpoint` and

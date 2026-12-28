@@ -33,6 +33,7 @@ func groupActors(items []*activityItem) {
 
 func (a *App) invalidateProject() {
 	a.workCache = nil
+	a.plan = nil
 	a.projectEpoch++
 	a.projectLoaded = false
 	a.projectErr = ""
@@ -73,6 +74,7 @@ func loadProject(ctx context.Context, svc planning.API) (p projectSnapshot, err 
 	if p.Report, err = svc.Status(ctx); err != nil || p.Report.Project == nil {
 		return
 	}
+	p.reviewer, _ = svc.(roadmapReviewer)
 	if p.Milestones, err = svc.ListMilestones(ctx); err != nil {
 		return
 	}
@@ -278,6 +280,15 @@ func (a *App) layoutWorkPanel(gtx layout.Context) layout.Dimensions {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return a.button(gtx, &a.projectReload, btnGhost, "Refresh", a.pal.Sidebar, a.pal.Muted)
 				}))
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if !work || !a.projectLoaded || len(a.project.Phases) == 0 {
+				return layout.Dimensions{}
+			}
+			if a.planOpen.Clicked(gtx) {
+				a.plan = newPlanReview(a.project)
+			}
+			return a.button(gtx, &a.planOpen, btnSoft, planLabel(a.project), a.pal.Sidebar, a.pal.Accent)
 		}),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return materialList(a, gtx, len(rows)+len(extras), func(gtx layout.Context, i int) layout.Dimensions {

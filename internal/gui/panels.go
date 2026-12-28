@@ -98,6 +98,7 @@ func (a *App) toggleInspector() {
 		return
 	}
 	if a.docked("inspector") {
+		a.plan = nil
 		a.panels.HideInspector = !a.panels.HideInspector
 		if a.panels.HideInspector {
 			a.requestFocus(focusComposer)

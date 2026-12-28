@@ -123,7 +123,7 @@ func readyProject(t *testing.T, s *Service, titles ...string) (Project, []Backlo
 	return p, batch.Items
 }
 
-func activeWithRoadmap(t *testing.T, s *Service, items []BacklogItem, phaseCount int) (Milestone, []Phase) {
+func proposedRoadmap(t *testing.T, s *Service, items []BacklogItem, phaseCount int) (Milestone, Roadmap) {
 	t.Helper()
 	ctx := context.Background()
 	ids := make([]string, len(items))
@@ -152,7 +152,13 @@ func activeWithRoadmap(t *testing.T, s *Service, items []BacklogItem, phaseCount
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.ApproveRoadmap(ctx, m.ID, human); err != nil {
+	return m, r
+}
+
+func activeWithRoadmap(t *testing.T, s *Service, items []BacklogItem, phaseCount int) (Milestone, []Phase) {
+	t.Helper()
+	m, r := proposedRoadmap(t, s, items, phaseCount)
+	if _, err := s.ApproveRoadmap(t.Context(), m.ID, human); err != nil {
 		t.Fatal(err)
 	}
 	return m, r.Phases
@@ -429,5 +435,50 @@ func TestOneActiveMilestoneConcurrent(t *testing.T) {
 	}
 	if linked != 1 {
 		t.Fatalf("active milestone links=%d", linked)
+	}
+}
+
+func TestReviewRoadmapRevision(t *testing.T) {
+	s := openTestService(t)
+	ctx := t.Context()
+	_, items := readyProject(t, s, "Task")
+	m, r := proposedRoadmap(t, s, items, 2)
+	edit := RoadmapDecision{MilestoneID: m.ID, Version: r.Version, PhaseID: r.Phases[1].ID, Description: "First check the baseline."}
+	approve := RoadmapDecision{MilestoneID: m.ID, Version: r.Version, Approve: true}
+	if _, err := s.ReviewRoadmap(ctx, agent, approve); err == nil {
+		t.Fatal("non-human approval")
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := s.ReviewRoadmap(cancelled, human, edit); err == nil {
+		t.Fatal("accepted cancellation")
+	}
+	updated, err := s.ReviewRoadmap(ctx, human, edit)
+	if err != nil || updated.Version != 2 || updated.ApprovedAt != nil || updated.Phases[0].Description != "" || updated.Phases[1].Description != edit.Description {
+		t.Fatal(updated, err)
+	}
+	if _, err = s.ReviewRoadmap(ctx, human, approve); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale approval", err)
+	}
+	edit.Version = 2
+	edit.Description = "Different"
+	if _, err = s.ReviewRoadmap(ctx, human, edit); !errors.Is(err, ErrConflict) {
+		t.Fatal("stale phase", err)
+	}
+	phases, err := s.ListPhases(ctx, m.ID)
+	if err != nil || len(phases) != 2 || phases[1].ID != updated.Phases[1].ID {
+		t.Fatal(phases, err)
+	}
+	approve.Version = 2
+	accepted, err := s.ReviewRoadmap(ctx, human, approve)
+	if err != nil || accepted.ApprovedAt == nil || accepted.Version != 2 {
+		t.Fatal(accepted, err)
+	}
+	if _, err = s.ReviewRoadmap(ctx, human, approve); err == nil {
+		t.Fatal("duplicate decision")
+	}
+	action, err := s.NextAction(ctx, human)
+	if err != nil || action.Kind != ActionPlanNextPhase {
+		t.Fatal(action, err)
 	}
 }

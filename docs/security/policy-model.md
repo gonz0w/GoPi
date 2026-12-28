@@ -282,3 +282,7 @@ writers. A cancellation or sync error after replacement can leave the
 new content in place. Forge reports uncertainty and never retries
 automatically. The replacement preserves ordinary permission bits.
 It does not restore extended attributes or timestamps.
+
+## Local roadmap review
+
+The Work panel offers decisions only for a readable local proposal with an approval action. It hides controls when a phase title or description needs redaction or exceeds the review limits. The planning service requires a human actor with a session, checks the next action and verifies the active milestone, review state and latest unapproved version inside the write transaction. A revision must target a phase in that version. These controls cannot start execution or accept external work.
