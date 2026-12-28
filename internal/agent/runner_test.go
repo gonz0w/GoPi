@@ -733,6 +733,9 @@ func TestRunEmitsRequestTelemetry(t *testing.T) {
 			if completed["node"] != "work" || completed["provider"] != "openai" || completed["provider_model"] != "gpt-test" {
 				t.Fatalf("telemetry context=%+v", completed)
 			}
+			if completed["first_delta_us"] == nil || completed["output_observed"] != true {
+				t.Fatal(completed)
+			}
 			usage := completed["provider_usage"].(map[string]any)
 			if usage["input_tokens"] != float64(120) || usage["cached_input_tokens"] != float64(40) {
 				t.Fatalf("provider usage=%+v", usage)

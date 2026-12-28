@@ -73,6 +73,8 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 		macro := op.Record(gtx.Ops)
 		dims := layout.Inset{Top: unit.Dp(16), Bottom: unit.Dp(14), Left: unit.Dp(18), Right: unit.Dp(18)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			switch a.overlay {
+			case overlayInference:
+				return a.layoutInference(gtx)
 			case overlayInput:
 				return a.layoutInputModal(gtx)
 			case overlayHelp, overlayDetail:

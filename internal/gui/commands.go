@@ -205,6 +205,7 @@ func (a *App) command(text string) bool {
 		if err := a.rt.SelectModel(a.ctx, arg); err != nil {
 			a.announceError(err.Error())
 		} else {
+			a.inference.reset()
 			a.sess.Model = arg
 			a.announceSuccess("Model: " + arg)
 		}
@@ -220,6 +221,7 @@ func (a *App) command(text string) bool {
 			if _, err := a.rt.Agents.Get(arg); err != nil {
 				a.announceError(err.Error())
 			} else {
+				a.inference.reset()
 				a.agent = arg
 				a.sess.Agent = arg
 				a.announceSuccess("Agent: " + arg)
@@ -494,6 +496,7 @@ func (a *App) runInit() {
 }
 
 func (a *App) hydrate() {
+	a.inference.reset()
 	a.releasePreview()
 	a.clearFeedback()
 	a.refs = nil

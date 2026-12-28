@@ -167,6 +167,8 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 
 **Inspector.** [Work, Activity and Project](docs/user-interface.md#inspector) share the native panel and drawer. Work defaults to the current session and labels project actions separately. Project reads workflow state from the planning service. Session switches and lifecycle updates invalidate prior snapshots. Tool start events include the agent name. Historical tool calls show argument size instead of raw arguments.
 
+**Inference details — Current:** The header opens request metrics from budget, start and completion events. The GUI correlates session, run, request and model revision. It samples Forge heap use on demand. See [Inference details](docs/user-interface.md#inference-details).
+
 **Follow-up queue — Current:** During a chat or workflow, the GUI holds one editable plain message in memory. Only the owning completion callback can dispatch it. Failure, cancellation, approval waits or changed session or authorization pause delivery. Replayed events never dispatch a message. See [Queue a follow-up](docs/user-interface.md#queue-a-follow-up).
 
 **Explicit context — Current:** The composer offers bounded graph and task search, exact workspace paths and recent file artifacts. Submission rechecks selected revisions and permissions. Only a local model with a direct loopback transport can receive this data. Forge adds selections to a copy of the user message for that turn. See [Attach context](docs/user-interface.md#attach-context).

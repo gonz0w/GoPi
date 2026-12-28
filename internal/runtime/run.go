@@ -325,6 +325,7 @@ func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, 
 		ctx = context.WithValue(ctx, turnContextKey{}, struct{}{})
 	}
 	err = agent.Run(ctx, agent.Params{
+		ModelRevision:         rt.Models.Revision(),
 		TurnContext:           selected,
 		SingleFill:            ag.Name == "executor" && specloop.ExecutionFill(ctx) != nil,
 		Agent:                 ag,

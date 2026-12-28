@@ -37,17 +37,9 @@ func (a *App) layoutHeader(gtx layout.Context, n uilayout.Node) layout.Dimension
 		gtx.Constraints.Max.Y = h
 	}
 	a.fill(gtx, a.pal.Header)
-	model := a.rt.ConnectionStatus().Model
-	connection, col := model, a.pal.Accent
-	if model == "" {
-		connection, col = "Connect", a.pal.Danger
-	}
+	connection, col := a.inferenceCaption(), a.pal.Accent
 	if a.modelBtn.Clicked(gtx) {
-		if model == "" {
-			a.command("/connect")
-		} else {
-			a.command("/model")
-		}
+		a.openInference()
 	}
 	if a.settingsBtn.Clicked(gtx) {
 		a.startSettings()
