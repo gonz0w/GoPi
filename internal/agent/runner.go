@@ -199,6 +199,11 @@ func Run(ctx context.Context, p Params) error {
 			runErr = err
 			return err
 		}
+		// A rejected call has no tool result. Keep it out of subsequent turns.
+		if len(resp.ToolCalls) > 0 && p.Tools == nil {
+			runErr = ferr.Tool("unavailable", "tool calls received but no tools configured")
+			return runErr
+		}
 		p.Session.Add(resp)
 		if p.Save != nil {
 			if err := p.Save(); err != nil {
@@ -208,10 +213,6 @@ func Run(ctx context.Context, p Params) error {
 		}
 		if len(resp.ToolCalls) == 0 {
 			return nil
-		}
-		if p.Tools == nil {
-			runErr = ferr.Tool("unavailable", "tool calls received but no tools configured")
-			return runErr
 		}
 		results, errs := executeModelToolCalls(ctx, p.Tools, advertisedTools, resp.ToolCalls, p.MaxToolParallelism)
 		for i, call := range resp.ToolCalls {

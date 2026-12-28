@@ -208,6 +208,8 @@ type App struct {
 	sessionSearch  bool
 	splits         map[string]int
 
+	promptMode           runtime.PromptMode
+	modeBtn, profileBtn  widget.Clickable
 	editor               widget.Editor
 	secretEd             widget.Editor
 	chatList             widget.List
