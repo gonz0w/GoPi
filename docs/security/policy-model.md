@@ -220,3 +220,32 @@ and JPEG data only after it checks dimensions. It treats unknown text
 as inert and never resolves Markdown links. The preview has no model
 or provider path. Closing the preview releases its content and selection
 state. See [preview limits](../user-interface.md#preview-a-file).
+
+## Turn evidence
+
+Forge checks producer read access before it samples a file for review.
+It compares the file before and after it stages the replacement, then
+checks the committed digest after hooks. These checks can detect a
+conflict. They cannot exclude a race between a check and the rename.
+
+Each tool call records up to 32 paths and a summary if evidence is
+incomplete. Events retain metadata and digests only. The runtime keeps
+up to 32 prior text samples of at most 32 KiB each in memory.
+It skips binary data and text that the event sanitizer would change.
+A restart or eviction leaves the metadata intact. Review requires
+current read access for both agents and a matching file digest.
+
+For trusted project commands, Forge can sample Git status before and
+after `files.write`, `files.patch`, `shell.exec` and `code.format`.
+It requires a local `.git` directory, `git.status` access, command
+permission and the agent sandbox. It disables optional Git locks.
+Each sample has a two-second timeout and limits of 64 KiB and 256 entries.
+Forge discards incomplete samples and never publishes raw status output
+from these probes.
+
+The two Git columns describe the index and worktree, in that order.
+`??` means untracked. An unlisted path may be ignored.
+Git can report a rename as a deletion and an addition.
+An unchanged status code can hide edits. Only a successful file
+commit supplies a receipt. A command or external edit has uncertain
+attribution even if Git reports a change.

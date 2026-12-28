@@ -49,6 +49,7 @@ import (
 )
 
 type Runtime struct {
+	baselines    baselineCache
 	Cfg          *config.Config
 	Events       *event.Bus
 	Store        store.Store
@@ -533,7 +534,9 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 		return res, err
 	}
 	tr := &toolRuntime{rt: rt, agent: ag, runID: runID, sessionID: sess.ID, conversationSessionID: conversationSessionID, callID: call.ID, nodeID: nodeID}
+	tr.startChanges(ctx, call.Name)
 	res, err := rt.Tools.Execute(ctx, call.Name, call.Arguments, tr)
+	tr.finishChanges(ctx, res.Written, err != nil || res.IsError)
 	if err != nil || res.IsError {
 		msg := res.Content
 		if msg == "" && err != nil {
@@ -706,6 +709,7 @@ func (rt *Runtime) authorizeLifecycleTool(ctx context.Context, ag agent.Agent, t
 }
 
 type toolRuntime struct {
+	changes               *changeSet
 	rt                    *Runtime
 	agent                 agent.Agent
 	runID                 string

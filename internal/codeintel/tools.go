@@ -355,12 +355,15 @@ func (t patchTool) Execute(ctx context.Context, input json.RawMessage, rt tool.R
 		}
 	}
 	var written []tool.FileReceipt
-	msg, err := applyPatch(rt.Workspace(), in.Diff, func(r tool.FileReceipt) { written = append(written, r) })
+	for _, f := range files {
+		tool.ObserveWrite(ctx, rt, f.path)
+	}
+	msg, err := commitPatch(rt.Workspace(), in.Diff, func(path string) { tool.ObserveWrite(ctx, rt, path) }, func(r tool.FileReceipt) { written = append(written, r) })
 	for _, file := range files {
 		_ = t.c.MarkDirty(file.path)
 	}
 	if err != nil {
-		return tool.Result{Content: err.Error(), IsError: true}, err
+		return tool.Result{Content: err.Error(), IsError: true, Written: written}, err
 	}
 	if extra := rt.Hook(ctx, "after_write", ""); extra != "" {
 		msg += "\n" + extra
