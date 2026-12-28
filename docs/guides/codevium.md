@@ -140,6 +140,7 @@ Keep error logs private. Check the exit status and original receipt before furth
   Only reported cached input tokens indicate reuse.
 
 See the [local replay](../testing/codevium-reuse.md) for a synthetic comparison.
+The [task brief replay](../testing/codevium-brief.md) compares prompt cost and hidden test results.
 
 ## Verify acceptance after reconnect
 
