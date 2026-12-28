@@ -9,6 +9,8 @@ Use the [held-out Go baseline](holdout-baseline.md) to compare strategies on a f
 
 The [client handoff experiment](client-handoff.md) compares checkpoint context, scoped selection and prior evidence.
 
+See [graph selection results](graph-comparison.md) for the paired declaration and decision strategies.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
