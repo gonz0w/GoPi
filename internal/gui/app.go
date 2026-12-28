@@ -132,6 +132,9 @@ type statusNotice struct {
 }
 
 type App struct {
+	turn                         *turnTicket
+	queued                       *followup
+	queueBtn                     widget.Clickable
 	attach                       attachmentPicker
 	refs                         []runtime.Attachment
 	attachBtn                    widget.Clickable

@@ -797,6 +797,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 	a.busy = true
 	a.activeStartedAt = time.Now()
 	a.status = "running " + name
+	ticket := a.beginTurn()
 	rt := a.rt
 	sess := a.sess
 	a.worker(func(context.Context) {
@@ -893,7 +894,10 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 				"workflow": name, "operations": operations, "has_result": note != "" && st["error"] == nil,
 			}))
 		}
+		stopped := ctx.Err() != nil
+		cancel()
 		a.post(func() {
+			stopped = stopped || a.cancelling
 			a.busy = false
 			a.cancelling = false
 			a.cancel = nil
@@ -921,6 +925,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 					a.add("system", note)
 				}
 			}
+			a.finishTurn(ticket, err != nil || st["error"] != nil, stopped)
 		})
 	})
 }

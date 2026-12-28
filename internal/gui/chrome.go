@@ -21,7 +21,7 @@ import (
 	"gioui.org/widget/material"
 )
 
-var spinFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+var spinFrames = []string{"|", "/", "–", "\\"}
 
 func (a *App) activityFrame() string {
 	if a.theme.Motion.Mode != "full" {
@@ -270,7 +270,7 @@ func (a *App) sessionRow(gtx layout.Context, s *session.Session, i int) layout.D
 }
 
 func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
-	if !a.hasChat() && !a.busy {
+	if !a.hasChat() && !a.busy && a.queued == nil {
 		return a.layoutWelcome(gtx)
 	}
 	if a.latestBtn.Clicked(gtx) {
@@ -320,6 +320,7 @@ func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
 						})
 					})
 				}),
+				layout.Rigid(a.layoutFollowup),
 			)
 		})
 	})
@@ -668,6 +669,14 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 					return a.layoutFeedback(gtx)
 				}
 				if a.busy {
+					if a.turn != nil && !a.cancelling && a.queued == nil {
+						if a.queueBtn.Clicked(gtx) && a.overlay == overlayNone {
+							a.queuePrompt()
+						}
+						return a.queueBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return a.label(gtx, 12, a.pal.Accent, "Queue follow-up · Enter", font.Medium, 1)
+						})
+					}
 					return a.label(gtx, 11, a.pal.Muted, "/cancel or the Stop button interrupts the run", font.Normal, 1)
 				}
 				return a.layoutIntent(gtx)

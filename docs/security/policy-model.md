@@ -287,6 +287,10 @@ new content in place. Forge reports uncertainty and never retries
 automatically. The replacement preserves ordinary permission bits.
 It does not restore extended attributes or timestamps.
 
+## Queued chat
+
+A queued message carries no permissions. Forge binds it to the active run, session, mode, model registry revision and agent. After success, Forge resolves the agent and checks policy, context limits and project decisions again. Each tool still requires authorization at dispatch. Replacing a model under the same profile also changes the registry revision.
+
 ## Explicit context
 
 The picker queries the existing graph without a rebuild. Files require agent access to `files.read` and path permission. Artifact producers need the same access. Task context requires `lifecycle.status` and the current task record. Send rechecks the workspace, contents, access and size. Forge excludes hidden paths and several key and database extensions. It sanitizes selected text before it builds the request.
