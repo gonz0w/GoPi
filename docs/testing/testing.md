@@ -11,6 +11,8 @@ The [client handoff experiment](client-handoff.md) compares checkpoint context, 
 
 See [graph selection results](graph-comparison.md) for the paired declaration and decision strategies.
 
+The [local review experiment](local-review.md) compares all five strategies and records planned and actual role use.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
