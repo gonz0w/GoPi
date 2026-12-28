@@ -34,6 +34,7 @@ type previewData struct {
 }
 
 type artifactPreview struct {
+	review *turnReview
 	card   *artifactCard
 	viewer string
 	ctx    context.Context
@@ -61,6 +62,10 @@ func (a *App) openPreview(card *artifactCard) {
 func (a *App) nextPreview() {
 	p := a.preview
 	if p == nil || a.previewLoading || p.ctx.Err() != nil {
+		return
+	}
+	if p.review != nil {
+		a.loadReview(p)
 		return
 	}
 	a.previewLoading = true
@@ -266,6 +271,9 @@ func (a *App) layoutPreview(gtx layout.Context, p *artifactPreview) layout.Dimen
 	if p.close.Clicked(gtx) {
 		a.closePreview()
 		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}
+	if p.review != nil {
+		return a.layoutReview(gtx, p)
 	}
 	return layout.UniformInset(12).Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
