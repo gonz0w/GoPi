@@ -44,6 +44,14 @@ preserves the unfinished draft while moving through previous entries. While a
 run is active, unsafe commands are disabled. Cancellation and exit remain
 available.
 
+### Queue a follow-up
+
+During a chat or workflow run, type one plain message. Press Enter or select **Queue follow-up**. The message appears above the composer. **Edit** moves it back to an empty draft. **Cancel** removes it. **Stop** interrupts the active run and pauses the follow-up.
+
+After a successful run, Forge checks the original session, agent, mode, model, permissions, prompt budget and project decisions. A failed check, a stopped run or a pending approval pauses delivery. Return to the original session and resolve any pending decision. Choose **Edit**, review the draft and send it again.
+
+The queue holds one message in memory. It excludes commands, attachments and review feedback. Closing Forge clears the queue.
+
 ### Attach context
 
 Type `@` at the start of a prompt or after a space. You can also select **+ Attach**. Type a search term or workspace path. Choose a file, symbol, task or recent file artifact. Compare the path and line when symbols share a name. File and symbol suggestions use the existing project graph. Enter an exact file path if the graph lacks an entry.

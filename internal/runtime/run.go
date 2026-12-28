@@ -180,6 +180,9 @@ func (rt *Runtime) runAgent(ctx context.Context, sess *session.Session, agentNam
 	if err != nil {
 		return err
 	}
+	if version, ok := ctx.Value(followupKey{}).(uint64); ok && rt.Models.Revision() != version {
+		return fmt.Errorf("model changed before follow-up")
+	}
 	if _, ok := ctx.Value(turnContextKey{}).(string); ok {
 		mdl = localContextModel(mdl)
 		if mdl == nil {

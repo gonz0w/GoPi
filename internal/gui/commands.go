@@ -54,6 +54,10 @@ func (a *App) submitEditor() {
 		a.command(text)
 		return
 	}
+	if a.busy && a.turn != nil {
+		a.queuePrompt()
+		return
+	}
 	if a.busyReject("prompt") {
 		return
 	}
@@ -69,6 +73,7 @@ func (a *App) submit(text string) bool {
 	ctx, cancel := context.WithCancel(a.ctx)
 	return a.submitContext(ctx, cancel, text)
 }
+
 func (a *App) submitContext(ctx context.Context, cancel context.CancelFunc, text string) bool {
 	a.add("user", text)
 	a.busy = true
@@ -80,10 +85,13 @@ func (a *App) submitContext(ctx context.Context, cancel context.CancelFunc, text
 	sess := a.sess
 	rt := a.rt
 	mode := a.promptMode
+	ticket := a.beginTurn()
 	a.worker(func(context.Context) {
 		err := rt.PromptWithMode(ctx, sess, ag, text, mode)
+		stopped := ctx.Err() != nil
 		cancel()
 		a.post(func() {
+			stopped = stopped || a.cancelling
 			a.busy = false
 			a.cancelling = false
 			a.cancel = nil
@@ -101,7 +109,10 @@ func (a *App) submitContext(ctx context.Context, cancel context.CancelFunc, text
 				a.status = "ready"
 				a.reconcileTranscriptFromSession()
 			}
-			a.reloadSessionsAsync()
+			a.finishTurn(ticket, err != nil, stopped)
+			if !a.busy {
+				a.reloadSessionsAsync()
+			}
 		})
 	})
 	return true
@@ -615,6 +626,9 @@ func (a *App) hydrateActivityEvents(events []event.Event) []activityItem {
 func (a *App) switchSession(sess *session.Session) {
 	if a.busyReject("session") {
 		return
+	}
+	if a.queued != nil && a.queued.owner.sess != sess {
+		a.queued.paused = "Session changed"
 	}
 	a.sess = sess
 	if sess.Agent != "" {
