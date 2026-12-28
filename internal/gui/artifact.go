@@ -44,7 +44,11 @@ func (a *App) addArtifact(ev event.Event) *artifactCard {
 		title = fmt.Sprintf("%s · %d evidence records", title, receipt.Evidence)
 	}
 	if receipt.Kind == "checks" {
-		title = fmt.Sprintf("%s · %d checks", title, receipt.Evidence)
+		if s := receipt.Checks; s != nil {
+			title = checkCounts(receipt)
+		} else if receipt.Evidence > 0 {
+			title = fmt.Sprintf("%s · %d checks", title, receipt.Evidence)
+		}
 	}
 	return a.recordCard(ev, receipt, title)
 }
@@ -109,6 +113,8 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 	if c.openBtn.Clicked(gtx) {
 		if len(c.changes) > 0 {
 			a.openReview(c, 0, false)
+		} else if r.Kind != "file" {
+			a.openEvidence(c)
 		} else {
 			a.openPreview(c)
 		}
@@ -163,7 +169,7 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 								return a.button(gtx, &c.openBtn, btnSoft, "Review changes", a.pal.Card, a.pal.Accent)
 							}
 							if r.Kind != "file" {
-								return layout.Dimensions{}
+								return a.button(gtx, &c.openBtn, btnSoft, "Details", a.pal.Card, a.pal.Accent)
 							}
 							return a.button(gtx, &c.openBtn, btnSoft, "Open", a.pal.Card, a.pal.Accent)
 						}),

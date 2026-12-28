@@ -1074,13 +1074,17 @@ func (t checksTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Ru
 	default:
 		return failed(ferr.Tool("args", "action must be task or milestone"))
 	}
+	var counts tool.CheckSummary
 	out.Skipped = len(checks) == 0
 	if !out.Skipped {
 		report := specloop.RunChecks(ctx, rt, checks)
+		counts = report.Counts
 		out.AllPass, out.AllRan = report.AllPass, report.AllRan
 		out.Evidence = append(out.Evidence, report.Evidence...)
 	}
-	return encoded(map[string]any{"check_report": out})
+	result, err := encoded(map[string]any{"check_report": out})
+	result.Checks = &counts
+	return result, err
 }
 
 type verifyTool struct {

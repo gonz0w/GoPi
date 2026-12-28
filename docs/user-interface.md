@@ -81,8 +81,13 @@ that returned it. Older sessions without receipts keep their original view.
 
 - Draft marks file writes, patches, pack results, research and settled attempts.
 - Verified applies only to a check report with evidence where every check ran and passed.
-- Failed marks failed or incomplete checks and negative verdicts.
+- Failed marks a failed check or negative verdict. Older receipts also used Failed for incomplete checks.
+- Partial means some checks could not run. Skipped means none ran or none were configured. Missing means no report was available. Cancelled shows any completed counts before cancellation.
 - Recorded marks a positive task verdict. Awaiting approval marks a positive milestone validation at that time.
+
+Choose **Details** on a check card to see the run and first failure. **Draft investigation** prepares an editable question in an empty composer. Review it before sending. A retry has its own card.
+
+Decision cards show recorded rationale and up to four evidence references when available. A workflow result lists outputs from its recorded run and known direct children. Select an output to inspect it. Attempt details look up up to 16 evidence and criterion references in the current project. Older cards may lack details.
 
 A check report does not verify a file or grant approval. Project shows current
 lifecycle state. Codevium owns acceptance for assigned work.

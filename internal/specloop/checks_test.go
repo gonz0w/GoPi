@@ -91,3 +91,18 @@ func TestEmptyInputIsNotPass(t *testing.T) {
 		t.Fatalf("Run calls=%d", len(rt.calls))
 	}
 }
+
+func TestRunChecksCounts(t *testing.T) {
+	checks := []planning.PlannedCheck{{Name: "ok", Command: []string{"go"}}, {Name: "bad", Command: []string{"go"}}, {Name: "empty"}}
+	r := RunChecks(t.Context(), &fakeRuntime{exits: []int{0, 1}}, checks)
+	c := r.Counts
+	if c.Passed != 1 || c.Failed != 1 || c.Skipped != 1 || c.FirstFailure != 2 || c.Name != "bad" {
+		t.Fatal(c)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r = RunChecks(ctx, &fakeRuntime{exits: []int{0, 0}}, checks)
+	if !r.Counts.Cancelled || r.AllPass || r.AllRan || r.Counts.Passed != 0 {
+		t.Fatal(r)
+	}
+}

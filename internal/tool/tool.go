@@ -29,7 +29,18 @@ func ObserveWrite(ctx context.Context, rt Runtime, path string) {
 	}
 }
 
+// CheckSummary counts runner outcomes without retaining command arguments or output.
+type CheckSummary struct {
+	Passed       int    `json:"passed"`
+	Failed       int    `json:"failed"`
+	Skipped      int    `json:"skipped"`
+	Cancelled    bool   `json:"cancelled,omitempty"`
+	Name         string `json:"first_failure_name,omitempty"`
+	FirstFailure int    `json:"first_failure,omitempty"`
+}
+
 type Result struct {
+	Checks       *CheckSummary `json:"-"`
 	Written      []FileReceipt `json:"-"`
 	Content      string
 	Data         json.RawMessage

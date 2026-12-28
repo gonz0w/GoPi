@@ -23,13 +23,89 @@ import (
 
 // Artifact describes an observed output. It grants no access and carries no file bytes.
 type Artifact struct {
-	Kind      string `json:"kind"`
-	Status    string `json:"status"`
-	Reference string `json:"reference"`
-	Workspace string `json:"workspace"`
-	Producer  string `json:"producer"`
-	Digest    string `json:"digest,omitempty"`
-	Evidence  int    `json:"evidence,omitempty"`
+	Checks    *tool.CheckSummary `json:"checks,omitempty"`
+	Decision  *DecisionDetail    `json:"decision,omitempty"`
+	Kind      string             `json:"kind"`
+	Status    string             `json:"status"`
+	Reference string             `json:"reference"`
+	Workspace string             `json:"workspace"`
+	Producer  string             `json:"producer"`
+	Digest    string             `json:"digest,omitempty"`
+	Evidence  int                `json:"evidence,omitempty"`
+}
+
+// DecisionDetail retains the rationale and a bounded sample of references.
+// Evidence contents, command output and URIs stay outside the receipt.
+type DecisionDetail struct {
+	Target string         `json:"target"`
+	Reason string         `json:"reason,omitempty"`
+	Links  []EvidenceLink `json:"links,omitempty"`
+}
+
+type EvidenceLink struct {
+	ID        string `json:"id,omitempty"`
+	Attempt   string `json:"attempt,omitempty"`
+	Criterion string `json:"criterion,omitempty"`
+}
+
+func linkID(s string) string {
+	if len(s) > 96 || !safeReference(s) || strings.IndexFunc(s, func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_.", r)
+	}) >= 0 {
+		return ""
+	}
+	return s
+}
+
+func decisionDetail(target, notes string, records []planning.Evidence) *DecisionDetail {
+	if linkID(target) == "" {
+		return nil
+	}
+	d := &DecisionDetail{Target: target}
+	reason := strings.TrimSpace(event.SanitizeProse(notes))
+	if len(reason) <= 240 && !strings.Contains(reason, "://") {
+		d.Reason = reason
+	}
+	for _, e := range records {
+		l := EvidenceLink{linkID(e.ID), linkID(e.AttemptID), linkID(e.AcceptanceCriterionID)}
+		if l != (EvidenceLink{}) {
+			d.Links = append(d.Links, l)
+		}
+		if len(d.Links) == 4 {
+			break
+		}
+	}
+	return d
+}
+
+func checkStatus(c tool.CheckSummary, n int) string {
+	if linkID(c.Name) != c.Name || c.Failed == 0 && c.Name != "" {
+		return ""
+	}
+	if n < 0 || n > 1000000 || c.Passed < 0 || c.Passed > n || c.Failed < 0 || c.Failed > n || c.Skipped < 0 || c.Skipped > n || c.FirstFailure < 0 || c.FirstFailure > n || (c.Failed == 0) != (c.FirstFailure == 0) {
+		return ""
+	}
+	total := c.Passed + c.Failed + c.Skipped
+	switch {
+	case total > n:
+		return ""
+	case c.Cancelled:
+		return "cancelled"
+	case total != n:
+		return ""
+	case n == 0 || c.Skipped == n:
+		return "skipped"
+	case c.Skipped > 0:
+		return "partial"
+	case c.Failed > 0:
+		return "failed"
+	default:
+		return "verified"
+	}
+}
+
+func (rt *Runtime) LocalArtifact(a Artifact) bool {
+	return a.Workspace != "" && a.Workspace == workspaceID(rt.Cfg.Runtime.Workspace)
 }
 
 func workspaceID(ws string) string {
@@ -57,11 +133,24 @@ func (a Artifact) valid() bool {
 	if !safeReference(a.Reference) || !safeReference(a.Producer) || !validDigest(a.Workspace) || a.Evidence < 0 {
 		return false
 	}
+	if a.Checks != nil && (a.Kind != "checks" || a.Status == "" || checkStatus(*a.Checks, a.Evidence) != a.Status) {
+		return false
+	}
+	if d := a.Decision; d != nil {
+		if (a.Kind != "verification" && a.Kind != "validation" && a.Kind != "attempt") || linkID(d.Target) == "" || len(d.Reason) > 240 || event.SanitizeProse(d.Reason) != d.Reason || strings.Contains(d.Reason, "://") || len(d.Links) > min(4, a.Evidence) {
+			return false
+		}
+		for _, l := range d.Links {
+			if linkID(l.ID) != l.ID || linkID(l.Attempt) != l.Attempt || linkID(l.Criterion) != l.Criterion {
+				return false
+			}
+		}
+	}
 	switch a.Kind {
 	case "file":
 		return a.Status == "draft" && filepath.IsLocal(a.Reference) && filepath.Clean(a.Reference) == a.Reference && a.Reference != "." && validDigest(a.Digest)
 	case "checks":
-		return a.Evidence > 0 && (a.Status == "verified" || a.Status == "failed")
+		return a.Checks != nil || (a.Evidence == 0 && a.Status == "missing") || (a.Evidence > 0 && (a.Status == "verified" || a.Status == "failed"))
 	case "verification":
 		return a.Status == "recorded" || a.Status == "failed"
 	case "validation":
@@ -113,19 +202,30 @@ func (rt *Runtime) artifactReceipts(producer, name string, res tool.Result) []Ar
 			return nil
 		}
 		report := data.Report
-		if report.Skipped || len(report.Evidence) == 0 || (report.TaskID == "") == (report.MilestoneID == "") {
+		if (report.TaskID == "") == (report.MilestoneID == "") {
 			return nil
 		}
 		a.Kind, a.Reference, a.Evidence = "checks", report.TaskID+report.MilestoneID, len(report.Evidence)
-		a.Status = "failed"
-		if report.AllRan && report.AllPass {
-			a.Status = "verified"
+		switch {
+		case res.Checks != nil && (res.Checks.Cancelled || report.Skipped || a.Evidence > 0):
+			summary := *res.Checks
+			summary.Name = linkID(summary.Name)
+			a.Checks = &summary
+			a.Status = checkStatus(*a.Checks, a.Evidence)
+			if (!summary.Cancelled && report.Skipped != (a.Evidence == 0)) || (a.Status == "verified" && (!report.AllRan || !report.AllPass)) {
+				return nil
+			}
+		case a.Evidence == 0:
+			a.Status = "missing"
+		default:
+			return nil
 		}
 	case "lifecycle.verify":
 		// A recorded task verdict is not proof that checks ran.
 		var task planning.VerificationResult
 		if json.Unmarshal(res.Data, &task) == nil && task.TaskID != "" {
 			a.Kind, a.Reference, a.Evidence = "verification", task.ID, len(task.Evidence)
+			a.Decision = decisionDetail(task.TaskID, task.Notes, task.Evidence)
 			switch task.Verdict {
 			case planning.VerdictPass:
 				a.Status = "recorded"
@@ -141,6 +241,7 @@ func (rt *Runtime) artifactReceipts(producer, name string, res tool.Result) []Ar
 			return nil
 		}
 		a.Kind, a.Reference = "validation", v.ID
+		a.Decision = decisionDetail(v.MilestoneID, v.Notes, nil)
 		switch v.Verdict {
 		case planning.VerdictPass:
 			a.Status = "awaiting approval"
@@ -161,11 +262,17 @@ func (rt *Runtime) artifactReceipts(producer, name string, res tool.Result) []Ar
 			return nil
 		}
 		a.Kind, a.Reference = "attempt", attempt.ID
+		a.Decision = decisionDetail(attempt.TaskID, "", nil)
 	default:
 		return nil
 	}
 	if !a.valid() {
 		return nil
+	}
+	if a.Decision != nil {
+		if raw, _ := json.Marshal(a); len(raw) > 4096 {
+			a.Decision = nil
+		}
 	}
 	return []Artifact{a}
 }

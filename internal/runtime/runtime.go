@@ -538,6 +538,16 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 	res, err := rt.Tools.Execute(ctx, call.Name, call.Arguments, tr)
 	tr.finishChanges(ctx, res.Written, err != nil || res.IsError)
 	if err != nil || res.IsError {
+		if call.Name == "lifecycle.checks" {
+			receipt := Artifact{Kind: "checks", Status: "missing", Reference: "lifecycle.checks", Producer: ag.Name, Workspace: workspaceID(rt.Cfg.Runtime.Workspace)}
+			if ctx.Err() != nil {
+				receipt.Status = "cancelled"
+				receipt.Checks = &tool.CheckSummary{Cancelled: true}
+			}
+			if receipt.valid() {
+				publish(event.New(event.ArtifactRecorded, "runtime/artifact", runID, sess.ID, receipt))
+			}
+		}
 		msg := res.Content
 		if msg == "" && err != nil {
 			msg = err.Error()

@@ -256,6 +256,7 @@ type App struct {
 	detailsCopy          widget.Clickable
 	detailsDataCopy      widget.Clickable
 	detailsBack          widget.Clickable
+	evidence             *evidencePanel
 	plan                 *planReview
 	planOpen             widget.Clickable
 	projectReload        widget.Clickable
@@ -612,6 +613,7 @@ func (a *App) launchItems() []pack.LaunchItem {
 
 func (a *App) closeOverlay() {
 	if a.overlay == overlayInspector {
+		a.evidence = nil
 		a.plan = nil
 		a.releasePreview()
 	}
