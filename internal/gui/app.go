@@ -63,6 +63,7 @@ const (
 	pickAgent
 	pickCommand
 	pickSettings
+	pickStart
 	pickSwitchProject
 )
 
@@ -204,6 +205,7 @@ type App struct {
 	sessList             widget.List
 	sessionEd            widget.Editor
 	settingsBtn          widget.Clickable
+	startButtons         [len(taskStarts)]widget.Clickable
 	projectBtn           widget.Clickable
 	sessionsBtn          widget.Clickable
 	panels               panelPrefs

@@ -111,6 +111,7 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "W", Required: key.ModShortcut},
 		key.Filter{Name: "N", Required: key.ModShortcut},
 		key.Filter{Name: "K", Required: key.ModShortcut},
+		key.Filter{Name: "J", Required: key.ModShortcut},
 		key.Filter{Name: "B", Required: key.ModShortcut},
 		key.Filter{Name: "O", Required: key.ModShortcut},
 		key.Filter{Name: ",", Required: key.ModShortcut},
@@ -234,6 +235,11 @@ func (a *App) onKey(ke key.Event) {
 	case ke.Name == "I" && mod.Contain(key.ModShortcut):
 		if a.overlay == overlayNone || a.overlay == overlayInspector {
 			a.toggleInspector()
+		}
+		return
+	case ke.Name == "J" && mod.Contain(key.ModShortcut):
+		if a.overlay == overlayNone && !a.busy && !a.hasChat() {
+			a.startTaskPick()
 		}
 		return
 	case ke.Name == "B" && mod.Contain(key.ModShortcut):
