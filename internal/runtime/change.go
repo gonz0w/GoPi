@@ -59,27 +59,39 @@ func ChangeFromEvent(ev event.Event) (Change, bool) {
 
 type baseline struct{ digest, state, text string }
 type changeSet struct {
+	attempt  string
 	prior    map[string]gitEntry
 	files    map[string]baseline
 	overflow bool
 }
 type baselineEntry struct {
+	checkpoint       *restoreCheckpoint
 	id, session, run string
 	change           Change
 	text             string
 }
 type baselineCache struct {
+	restore sync.Mutex
 	mu      sync.Mutex
 	entries []baselineEntry
 }
 
-func (b *baselineCache) remember(ev event.Event, c Change, text string) {
+func (b *baselineCache) remember(ev event.Event, c Change, text string, cp *restoreCheckpoint) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if len(b.entries) == maxChanges {
 		b.entries = slices.Delete(b.entries, 0, 1)
 	}
-	b.entries = append(b.entries, baselineEntry{ev.ID, ev.SessionID, ev.RunID, c, text})
+	for i := range b.entries {
+		e := &b.entries[i]
+		if e.change.Workspace == c.Workspace && e.change.Path == c.Path {
+			e.checkpoint = nil
+			if e.run == ev.RunID && e.session == ev.SessionID {
+				cp = nil
+			}
+		}
+	}
+	b.entries = append(b.entries, baselineEntry{id: ev.ID, session: ev.SessionID, run: ev.RunID, change: c, text: text, checkpoint: cp})
 }
 
 // ReadChange validates current authority and content before returning any text.
@@ -126,6 +138,9 @@ func (t *toolRuntime) startChanges(ctx context.Context, name string) {
 	case "files.write", "files.patch", "shell.exec", "code.format":
 		if t.runID != "" && t.sessionID != "" {
 			t.changes = &changeSet{prior: t.gitState(ctx), files: make(map[string]baseline)}
+			if t.agent.LifecycleGated && (name == "files.write" || name == "files.patch") {
+				t.changes.attempt = t.rt.restoreAttempt(ctx, t.agent.Name, t.sessionID, t.runID)
+			}
 		}
 	}
 }
@@ -200,7 +215,7 @@ func (t *toolRuntime) finishChanges(ctx context.Context, written []tool.FileRece
 		c.Current = gitLabel(post, c.Path)
 		ev := event.New(event.ChangeRecorded, "runtime/change", t.runID, t.sessionID, c)
 		if c.State == "committed" {
-			t.rt.baselines.remember(ev, c, text)
+			t.rt.baselines.remember(ev, c, text, t.restoreCheckpoint(ctx, c))
 		}
 		t.publish(ev)
 	}

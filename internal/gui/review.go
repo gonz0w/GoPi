@@ -23,16 +23,19 @@ type reviewFile struct {
 	choose      widget.Clickable
 }
 type turnReview struct {
-	lineButtons     map[diffPosition]*widget.Clickable
-	files           []*reviewFile
-	index           int
-	tree            widget.List
-	detail          reviewDetail
-	copy, mode      widget.Clickable
-	source, copying bool
-	toggles         []widget.Clickable
-	folded          []bool
-	rows            []reviewLine
+	plan                      *runtime.RestorePlan
+	restore, confirm, decline widget.Clickable
+	confirming                bool
+	lineButtons               map[diffPosition]*widget.Clickable
+	files                     []*reviewFile
+	index                     int
+	tree                      widget.List
+	detail                    reviewDetail
+	copy, mode                widget.Clickable
+	source, copying           bool
+	toggles                   []widget.Clickable
+	folded                    []bool
+	rows                      []reviewLine
 }
 type reviewLine struct {
 	pos    diffPosition
@@ -133,11 +136,16 @@ func (a *App) loadReview(p *artifactPreview) {
 	a.previewLoading = true
 	rt := a.rt
 	incomplete := p.card.incomplete
+	session := a.SessionID()
 	a.worker(func(context.Context) {
 		before, after, state := rt.ReadTurnChange(p.ctx, p.viewer, f.events)
 		d := reviewDetail{notice: changeNotice(state)}
+		var plan *runtime.RestorePlan
 		if state == "available" && p.ctx.Err() == nil {
 			d = unifiedReview(f.last.Path, before, after, f.first.Kind == "addition")
+			if !incomplete && len(f.events) == 1 && d.patch != "" {
+				plan = rt.PrepareRestore(p.ctx, p.viewer, session, f.events[0])
+			}
 			if incomplete {
 				d.notice = "Incomplete turn. Showing recorded edits only. " + d.notice
 				d.patch = ""
@@ -153,6 +161,7 @@ func (a *App) loadReview(p *artifactPreview) {
 				a.closePreview()
 				return
 			}
+			r.plan = plan
 			r.setDetail(d)
 			if r.copying && d.patch != "" {
 				a.clipText = d.patch
@@ -217,6 +226,9 @@ func (a *App) reviewKey(k key.Name) bool {
 	case key.NameDownArrow:
 		a.openReview(p.card, r.index+1, false)
 	case key.NameRightArrow, key.NameLeftArrow:
+		if r.confirming {
+			return true
+		}
 		if r.detail.source != nil {
 			r.source = k == key.NameRightArrow
 			r.rebuild()
@@ -230,6 +242,20 @@ func (a *App) reviewKey(k key.Name) bool {
 
 func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimensions {
 	r := p.review
+	if r.plan != nil && !a.busy && r.restore.Clicked(gtx) {
+		r.confirming = true
+		r.source = false
+		clear(r.folded)
+		r.rebuild()
+		p.list.Position = layout.Position{}
+	}
+	if r.confirming && r.decline.Clicked(gtx) {
+		r.confirming = false
+	}
+	if r.confirming && r.confirm.Clicked(gtx) {
+		a.confirmRestore(p)
+		return layout.Dimensions{}
+	}
 	if r.copy.Clicked(gtx) && r.detail.patch != "" {
 		a.openReview(p.card, r.index, true)
 		return layout.Dimensions{}
@@ -297,6 +323,9 @@ func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimens
 				return a.label(gtx, 11, a.pal.Secondary, fmt.Sprintf("%s · Git [%s] → [%s]", kind, f.first.Prior, f.last.Current), font.Normal, 3)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if r.confirming {
+					return layout.Dimensions{}
+				}
 				if r.detail.patch != "" && !r.source {
 					return a.label(gtx, 11, a.pal.Secondary, "Select lines to attach feedback", font.Normal, 1)
 				}
@@ -306,6 +335,9 @@ func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimens
 				return a.label(gtx, 12, a.pal.Secondary, r.detail.notice, font.Normal, 5)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if r.confirming {
+					return layout.Dimensions{}
+				}
 				if r.detail.source == nil {
 					return layout.Dimensions{}
 				}
@@ -332,6 +364,7 @@ func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimens
 						}))
 				})
 			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return a.restoreControls(gtx, p) }),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				return material.List(a.th, &p.list).Layout(gtx, len(r.rows), func(gtx layout.Context, i int) layout.Dimensions {
 					row := r.rows[i]
@@ -352,7 +385,7 @@ func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimens
 					label := material.Body1(a.th, row.text)
 					label.Color, label.TextSize, label.Font.Typeface = col, 13, "Go Mono"
 					gtx.Constraints.Min.Y = gtx.Dp(18)
-					if row.pos.Line > 0 && r.detail.patch != "" {
+					if row.pos.Line > 0 && r.detail.patch != "" && !r.confirming {
 						return a.layoutDiffLine(gtx, p, row, label)
 					}
 					return label.Layout(gtx)
