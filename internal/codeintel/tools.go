@@ -354,7 +354,8 @@ func (t patchTool) Execute(ctx context.Context, input json.RawMessage, rt tool.R
 			return tool.Result{Content: err.Error(), IsError: true}, err
 		}
 	}
-	msg, err := ApplyPatch(rt.Workspace(), in.Diff)
+	var written []tool.FileReceipt
+	msg, err := applyPatch(rt.Workspace(), in.Diff, func(r tool.FileReceipt) { written = append(written, r) })
 	for _, file := range files {
 		_ = t.c.MarkDirty(file.path)
 	}
@@ -364,7 +365,7 @@ func (t patchTool) Execute(ctx context.Context, input json.RawMessage, rt tool.R
 	if extra := rt.Hook(ctx, "after_write", ""); extra != "" {
 		msg += "\n" + extra
 	}
-	return tool.Result{Content: msg}, nil
+	return tool.Result{Content: msg, Written: written}, nil
 }
 
 type formatTool struct{ c *Catalog }

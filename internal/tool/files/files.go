@@ -186,7 +186,7 @@ func (t Write) Execute(ctx context.Context, input json.RawMessage, rt tool.Runti
 	if extra := rt.Hook(ctx, "after_write", in.Path); extra != "" {
 		msg += "\n" + extra
 	}
-	return tool.Result{Content: msg}, nil
+	return tool.Result{Content: msg, Written: []tool.FileReceipt{tool.Written(in.Path, []byte(in.Content))}}, nil
 }
 
 type List struct{}

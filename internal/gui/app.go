@@ -143,6 +143,9 @@ type App struct {
 	help   *help.Catalog
 	setup  *setup.Catalog
 
+	cards           map[string]*artifactCard
+	checks          []*artifactCard
+	checking        bool
 	markdown        markdownCache
 	blocks          []block
 	activities      []activityItem
@@ -405,6 +408,12 @@ func (a *App) subscribe() {
 
 func (a *App) apply(ev event.Event) {
 	if sessionID := a.SessionID(); sessionID != "" && ev.SessionID != sessionID && ev.ConversationSessionID != sessionID {
+		return
+	}
+	if ev.Type == event.ArtifactRecorded {
+		if card := a.addArtifact(ev); card != nil {
+			a.checkCard(card)
+		}
 		return
 	}
 	if ev.SessionID != a.SessionID() {

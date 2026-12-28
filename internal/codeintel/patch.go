@@ -8,9 +8,13 @@ import (
 	"strings"
 
 	"forge/internal/fsx"
+	"forge/internal/tool"
 )
 
 func ApplyPatch(root, diff string) (string, error) {
+	return applyPatch(root, diff, nil)
+}
+func applyPatch(root, diff string, record func(tool.FileReceipt)) (string, error) {
 	files, err := splitDiff(diff)
 	if err != nil {
 		return "", err
@@ -68,6 +72,11 @@ func ApplyPatch(root, diff string) (string, error) {
 		}
 	}
 
+	if record != nil {
+		for _, r := range replacements {
+			record(tool.Written(r.file.path, r.data))
+		}
+	}
 	done := make([]string, 0, len(files))
 	for _, file := range files {
 		done = append(done, file.path)
