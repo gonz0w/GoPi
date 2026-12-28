@@ -137,6 +137,55 @@
         },
         "output_tokens": {
           "$ref": "#/$defs/counter"
+        },
+        "checks": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "parse_format",
+            "selection",
+            "advisory_package",
+            "extra_analyzer",
+            "required_full"
+          ],
+          "properties": {
+            "parse_format": {
+              "enum": [
+                "passed",
+                "failed",
+                "skipped"
+              ]
+            },
+            "selection": {
+              "enum": [
+                "affected_package",
+                "shared_surface",
+                "multiple_targets",
+                "uncertain"
+              ]
+            },
+            "advisory_package": {
+              "enum": [
+                "passed",
+                "failed",
+                "incomplete",
+                "skipped"
+              ]
+            },
+            "extra_analyzer": {
+              "const": "skipped"
+            },
+            "required_full": {
+              "enum": [
+                "passed",
+                "failed",
+                "skipped",
+                "unavailable",
+                "incomplete",
+                "cached"
+              ]
+            }
+          }
         }
       }
     }

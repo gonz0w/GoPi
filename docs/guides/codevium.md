@@ -142,6 +142,25 @@ Keep error logs private. Check the exit status and original receipt before furth
 See the [local replay](../testing/codevium-reuse.md) for a synthetic comparison.
 The [task brief replay](../testing/codevium-brief.md) compares prompt cost and hidden test results.
 
+## Interpret Go checks
+
+With `--metrics`, the attempt that reaches candidate preparation includes
+`checks`. Earlier streams may have no checks. Refresh a pinned copy of the
+[metrics schema](../schemas/codevium-metrics-v1.schema.json) for this optional field.
+
+- `parse_format` reports whether the Go formatter could parse and format each changed file. It leaves surrounding code untouched.
+- `selection` is `affected_package` for a single unexported target in a known root module. Forge requires grant coverage of `go.mod`. Exported functions, multiple targets and unclear boundaries use `shared_surface`, `multiple_targets` or `uncertain`. Workspace files and nested modules make the boundary uncertain.
+- `advisory_package` reports the selected package from the same run. A skipped observation can mean no package selection or no passing test in that package. A package pass cannot override a dependent failure.
+- `extra_analyzer` stays skipped. The pinned Go test command already includes standard vet checks. Forge adds no host analyzer or package download.
+- `required_full` must pass. Failed tests and compiler errors can supply a verified repair location. A skipped run, unavailable runner, incomplete evidence, timeout or cached result cannot authorize publication. Interruptions and ambiguous failures count as incomplete.
+
+No stage reuses prior evidence. Each attempt takes a new copy of the exact
+candidate and runs the same pinned toolchain, offline settings and flags.
+Only function bodies can change. A module change requires a new verified baseline.
+
+The [isolated comparison](../testing/codevium-checks.md) explains why the
+worker skips a separate package command.
+
 ## Verify acceptance after reconnect
 
 Use a trusted verifier workstation with the local deployment and its original requests.
