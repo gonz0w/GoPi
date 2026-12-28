@@ -258,6 +258,8 @@ type App struct {
 	detailsBack          widget.Clickable
 	projectReload        widget.Clickable
 	project              projectSnapshot
+	workCache            []inspectorRow
+	projectEpoch         uint64
 	projectLoaded        bool
 	projectLoading       bool
 	projectErr           string
@@ -414,6 +416,12 @@ func (a *App) subscribe() {
 func (a *App) apply(ev event.Event) {
 	if sessionID := a.SessionID(); sessionID != "" && ev.SessionID != sessionID && ev.ConversationSessionID != sessionID {
 		return
+	}
+	if ev.Type != event.ModelTextDelta && ev.Type != event.ModelReasonDelta {
+		a.workCache = nil
+	}
+	if ev.Type == event.WorkflowCompleted || ev.Type == event.GraphCompleted {
+		a.invalidateProject()
 	}
 	if ev.Type == event.ChangeRecorded {
 		a.addChange(ev)

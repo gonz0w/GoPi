@@ -105,7 +105,7 @@ func (a *App) toggleInspector() {
 		a.savePanels()
 		return
 	}
-	a.openInspector(inspectorActivity)
+	a.openInspector(inspectorWork)
 }
 
 func (a *App) panelWidth(n uilayout.Node) int {
