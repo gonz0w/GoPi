@@ -207,6 +207,7 @@ func (a *App) picked(it pickItem) {
 		if _, err := a.rt.Agents.Get(it.ID); err != nil {
 			a.announceError(err.Error())
 		} else {
+			a.inference.reset()
 			a.agent = it.ID
 			a.sess.Agent = it.ID
 			a.announceSuccess("Agent: " + it.ID)
@@ -276,6 +277,7 @@ func (a *App) finishModel(modelID string) {
 		if err := a.rt.SelectModel(a.ctx, modelID); err != nil {
 			a.announceError(err.Error())
 		} else {
+			a.inference.reset()
 			a.sess.Model = modelID
 			a.announceSuccess("Model: " + modelID)
 		}
@@ -299,6 +301,7 @@ func (a *App) finishModel(modelID string) {
 				return
 			}
 			a.err = ""
+			a.inference.reset()
 			a.sess.Model = c.Model
 			a.announceSuccess("Connected · " + c.Model)
 		})

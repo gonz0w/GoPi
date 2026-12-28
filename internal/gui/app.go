@@ -37,6 +37,7 @@ type overlayKind int
 
 const (
 	overlayNone overlayKind = iota
+	overlayInference
 	overlayPick
 	overlayInput
 	overlayHelp
@@ -132,6 +133,7 @@ type statusNotice struct {
 }
 
 type App struct {
+	inference                    inferenceView
 	turn                         *turnTicket
 	queued                       *followup
 	queueBtn                     widget.Clickable
@@ -430,6 +432,7 @@ func (a *App) apply(ev event.Event) {
 	if sessionID := a.SessionID(); sessionID != "" && ev.SessionID != sessionID && ev.ConversationSessionID != sessionID {
 		return
 	}
+	a.observeInference(ev)
 	if ev.Type != event.ModelTextDelta && ev.Type != event.ModelReasonDelta {
 		a.workCache = nil
 	}

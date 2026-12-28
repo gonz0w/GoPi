@@ -29,6 +29,8 @@ type effectExecutor interface {
 }
 
 type Params struct {
+	firstDelta            *time.Time
+	ModelRevision         uint64
 	SingleFill            bool
 	Agent                 Agent
 	Session               *session.Session
@@ -125,7 +127,7 @@ func Run(ctx context.Context, p Params) error {
 			compactionReserve = p.MaxTokens - targetBudget
 		}
 		budgetTelemetry := map[string]any{
-			"request_id": requestID, "strategy": "estimated", "budget": hardBudget, "target_budget": targetBudget,
+			"model_revision": p.ModelRevision, "request_id": requestID, "strategy": "estimated", "budget": hardBudget, "target_budget": targetBudget,
 			"before_tokens":          model.EstimateTokens(req.Messages) + model.EstimateToolTokens(req.Tools),
 			"before_categories":      contextCategories(p.Agent.SystemPrompt, p.RepositoryContext, p.Session.Messages, req.Tools),
 			"frozen_prefix_retained": p.RepositoryContext != "",
@@ -157,6 +159,7 @@ func Run(ctx context.Context, p Params) error {
 			return runErr
 		}
 		if _, ok := budgetTelemetry["after_tokens"]; !ok {
+			budgetTelemetry["strategy"] = "estimated"
 			budgetTelemetry["after_tokens"] = model.EstimateTokens(req.Messages) + model.EstimateToolTokens(req.Tools)
 		}
 		compacted := hasCompactionNote(req.Messages)
@@ -191,12 +194,17 @@ func Run(ctx context.Context, p Params) error {
 			telemetry["provider_model"] = p.ProviderModel
 		}
 		p.Events.Publish(agentEvent(p, event.ModelReqStarted, "model/"+p.Model.ID(), map[string]any{
-			"request_id": requestID, "agent": p.Agent.Name, "node": p.NodeID, "model_profile": p.Model.ID(), "provider": p.Provider,
+			"model_revision": p.ModelRevision, "request_id": requestID, "agent": p.Agent.Name, "node": p.NodeID, "model_profile": p.Model.ID(), "provider": p.Provider,
 			"provider_model": p.ProviderModel, "turn": turn, "message_count": len(req.Messages), "tool_count": len(req.Tools),
 			"estimated_message_tokens": telemetry["estimated_message_tokens"], "estimated_tool_tokens": telemetry["estimated_tool_tokens"],
 			"estimated_input_tokens": telemetry["estimated_input_tokens"],
 		}))
+		var first time.Time
+		p.firstDelta = &first
 		resp, usage, usageReported, retries, err := requestWithRetry(ctx, p, req, requestID)
+		if !first.IsZero() {
+			telemetry["first_delta_us"] = first.Sub(started).Microseconds()
+		}
 		p.Session.Usage.InputTokens += usage.InputTokens
 		p.Session.Usage.OutputTokens += usage.OutputTokens
 		p.Session.Usage.CachedInputTokens += usage.CachedInputTokens
@@ -606,6 +614,9 @@ func consume(ctx context.Context, p Params, stream <-chan model.ModelEvent, requ
 				}
 				idleTimer.Reset(p.StreamIdleTimeout)
 			}
+			if (ev.Type == model.TextDelta || ev.Type == model.ReasoningDelta) && ev.Text != "" && p.firstDelta != nil && p.firstDelta.IsZero() {
+				*p.firstDelta = time.Now()
+			}
 			switch ev.Type {
 			case model.TextDelta:
 				text = append(text, ev.Text...)
@@ -692,6 +703,8 @@ func completeRequest(p Params, base map[string]any, started time.Time, retries i
 	data["usage_reported"] = usageReported
 	if usageReported {
 		data["provider_usage"] = usage
+		data["input_observed"] = usage.InputSource != model.TokenUnknown || usage.InputTokens > 0
+		data["output_observed"] = usage.OutputSource != model.TokenUnknown || usage.OutputTokens > 0
 	}
 	p.Events.Publish(agentEvent(p, event.ModelReqCompleted, "model/"+p.Model.ID(), data))
 }

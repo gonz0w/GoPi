@@ -44,6 +44,14 @@ preserves the unfinished draft while moving through previous entries. While a
 run is active, unsafe commands are disabled. Cancellation and exit remain
 available.
 
+### Inference details
+
+Select the model indicator in the header. The percentage shows the latest request’s input against its input budget. A tilde marks an estimate. Forge uses a provider count when available. A workflow request may use a different model from the current chat.
+
+First-token latency starts when Forge starts the request and ends at the first nonempty text or reasoning delta. Throughput divides reported output tokens by total request time, including retries. Provider peak memory requires a reported byte count. Forge samples its own Go heap when you open the panel. Unknown means the observation was unavailable.
+
+Choose **Select model** or **Connect** while idle. Model and session changes clear the readings.
+
 ### Queue a follow-up
 
 During a chat or workflow run, type one plain message. Press Enter or select **Queue follow-up**. The message appears above the composer. **Edit** moves it back to an empty draft. **Cancel** removes it. **Stop** interrupts the active run and pauses the follow-up.

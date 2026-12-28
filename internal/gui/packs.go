@@ -1066,6 +1066,7 @@ func (a *App) dispatchPackCommand(cmd pack.Command, args string) {
 		if prompt == "" {
 			prompt = cmd.Description
 		}
+		a.inference.reset()
 		a.agent = cmd.Agent
 		a.submit(prompt)
 	case pack.KindWorkflow:
