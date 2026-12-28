@@ -483,7 +483,9 @@ func (a *App) hydrate() {
 	a.failureNotified = map[string]bool{}
 	a.inspectorPick = ""
 	a.inspectorRun = ""
-	a.inspectorTab = inspectorActivity
+	a.inspectorTab = inspectorWork
+	a.invalidateProject()
+	a.collapsedRuns = map[string]bool{}
 	a.inspectorList.Position.First = 0
 	a.inspectorList.Position.Offset = 0
 	a.activityReturnFirst = 0
@@ -585,6 +587,9 @@ func (a *App) hydrateActivityEvents(events []event.Event) []activityItem {
 	}
 	for i := range replay.activities {
 		replay.activities[i].Historical = true
+		if !replay.activities[i].Completed && replay.activities[i].Status == "running" {
+			replay.activities[i].Status = "last seen running"
+		}
 	}
 	return replay.activities
 }

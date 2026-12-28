@@ -490,7 +490,7 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 	}
 	slog.Info("tool started", "tool", call.Name, "agent", ag.Name, "run_id", runID, "session_id", sess.ID)
 	publish(event.New(event.ToolStarted, src, runID, sess.ID, map[string]any{
-		"call_id": call.ID, "tool": call.Name, "status": "running", "duration_ms": int64(0),
+		"call_id": call.ID, "tool": call.Name, "agent": ag.Name, "status": "running", "duration_ms": int64(0),
 		"node":           nodeID,
 		"argument_bytes": len(call.Arguments), "argument_sha256": fmt.Sprintf("%x", sha256.Sum256(call.Arguments)),
 	}))

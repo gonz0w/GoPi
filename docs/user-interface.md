@@ -207,8 +207,19 @@ policy, model, sandbox, and tool phases remain in Activity.
 
 ## Inspector
 
-The inspector has Activity and Project modes. Activity presents one logical row
-per operation. Graph-node, policy, tool, and sandbox phases are correlated into
+The inspector opens on Work. It shows the latest request, recent steps,
+session outputs and recorded verification. The next project action comes
+from the local planning service. It does not authorize execution.
+Refresh reloads project state.
+
+Project lists milestones, backlog items, phases, tasks and requirements.
+It shows blockers, recorded decisions and evidence references.
+An empty workspace needs no lifecycle database for this view.
+
+Activity groups operations by run and agent. Check the row status and
+duration, then open the row to inspect retries, errors and policy decisions.
+A historical “last seen running” status means no completion was recorded.
+Activity presents one logical row per operation. Graph-node, policy, tool, and sandbox phases are correlated into
 the same item. Selecting a row opens its Details drill-down. Back to activity
 returns to the previous list position.
 

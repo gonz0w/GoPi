@@ -165,6 +165,8 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 
 **Conversation — Requirement/Current:** show user input, finalized assistant/reasoning output, meaningful workflow outcomes, and one inline failure notice. Operational model, tool, policy, sandbox, and graph phases belong in Activity, not the transcript. Child-agent draft output must not leak into the parent conversation; only finalized projected turns do. (`internal/gui/transcript.go`, `internal/gui/transcript_test.go`)
 
+**Inspector.** [Work, Activity and Project](docs/user-interface.md#inspector) share the native panel and drawer. Work defaults to the current session and labels project actions separately. Project reads workflow state from the planning service. Session switches and lifecycle updates invalidate prior snapshots. Tool start events include the agent name. Historical tool calls show argument size instead of raw arguments.
+
 **Activity — Requirement/Current:** normalize operational events into one logical item using run, node, request, and call identities. Graph-node, policy, tool, and sandbox phases for one operation must correlate where identifiers permit. Persisted events hydrate historical activity, while persisted messages can restore missing tool output. (`internal/gui/inspector.go`, `internal/gui/commands.go`, `internal/gui/transcript_test.go`)
 
 **Details — Requirement/Current:** selecting Activity opens a drill-down that shows identity/status/timing once, meaningful output once, an event timeline, and remaining normalized structured data without duplicating output or metadata. It must offer Copy, Copy JSON, and Back to activity while restoring the previous list position. (`internal/gui/inspector.go`, `internal/gui/json_view.go`)

@@ -52,6 +52,6 @@ func (a *App) readUISnapshot() uiSnapshot {
 func (a *App) refreshUISnapshotAsync() {
 	a.worker(func(context.Context) {
 		snapshot := a.readUISnapshot()
-		a.post(func() { a.ui = snapshot })
+		a.post(func() { a.ui = snapshot; a.invalidateProject() })
 	})
 }
