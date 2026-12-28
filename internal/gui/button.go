@@ -27,6 +27,9 @@ const (
 const (
 	iconCopy iconButtonKind = iota
 	iconMoreVertical
+	iconFile
+	iconReport
+	iconList
 )
 
 // button lays out a clickable pill. base is the surface the button sits on,
@@ -153,6 +156,21 @@ func drawIconButtonGlyph(gtx layout.Context, kind iconButtonKind, tint color.NRG
 		paint.FillShape(gtx.Ops, tint, clip.Rect{Min: image.Pt(x, y), Max: image.Pt(x+width, y+height)}.Op())
 	}
 	switch kind {
+	case iconReport, iconFile, iconList:
+		if kind != iconList {
+			fillRect(stroke, 0, size-2*stroke, stroke)
+			fillRect(stroke, size-stroke, size-2*stroke, stroke)
+			fillRect(stroke, 0, stroke, size)
+			fillRect(size-2*stroke, 0, stroke, size)
+		}
+		if kind != iconFile {
+			for _, y := range []float32{0.25, 0.5, 0.75} {
+				fillRect(scale(0.25), scale(y), scale(0.5), stroke)
+				if kind == iconList {
+					fillRect(0, scale(y), stroke, stroke)
+				}
+			}
+		}
 	case iconMoreVertical:
 		diameter := scale(0.18)
 		if diameter < 2 {

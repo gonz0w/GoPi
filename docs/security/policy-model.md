@@ -287,6 +287,10 @@ new content in place. Forge reports uncertainty and never retries
 automatically. The replacement preserves ordinary permission bits.
 It does not restore extended attributes or timestamps.
 
+## Artifact presentation
+
+Pack mappings select built-in viewers and optional card buttons. They cannot run scripts, define permissions or change a receipt. File previews and rechecks still use the active viewer’s read policy. Hiding a button does not revoke access elsewhere.
+
 ## Request context
 
 The budget event carries source counts and flags. Activity groups them by session, run and request within the active conversation. The request view uses typed fields and discards unknown payload fields, prompts, file paths and retry error text. It adds no prompt archive and grants no access to source content.

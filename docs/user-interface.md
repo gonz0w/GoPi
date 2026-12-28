@@ -116,6 +116,8 @@ They remain static in reduced or disabled motion modes.
 
 ## Artifacts
 
+A [pack](packs/specification.md#artifact-cards) can add a heading and icon, choose the primary viewer and limit extra card buttons. Check the recorded kind, reference and status below the heading. Grouped file changes keep their review controls.
+
 New runs can add output cards to Conversation. Each card names the source
 turn, kind and recorded status. Activity opens the run. Copy copies a
 relative file path, planning ID or run ID. A pack result links to the run
