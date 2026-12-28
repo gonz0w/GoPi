@@ -5,6 +5,8 @@ Use the [Gio comparison baseline](gio-baseline.md) before and after each UI phas
 
 See the [local Go edit pilot](local-model-pilot.md) for checkpoint results, scoring limits and replay instructions.
 
+Use the [held-out Go baseline](holdout-baseline.md) to compare strategies on a fixed set of two-file tasks.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
