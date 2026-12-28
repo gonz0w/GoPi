@@ -6,6 +6,18 @@ Starting the second fill during the first worker's check was faster in both
 pairs. Simultaneous requests had one unresolved publication. The evidence
 cannot attribute it to concurrency.
 
+## Replay an unknown publication locally
+
+Run the client double without a deployment or model endpoint.
+
+```sh
+go test -race -count=1 ./internal/codevium -run '^TestPublicationBoundary$/^(lost_reply|unknown_publication)$|^TestOverlapStops$'
+```
+
+Both cases simulate a lost publication reply. In the control, the original receipt resolves to a proposal. In the unknown case, the trace shows one claim, one proposal attempt and one read-only lookup of that publication receipt. The worker reports `unconfirmed`. The pair cannot advance to validation. Even two confirmed proposals still need independent acceptance evidence.
+
+This replay checks Forge’s response to an ambiguous delivery. It cannot explain why the service returned unknown in [#87](https://github.com/gonz0w/GoPi/issues/87). Keep the original journals private. The operator should stop and follow [read-only recovery](../guides/codevium.md#stop-rules-and-recovery). Only Codevium can confirm the outcome. Never repeat the original mutation to diagnose it.
+
 ## Reproduce
 
 Use a dedicated 128 GiB ARM64 Mac and a private, empty directory outside all
