@@ -2,6 +2,11 @@ package knowledge
 
 import (
 	"context"
+	"database/sql"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"forge/internal/ferr"
@@ -252,4 +257,41 @@ WHERE c.depth>0 AND n.id<>? AND instr(n.id,?)=1 GROUP BY n.id ORDER BY min(c.dep
 		names = append(names, name)
 	}
 	return names, rows.Err()
+}
+
+// Suggestions reads existing graph identities without triggering a rebuild.
+type Suggestion struct{ Kind, ID, Label string }
+
+func Suggestions(ctx context.Context, workspace, q string) ([]Suggestion, error) {
+	path := DefaultPath(workspace)
+	for _, p := range []string{filepath.Dir(path), path} {
+		info, err := os.Lstat(p)
+		if err != nil {
+			return nil, err
+		}
+		if info.Mode()&os.ModeSymlink != 0 || p == path && !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("unavailable graph")
+		}
+	}
+	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=ro"}
+	db, err := sql.Open("sqlite", u.String())
+	if err != nil {
+		return nil, err
+	}
+	defer db.Close()
+	rows, err := db.QueryContext(ctx, `SELECT type,id,label FROM nodes WHERE type IN ('file','symbol') AND length(id)<=768 AND length(label)<=512 AND instr(lower(id),lower(?))>0 ORDER BY type,id LIMIT 48`, q)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Suggestion
+	for rows.Next() {
+		var v Suggestion
+		if err := rows.Scan(&v.Kind, &v.ID, &v.Label); err != nil {
+			return nil, err
+		}
+		v.ID = strings.TrimPrefix(v.ID, v.Kind+":")
+		out = append(out, v)
+	}
+	return out, rows.Err()
 }

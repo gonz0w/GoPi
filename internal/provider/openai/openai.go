@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"sort"
@@ -54,6 +55,18 @@ func NewWith(id, modelName, baseURL, apiKey string, headers map[string]string) *
 		headers: h,
 		http:    client,
 	}
+}
+
+// LocalContextModel binds sensitive turn data to a numeric loopback endpoint.
+// Use a dedicated transport without environment proxies or redirects.
+func (c *Client) LocalContextModel() model.Model {
+	u, err := url.Parse(c.baseURL)
+	if err != nil || u.User != nil || !net.ParseIP(u.Hostname()).IsLoopback() || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+	local := *c
+	local.http = directClient()
+	return &local
 }
 
 func (c *Client) ID() string { return c.id }
@@ -486,6 +499,10 @@ func NewLoopback(name string, port uint16) *Client {
 // NewDirect disables proxy and redirect forwarding for an approved endpoint.
 func NewDirect(name, endpoint, token string) *Client {
 	c := New(name, name, endpoint, token)
-	c.http = &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 90 * time.Second, DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("inference redirects disabled") }}
+	c.http = directClient()
 	return c
+}
+
+func directClient() *http.Client {
+	return &http.Client{Transport: &http.Transport{ResponseHeaderTimeout: 90 * time.Second, DisableKeepAlives: true}, CheckRedirect: func(*http.Request, []*http.Request) error { return fmt.Errorf("inference redirects disabled") }}
 }

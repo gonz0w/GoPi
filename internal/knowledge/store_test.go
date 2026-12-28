@@ -141,3 +141,21 @@ func TestPutNodeDoesNotDuplicateFTS(t *testing.T) {
 		t.Fatalf("fts=%d nodes=%d, want 1 and 1", fts, nodes)
 	}
 }
+
+func TestSuggestionsAmbiguousSymbol(t *testing.T) {
+	ws := t.TempDir()
+	s, err := Open(DefaultPath(ws))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, id := range []string{"a.go#Run@1", "b.go#Run@3"} {
+		if err := s.putNode(t.Context(), "symbol", id, "Run"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := Suggestions(t.Context(), ws, "run")
+	if err != nil || len(out) != 2 || out[0].ID == out[1].ID {
+		t.Fatal(out, err)
+	}
+}

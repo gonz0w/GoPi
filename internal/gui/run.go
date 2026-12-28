@@ -402,7 +402,11 @@ func (a *App) onPickRune(ke key.Event) {
 		return
 	}
 	if len(ke.Name) == 1 {
-		a.pickFilter += stringsToLowerKeep(string(ke.Name))
+		if a.pickKind == pickAttachment && ke.Modifiers.Contain(key.ModShift) {
+			a.pickFilter += string(ke.Name)
+		} else {
+			a.pickFilter += stringsToLowerKeep(string(ke.Name))
+		}
 		a.pickIdx = 0
 		a.pickList.Position.First = 0
 		a.pickList.Position.Offset = 0

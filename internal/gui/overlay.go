@@ -95,6 +95,9 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 }
 
 func (a *App) layoutPickModal(gtx layout.Context) layout.Dimensions {
+	if a.pickKind == pickAttachment && a.pickFilter != a.attach.query {
+		a.searchAttachments()
+	}
 	items := a.filteredPicks()
 	if a.pickIdx >= len(items) {
 		a.pickIdx = len(items) - 1
@@ -281,6 +284,10 @@ func (a *App) activatePick() {
 		return
 	}
 	it := items[a.pickIdx]
+	if a.pickKind == pickAttachment {
+		a.pickAttachment(it)
+		return
+	}
 	if a.pickKind == pickCommand {
 		if spec, ok := a.findCommand(it.ID); ok {
 			a.closeOverlay()

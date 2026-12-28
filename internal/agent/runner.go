@@ -42,6 +42,7 @@ type Params struct {
 	Provider              string
 	ProviderModel         string
 	RepositoryContext     string
+	TurnContext           string
 	MaxTokens             int
 	ReserveTokens         int
 	Attempts              int
@@ -95,6 +96,15 @@ func Run(ctx context.Context, p Params) error {
 			return err
 		}
 		msgs := activeMessages(p.Agent.SystemPrompt, p.RepositoryContext, p.Session.Messages)
+		if p.TurnContext != "" {
+			// Only the request copy carries selected material. Never persist it in the session.
+			for i := len(msgs) - 1; i >= 0; i-- {
+				if msgs[i].Role == "user" {
+					msgs[i].Content += "\n\n" + p.TurnContext
+					break
+				}
+			}
+		}
 		requestID := id.NewLong()
 		req := model.Request{
 			Messages:       msgs,

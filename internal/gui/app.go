@@ -25,6 +25,7 @@ import (
 )
 
 type pickItem struct {
+	attachment      *runtime.Attachment
 	copyValue       string
 	ID, Title, Desc string
 	Status          string
@@ -49,6 +50,7 @@ type pickKind int
 const (
 	pickProvider pickKind = iota
 	pickDiscovered
+	pickAttachment
 	pickAuth
 	pickModel
 	pickTheme
@@ -130,6 +132,9 @@ type statusNotice struct {
 }
 
 type App struct {
+	attach                       attachmentPicker
+	refs                         []runtime.Attachment
+	attachBtn                    widget.Clickable
 	feedback                     *feedbackDraft
 	feedbackNext, feedbackRemove widget.Clickable
 	preview                      *artifactPreview
@@ -614,6 +619,7 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	a.attach.stop()
 	if a.overlay == overlayInspector {
 		a.evidence = nil
 		a.plan = nil
@@ -649,7 +655,7 @@ func (a *App) ensureClicks(dst *[]widget.Clickable, n int) {
 }
 
 func (a *App) filteredPicks() []pickItem {
-	if a.pickKind == pickSwitchProject {
+	if a.pickKind == pickSwitchProject || a.pickKind == pickAttachment {
 		return a.pickItems
 	}
 	if a.pickKind == pickCommand {

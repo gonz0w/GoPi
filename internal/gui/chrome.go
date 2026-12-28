@@ -628,6 +628,9 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 		}
 	}
 	if text := a.editor.Text(); text != a.slashText {
+		if !a.busy && a.feedback == nil && a.overlay == overlayNone && (text == "@" || strings.HasSuffix(text, " @") || strings.HasSuffix(text, "\n@")) {
+			a.openAttachments(true)
+		}
 		a.slashText = text
 		a.slashDismissed = false
 		a.slashIdx = 0

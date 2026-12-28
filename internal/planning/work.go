@@ -855,3 +855,26 @@ func (s *Service) NextReadyTask(ctx context.Context, milestoneID string) (*Task,
 	}
 	return &task, e
 }
+
+// ContextTasks returns small, current task descriptions without commands or evidence.
+func (s *Service) ContextTasks(ctx context.Context, query, id string) ([]Task, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,title,status,updated_at,substr(description,1,4097) FROM tasks WHERE (?='' OR id=?) AND instr(lower(title),lower(?))>0 ORDER BY updated_at DESC,id LIMIT 8`, id, id, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tasks []Task
+	for rows.Next() {
+		var task Task
+		var updated string
+		if err := rows.Scan(&task.ID, &task.Title, &task.Status, &updated, &task.Description); err != nil {
+			return nil, err
+		}
+		task.UpdatedAt, err = parseTimestamp(updated)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, task)
+	}
+	return tasks, rows.Err()
+}

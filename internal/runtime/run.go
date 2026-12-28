@@ -180,6 +180,12 @@ func (rt *Runtime) runAgent(ctx context.Context, sess *session.Session, agentNam
 	if err != nil {
 		return err
 	}
+	if _, ok := ctx.Value(turnContextKey{}).(string); ok {
+		mdl = localContextModel(mdl)
+		if mdl == nil {
+			return fmt.Errorf("attachments require a local model")
+		}
+	}
 	if ag.Name == "interviewer" || sess.Agent == "interviewer" {
 		if sess.Agent != ag.Name {
 			delete(sess.Metadata, repositoryContextMetadataKey)
@@ -310,7 +316,13 @@ func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, 
 			ag.SystemPrompt += "\nAnswer the question in chat. Do not call tools or claim execution."
 		}
 	}
+	selected, _ := ctx.Value(turnContextKey{}).(string)
+	if selected != "" {
+		// Neither tools nor child runs inherit the user's selection.
+		ctx = context.WithValue(ctx, turnContextKey{}, struct{}{})
+	}
 	err = agent.Run(ctx, agent.Params{
+		TurnContext:           selected,
 		SingleFill:            ag.Name == "executor" && specloop.ExecutionFill(ctx) != nil,
 		Agent:                 ag,
 		Session:               sess,

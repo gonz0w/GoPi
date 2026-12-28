@@ -1,6 +1,8 @@
 package gui
 
 import (
+	"fmt"
+
 	"forge/internal/runtime"
 	"gioui.org/font"
 	"gioui.org/layout"
@@ -72,6 +74,16 @@ func (a *App) profileCaption() (string, string) {
 
 func (a *App) layoutIntent(gtx layout.Context) layout.Dimensions {
 	label, command := a.profileCaption()
+	if a.attachBtn.Clicked(gtx) && a.overlay == overlayNone {
+		a.openAttachments(false)
+	}
+	attach := "+ Attach"
+	if gtx.Constraints.Max.X < gtx.Dp(410) {
+		attach = "+"
+	}
+	if len(a.refs) > 0 {
+		attach = fmt.Sprintf("+ %d · %d B", len(a.refs), attachmentBytes(a.refs))
+	}
 	if a.modeBtn.Clicked(gtx) && a.overlay == overlayNone {
 		a.cycleMode()
 	}
@@ -83,6 +95,13 @@ func (a *App) layoutIntent(gtx layout.Context) layout.Dimensions {
 			return a.modeBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Top: 2, Bottom: 2, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return a.label(gtx, 12, a.pal.Accent, a.modeCaption()+" ›", font.Medium, 1)
+				})
+			})
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return a.attachBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Right: 10, Left: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					return a.label(gtx, 14, a.pal.Accent, attach, font.Medium, 1)
 				})
 			})
 		}),
