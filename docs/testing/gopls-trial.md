@@ -59,5 +59,27 @@ locations. Cold p50 and p95 were 49.65 ms and 51.92 ms. Warm p50 and p95
 were 0.194 ms and 0.369 ms. The isolated CLI passed the original module in
 6.87 seconds and located the saved regression in 6.96 seconds.
 
-Live server measurements are pending an approved Linux binary. Do not
-enable a language server based on simulated responses.
+The operator authorized a temporary offline Linux ARM64 build from the
+cached gopls v0.21.1 module. Go 1.26.12 built it with cgo disabled.
+Module verification and the binary metadata check passed. No install ran.
+
+| Navigation round | Cold p50 | Cold p95 | Warm p50 | Warm p95 |
+|---|---|---|---|---|
+| Index | 49.65 ms | 51.92 ms | 0.194 ms | 0.369 ms |
+| gopls | 1,034 ms | 1,160 ms | 6.93 ms | 7.63 ms |
+
+All three sessions returned seven correct navigation locations with no extra
+matches. Each also located the unsaved error on line three, in 4.06 to
+4.71 ms. This eighth result measures a separate capability. The CLI only
+saw the saved change. The server processed no edit or command requests on
+the host. The approved copies stayed unchanged and no trial containers
+remained. Stale replies, server exits and grant changes were simulated.
+
+## Decision
+
+**No-go for integration.** gopls removed four extra matches but added no
+correct navigation locations. It missed the required speed gain and its
+peak container memory of 631,414,784 bytes exceeded 512 MiB. This includes
+scratch space and child processes. The host index and isolated server have
+different startup costs. These measurements cover the proposed deployment
+and do not isolate engine performance. Keep the index and fresh Go checks.
