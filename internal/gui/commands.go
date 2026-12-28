@@ -21,6 +21,10 @@ func (a *App) submitEditor() {
 		a.sendFeedback(text)
 		return
 	}
+	if len(a.refs) > 0 {
+		a.sendAttachments(text)
+		return
+	}
 	if text == "" {
 		return
 	}
@@ -62,12 +66,15 @@ func (a *App) submit(text string) bool {
 	if a.busyReject("prompt") {
 		return false
 	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	return a.submitContext(ctx, cancel, text)
+}
+func (a *App) submitContext(ctx context.Context, cancel context.CancelFunc, text string) bool {
 	a.add("user", text)
 	a.busy = true
 	a.activeStartedAt = time.Now()
 	a.status = "thinking"
 	a.err = ""
-	ctx, cancel := context.WithCancel(a.ctx)
 	a.cancel = cancel
 	ag := a.agent
 	sess := a.sess
@@ -75,6 +82,7 @@ func (a *App) submit(text string) bool {
 	mode := a.promptMode
 	a.worker(func(context.Context) {
 		err := rt.PromptWithMode(ctx, sess, ag, text, mode)
+		cancel()
 		a.post(func() {
 			a.busy = false
 			a.cancelling = false
@@ -477,6 +485,8 @@ func (a *App) runInit() {
 func (a *App) hydrate() {
 	a.releasePreview()
 	a.clearFeedback()
+	a.refs = nil
+	a.attach.stop()
 	a.cards = nil
 	a.evidence = nil
 	a.checks = nil

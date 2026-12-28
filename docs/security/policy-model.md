@@ -287,6 +287,12 @@ new content in place. Forge reports uncertainty and never retries
 automatically. The replacement preserves ordinary permission bits.
 It does not restore extended attributes or timestamps.
 
+## Explicit context
+
+The picker queries the existing graph without a rebuild. Files require agent access to `files.read` and path permission. Artifact producers need the same access. Task context requires `lifecycle.status` and the current task record. Send rechecks the workspace, contents, access and size. Forge excludes hidden paths and several key and database extensions. It sanitizes selected text before it builds the request.
+
+Only numeric loopback endpoints with a direct transport can receive attachments. The transport disables proxies and redirects. Forge never adds the selected bytes to the stored user message. Model replies and normal tool results can still repeat source data. Review the conversation before switching providers.
+
 ## Composer modes
 
 Ask and Plan omit tool schemas and the executor for that prompt. Forge rejects unexpected tool calls before it adds an assistant message to history. The GUI also rejects pack and workspace commands in these modes. Execute adds no permission. It retains agent policy, sandbox and lifecycle checks. Mode changes never select a provider or initiate fallback.

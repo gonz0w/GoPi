@@ -44,6 +44,14 @@ preserves the unfinished draft while moving through previous entries. While a
 run is active, unsafe commands are disabled. Cancellation and exit remain
 available.
 
+### Attach context
+
+Type `@` at the start of a prompt or after a space. You can also select **+ Attach**. Type a search term or workspace path. Choose a file, symbol, task or recent file artifact. Compare the path and line when symbols share a name. File and symbol suggestions use the existing project graph. Enter an exact file path if the graph lacks an entry.
+
+The composer shows the count and selected bytes. Open **+** again to inspect or remove selections. Send checks the sources again. If a source changes, remove it and select it again. If access fails, check the agent policy and model. Use a model on a numeric loopback address such as `127.0.0.1`.
+
+Select up to four references. Text files must fit 64 KiB and the configured read limit. A symbol includes up to 20 lines from its declaration. The encoded selection must fit 16 KiB and the prompt budget. Remove a reference if it exceeds either limit.
+
 ## Conversation
 
 The transcript groups model output into stable user, assistant, reasoning, and

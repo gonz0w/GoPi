@@ -89,6 +89,10 @@ func (a *App) feedbackIndex(c *artifactCard, path string, pos diffPosition) int 
 }
 
 func (a *App) toggleFeedback(p *artifactPreview, pos diffPosition) {
+	if len(a.refs) > 0 {
+		a.announceWarning("Remove chat attachments before selecting lines.")
+		return
+	}
 	r := p.review
 	if a.preview != p || r.detail.patch == "" || r.source || pos.Line <= 0 {
 		return
