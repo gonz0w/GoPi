@@ -72,11 +72,15 @@ func TestHoldoutManifest(t *testing.T) {
 type holdoutScore struct {
 	outcome                               string
 	modelUS, sandboxUS, verifyUS, totalUS int64
-	uncached, output                      string
+	input, cached, uncached, output       string
 }
 type runCandidate func(context.Context, holdoutCase, []byte) (string, error)
 
-func holdoutAttempt(ctx context.Context, m model.Model, c holdoutCase, run runCandidate) (s holdoutScore, err error) {
+func holdoutAttempt(ctx context.Context, m model.Model, c holdoutCase, run runCandidate) (holdoutScore, error) {
+	return scoreFragment(ctx, m, c, c.source(), run)
+}
+
+func scoreFragment(ctx context.Context, m model.Model, c holdoutCase, fragment string, run runCandidate) (s holdoutScore, err error) {
 	start := time.Now()
 	defer func() { s.totalUS = time.Since(start).Microseconds() }()
 	s.outcome, s.uncached, s.output = "interrupted", "unknown", "unknown"
@@ -85,9 +89,10 @@ func holdoutAttempt(ctx context.Context, m model.Model, c holdoutCase, run runCa
 	}
 	measured, r := startReport(ctx)
 	begin := time.Now()
-	body, err := fill(measured, m, c.prompt(), c.source())
+	body, err := fill(measured, m, c.prompt(), fragment)
 	s.modelUS = time.Since(begin).Microseconds()
 	a := r.Attempts[0]
+	s.input, s.cached = handoffTokens(a.Input), handoffTokens(a.Cached)
 	if a.Output != nil {
 		s.output = strconv.Itoa(a.Output.Tokens)
 	}
