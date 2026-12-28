@@ -261,3 +261,24 @@ same permissions and reconstructs the selected lines before submission.
 The prompt includes file paths and digests. They enter session history
 and the configured model context. Normal provider rules still apply.
 The feedback action grants no new tool or publication permissions.
+
+## Restore limits
+
+Only explicit confirmation in [file review](../user-interface.md#restore-a-reviewed-file)
+can request a restore. A persisted event alone cannot authorize one.
+The original runtime must still hold the prior text and checkpoint.
+Restore excludes additions, repeated writes, linked files, workspace
+observations, incomplete reviews and paths under `.git` or `.forge`.
+
+Forge requires the original agent and session, current `files.read`
+and `files.write` access and both path checks. For a lifecycle agent,
+the same run must own the same open attempt. Forge checks the digest,
+file identity, mode and modification time again after it stages
+the prior text. It uses a temporary file in the same directory.
+It does not run hooks or Git commands.
+
+The last check and rename are separate operations. Avoid concurrent
+writers. A cancellation or sync error after replacement can leave the
+new content in place. Forge reports uncertainty and never retries
+automatically. The replacement preserves ordinary permission bits.
+It does not restore extended attributes or timestamps.

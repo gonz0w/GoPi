@@ -157,6 +157,21 @@ The selected agent receives the comment, paths, hunk ranges, line
 numbers, sides and revision digests in a normal prompt. The attachment
 omits source text. Send does not post a review or apply a patch.
 
+### Restore a reviewed file
+
+For an eligible edit, select Restore file… in the diff.
+Check the path and all hunks. Confirm restore replaces that file with
+its text before the edit. Cancel leaves the file alone.
+
+Forge offers this action for one complete edit to an existing text
+file in the original agent session. It requires a live checkpoint.
+It preserves prior edits and leaves the Git index intact.
+If the file changes after the edit, Forge refuses the whole restore.
+It does not merge later changes or remove new files.
+
+After a warning, check the file before you retry. See
+[restore limits](security/policy-model.md#restore-limits).
+
 ## Sessions
 
 The sidebar lists root sessions with pinned sessions first, then most recently
