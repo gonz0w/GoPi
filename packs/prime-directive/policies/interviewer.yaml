@@ -2,7 +2,8 @@ tools:
   allow:
     - lifecycle.project
 filesystem:
-  read: []
+  read:
+    - workspace/**
   write: []
 network:
   default: deny

@@ -7,8 +7,9 @@ import (
 )
 
 type Registry struct {
-	mu     sync.RWMutex
-	models map[string]Model
+	mu       sync.RWMutex
+	models   map[string]Model
+	revision uint64
 }
 
 func NewRegistry() *Registry {
@@ -19,6 +20,14 @@ func (r *Registry) Register(name string, m Model) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.models[name] = m
+	r.revision++
+}
+
+// Revision changes even when a profile is replaced under the same name.
+func (r *Registry) Revision() uint64 {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.revision
 }
 
 func (r *Registry) Get(name string) (Model, error) {

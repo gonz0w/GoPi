@@ -8,9 +8,16 @@ import (
 	"strings"
 
 	"forge/internal/fsx"
+	"forge/internal/tool"
 )
 
 func ApplyPatch(root, diff string) (string, error) {
+	return applyPatch(root, diff, nil)
+}
+func applyPatch(root, diff string, record func(tool.FileReceipt)) (string, error) {
+	return commitPatch(root, diff, nil, record)
+}
+func commitPatch(root, diff string, observe func(string), record func(tool.FileReceipt)) (string, error) {
 	files, err := splitDiff(diff)
 	if err != nil {
 		return "", err
@@ -60,14 +67,20 @@ func ApplyPatch(root, diff string) (string, error) {
 		staged = append(staged, write)
 	}
 	for i, write := range staged {
+		r := replacements[i]
+		if observe != nil {
+			observe(r.file.path)
+		}
 		if err := write.Commit(); err != nil {
 			if i > 0 {
 				return "", fmt.Errorf("patch commit indeterminate: committed %d of %d files before failure: %w", i, len(staged), err)
 			}
 			return "", fmt.Errorf("commit patch: %w", err)
 		}
+		if record != nil {
+			record(tool.Written(r.file.path, r.data))
+		}
 	}
-
 	done := make([]string, 0, len(files))
 	for _, file := range files {
 		done = append(done, file.path)

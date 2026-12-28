@@ -1,6 +1,9 @@
 package pack
 
-import "forge/internal/config"
+import (
+	"forge/internal/config"
+	"gopkg.in/yaml.v3"
+)
 
 type Manifest struct {
 	ID          string       `yaml:"id"`
@@ -141,6 +144,7 @@ type Action struct {
 }
 
 type Pack struct {
+	artifacts yaml.Node
 	Manifest  Manifest
 	Dir       string
 	Agents    map[string]config.Agent

@@ -24,6 +24,10 @@ func (s *Service) SaveRoadmap(ctx context.Context, in RoadmapInput) (Roadmap, er
 		return Roadmap{}, err
 	}
 	defer tx.Rollback()
+	return s.saveRoadmapTx(ctx, tx, in)
+}
+
+func (s *Service) saveRoadmapTx(ctx context.Context, tx *sql.Tx, in RoadmapInput) (Roadmap, error) {
 	m, err := milestoneTx(ctx, tx, in.MilestoneID)
 	if err != nil {
 		return Roadmap{}, err
@@ -72,6 +76,10 @@ func (s *Service) ApproveRoadmap(ctx context.Context, milestoneID string, actor 
 		return Roadmap{}, err
 	}
 	defer tx.Rollback()
+	return s.approveRoadmapTx(ctx, tx, milestoneID, actor)
+}
+
+func (s *Service) approveRoadmapTx(ctx context.Context, tx *sql.Tx, milestoneID string, actor Actor) (Roadmap, error) {
 	m, err := milestoneTx(ctx, tx, milestoneID)
 	if err != nil {
 		return Roadmap{}, err
@@ -183,4 +191,80 @@ func (s *Service) ListPhases(ctx context.Context, milestoneID string) ([]Phase, 
 		out = append(out, p)
 	}
 	return out, rows.Err()
+}
+
+// RoadmapDecision refers to a displayed local proposal. Approval covers the
+// whole version. A requested edit replaces only one phase description.
+type RoadmapDecision struct {
+	MilestoneID          string
+	Version              int
+	Approve              bool
+	PhaseID, Description string
+}
+
+func (s *Service) ReviewRoadmap(ctx context.Context, actor Actor, d RoadmapDecision) (Roadmap, error) {
+	if err := validActor(actor, true); err != nil {
+		return Roadmap{}, err
+	}
+	if actor.SessionID == "" || d.Version <= 0 || d.MilestoneID == "" {
+		return Roadmap{}, ErrConflict
+	}
+	action, err := s.NextAction(ctx, actor)
+	if err != nil {
+		return Roadmap{}, err
+	}
+	if action.Kind != ActionApproveRoadmap || action.MilestoneID != d.MilestoneID {
+		return Roadmap{}, ErrConflict
+	}
+	tx, err := begin(ctx, s.db)
+	if err != nil {
+		return Roadmap{}, err
+	}
+	defer tx.Rollback()
+	m, err := exactActiveMilestoneTx(ctx, tx, d.MilestoneID)
+	if err != nil {
+		return Roadmap{}, err
+	}
+	if m.Status != MilestoneRoadmapReview {
+		return Roadmap{}, ErrConflict
+	}
+	var id string
+	err = tx.QueryRowContext(ctx, `SELECT id FROM roadmap_versions WHERE milestone_id=? ORDER BY version DESC LIMIT 1`, m.ID).Scan(&id)
+	if err != nil {
+		return Roadmap{}, err
+	}
+	current, err := roadmapTx(ctx, tx, id)
+	if err != nil {
+		return Roadmap{}, err
+	}
+	if current.Version != d.Version || current.ApprovedAt != nil || len(current.Phases) == 0 {
+		return Roadmap{}, ErrConflict
+	}
+	if d.Approve {
+		if d.PhaseID != "" || d.Description != "" {
+			return Roadmap{}, ErrConflict
+		}
+		return s.approveRoadmapTx(ctx, tx, m.ID, actor)
+	}
+	text := strings.TrimSpace(d.Description)
+	if text == "" || len(text) > 4096 {
+		return Roadmap{}, &ValidationError{Field: "description", Message: "enter up to 4096 bytes"}
+	}
+	next := RoadmapInput{MilestoneID: m.ID}
+	changed := false
+	for _, phase := range current.Phases {
+		if phase.ID == d.PhaseID && phase.Description != text {
+			phase.Description = text
+			changed = true
+		}
+		next.Phases = append(next.Phases, RoadmapPhase{Title: phase.Title, Description: phase.Description})
+	}
+	if !changed {
+		return Roadmap{}, ErrConflict
+	}
+	reason := fmt.Sprintf("Proposed revision to phase %s in roadmap v%d", d.PhaseID, d.Version)
+	if err = journal(ctx, tx, "milestone", m.ID, string(m.Status), string(m.Status), reason, &actor, s.now()); err != nil {
+		return Roadmap{}, err
+	}
+	return s.saveRoadmapTx(ctx, tx, next)
 }

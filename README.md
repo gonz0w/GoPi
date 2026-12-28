@@ -2,8 +2,9 @@
 
 [Contributor policy](PROJECT.md) · [Work on a Codevium task](docs/guides/codevium.md)
 
-Forge is the dedicated [agentic console and worker for Codevium](docs/codevium-console.md).
-The current preview includes a local Go agent runtime and a scoped Codevium pilot.
+Forge is a local Go agent runtime. Its target is a dedicated
+[console and worker for Codevium](docs/codevium-console.md).
+The preview supports scoped Codevium assignments and standalone projects.
 GoPi publishes the Forge preview source under [BSD-3-Clause](LICENSE).
 See [issues](https://github.com/gonz0w/GoPi/issues) and [milestones](https://github.com/gonz0w/GoPi/milestones).
 The preview target is the headless CLI on macOS and Linux.
@@ -50,9 +51,9 @@ layouts, and logging are YAML-driven. Safety invariants and scheduling remain
 Go code. Start with [`docs/index.md`](docs/index.md) and the versioned schemas in
 [`docs/schemas/`](docs/schemas/).
 
-## Standalone Prime Directive (current preview)
+## Prime Directive
 
-Prime Directive is Forge's project-local, evidence-driven delivery workflow.
+Standalone Prime Directive is Forge's project-local, evidence-driven delivery workflow.
 `/project` interviews for intent.
 It then coordinates research, backlog and milestone planning, implementation,
 testing, verification, and closeout. It stops when the project is complete.
@@ -61,7 +62,7 @@ It uses fresh task-scoped agent contexts.
 Stage-specific commands remain available for inspection and manual recovery.
 Only standalone projects use `.forge/workflow.db` as lifecycle authority.
 Codevium owns all assignments from its service.
-These commands require an installed `prime-directive` pack.
+Standalone commands require an installed `prime-directive` pack.
 From a source checkout, run the reviewed `./deploy.sh` deployment first.
 
 See [`docs/prime-directive.md`](docs/prime-directive.md).

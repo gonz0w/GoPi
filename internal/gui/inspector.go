@@ -1,7 +1,6 @@
 package gui
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"image"
@@ -26,12 +25,14 @@ import (
 type inspectorTab uint8
 
 const (
-	inspectorActivity inspectorTab = iota
+	inspectorWork inspectorTab = iota
+	inspectorActivity
 	inspectorProject
 	inspectorDetails
 )
 
 type activityItem struct {
+	contextInfo *requestContext
 	ID          string
 	RunID       string
 	ParentRunID string
@@ -63,9 +64,14 @@ type activityEventDetail struct {
 }
 
 type projectSnapshot struct {
-	Report planning.StatusReport
-	Phases []planning.Phase
-	Tasks  []planning.Task
+	reviewer   roadmapReviewer
+	rows       []inspectorRow
+	Report     planning.StatusReport
+	Graph      planning.GraphSnapshot
+	Backlog    []planning.BacklogItem
+	Milestones []planning.Milestone
+	Phases     []planning.Phase
+	Tasks      []planning.Task
 }
 
 func hydrateActivities(messages []model.Message) []activityItem {
@@ -85,7 +91,7 @@ func hydrateActivities(messages []model.Message) []activityItem {
 				}
 				item := activityItem{ID: "tool:" + id, RunID: turnID, CallID: call.ID, Kind: "tool", Title: call.Name, Status: "queued", Historical: true}
 				if len(call.Arguments) > 0 {
-					item.Raw = prettyEventData(call.Arguments)
+					item.Raw = fmt.Sprintf(`{"argument_bytes":%d}`, len(call.Arguments))
 				}
 				item.Events = append(item.Events, activityEventDetail{Type: "tool.queued", Status: "queued", Raw: item.Raw})
 				out = append(out, item)
@@ -121,7 +127,7 @@ func hydrateActivities(messages []model.Message) []activityItem {
 		if item.Title == "" {
 			item.Title = msg.Name
 		}
-		item.Text = strings.TrimSpace(msg.Content)
+		item.Text = strings.TrimSpace(event.SanitizeText(msg.Content))
 		item.Status = "complete"
 		item.Completed = true
 		item.Events = append(item.Events, activityEventDetail{Type: "tool.completed", Status: "complete", Text: item.Text})
@@ -220,6 +226,10 @@ func isInspectableEventType(eventType string) bool {
 }
 
 func (a *App) recordActivityEvent(ev event.Event) {
+	if a.recordRequestActivity(ev) {
+		return
+	}
+	ev = event.Sanitize(ev)
 	data := eventData(ev.Data)
 	if strings.HasPrefix(ev.Type, "sandbox.") {
 		if item := a.activityByCallRun(firstString(data, "call_id", "id"), ev.RunID); item != nil {
@@ -252,7 +262,7 @@ func (a *App) recordActivityEvent(ev event.Event) {
 		item = &a.activities[len(a.activities)-1]
 	}
 	item.Raw = prettyEventData(ev.Data)
-	if actor := firstString(data, "agent", "model"); actor != "" {
+	if actor := firstString(data, "agent"); actor != "" {
 		item.Actor = actor
 	}
 	if text := activityText(ev.Type, data); hasVisibleContent(text) {
@@ -383,7 +393,7 @@ func activityStatus(eventType string, data map[string]any) string {
 
 func activityTerminal(eventType string) bool {
 	switch eventType {
-	case event.AgentCompleted, event.ModelReqCompleted, event.GraphNodeDone, event.GraphCompleted, event.SandboxCompleted, event.ErrorEvent, event.PolicyAllowed:
+	case event.AgentCompleted, event.ModelRetry, event.ModelReqCompleted, event.GraphNodeDone, event.GraphCompleted, event.SandboxCompleted, event.ErrorEvent, event.PolicyAllowed:
 		return true
 	default:
 		return false
@@ -406,14 +416,16 @@ func prettyEventData(raw json.RawMessage) string {
 }
 
 func (a *App) openInspector(tab inspectorTab) {
+	a.evidence = nil
+	a.plan = nil
+	a.releasePreview()
 	a.inspectorTab = tab
-	if tab == inspectorProject && !a.projectLoaded {
+	if tab == inspectorWork || tab == inspectorProject {
+		a.inspectorList.Position = layout.Position{}
 		a.refreshProjectAsync()
 	}
-	if !layoutHasNode(a.lay.Root, "inspector") {
-		a.overlay = overlayInspector
-		a.overlayAt = time.Now()
-		a.requestFocus(focusOverlay)
+	if !a.docked("inspector") || a.panels.HideInspector {
+		a.showInspectorOverlay()
 	}
 }
 
@@ -424,6 +436,8 @@ func (a *App) showInspectorOverlay() {
 }
 
 func (a *App) openInspectorForRun(runID string) {
+	delete(a.collapsedRuns, runID)
+	a.inspectorPick = ""
 	a.inspectorRun = runID
 	a.inspectorTab = inspectorActivity
 	rows := a.activityRows()
@@ -456,13 +470,17 @@ func (a *App) layoutTurnActivityLink(gtx layout.Context, bl *block) layout.Dimen
 	click := a.blockControl(a.turnActivity, bl.ID)
 	if click.Clicked(gtx) {
 		a.openInspectorForRun(bl.RunID)
-		if a.compact(gtx) {
-			a.showInspectorOverlay()
-		}
 	}
-	parts := []string{fmt.Sprintf("%d steps", count)}
+	parts := []string{fmt.Sprintf("Activity · %d steps", count)}
+	if count == 1 {
+		parts[0] = "Activity · 1 step"
+	}
 	if tools > 0 {
-		parts = append(parts, fmt.Sprintf("%d tools", tools))
+		if tools == 1 {
+			parts = append(parts, "1 tool")
+		} else {
+			parts = append(parts, fmt.Sprintf("%d tools", tools))
+		}
 	}
 	if duration > 0 {
 		parts = append(parts, duration.Round(time.Millisecond).String())
@@ -471,7 +489,11 @@ func (a *App) layoutTurnActivityLink(gtx layout.Context, bl *block) layout.Dimen
 		parts = append(parts, status)
 	}
 	return layout.Inset{Top: unit.Dp(7)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return a.button(gtx, click, btnGhost, strings.Join(parts, " · ")+"  >", a.pal.Bg, activityStatusColor(a, status))
+		return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 6, Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return a.label(gtx, 12, activityStatusColor(a, status), strings.Join(parts, " · ")+"  >", font.Medium, 1)
+			})
+		})
 	})
 }
 
@@ -506,13 +528,22 @@ func (a *App) layoutInspectorSurface(gtx layout.Context) layout.Dimensions {
 }
 
 func (a *App) layoutInspectorPanel(gtx layout.Context) layout.Dimensions {
-	for i := 0; i < 2; i++ {
+	if a.preview != nil {
+		return a.layoutPreview(gtx, a.preview)
+	}
+	if a.evidence != nil {
+		return a.layoutEvidence(gtx, a.evidence)
+	}
+	if a.plan != nil {
+		return a.layoutPlan(gtx, a.plan)
+	}
+	for i := range a.inspectorTabs {
 		if a.inspectorTabs[i].Clicked(gtx) {
 			a.inspectorTab = inspectorTab(i)
 			a.inspectorList.Position.First = 0
 			a.inspectorList.Position.Offset = 0
-			if a.inspectorTab == inspectorProject && !a.projectLoaded {
-				a.refreshProjectAsync()
+			if a.inspectorTab != inspectorActivity {
+				a.invalidateProject()
 			}
 		}
 	}
@@ -539,7 +570,7 @@ func (a *App) layoutInspectorPanel(gtx layout.Context) layout.Dimensions {
 			}),
 			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				labels := []string{"Activity", "Project"}
+				labels := []string{"Work", "Activity", "Project"}
 				children := make([]layout.FlexChild, 0, len(labels)*2)
 				for i, label := range labels {
 					i, label := i, label
@@ -566,8 +597,8 @@ func (a *App) layoutInspectorPanel(gtx layout.Context) layout.Dimensions {
 			layout.Rigid(layout.Spacer{Height: unit.Dp(8)}.Layout),
 			layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				switch a.inspectorTab {
-				case inspectorProject:
-					return a.layoutProjectInspector(gtx)
+				case inspectorWork, inspectorProject:
+					return a.layoutWorkPanel(gtx)
 				case inspectorDetails:
 					return a.layoutDetailsInspector(gtx)
 				default:
@@ -627,6 +658,7 @@ func (a *App) activityRows() []activityRow {
 		if a.runCollapsed(g.runID) {
 			continue
 		}
+		groupActors(g.items)
 		for _, item := range g.items {
 			rows = append(rows, activityRow{runID: g.runID, depth: depth + 1, item: item})
 		}
@@ -912,7 +944,11 @@ func (a *App) layoutDetailsInspector(gtx layout.Context) layout.Dimensions {
 			children = append(children,
 				layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 10, visual.Accent, "OUTPUT", font.Medium, 1)
+					label := "OUTPUT"
+					if item.contextInfo != nil {
+						label = "REQUEST CONTEXT"
+					}
+					return a.label(gtx, 10, visual.Accent, label, font.Medium, 1)
 				}),
 				layout.Rigid(layout.Spacer{Height: unit.Dp(5)}.Layout),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -971,152 +1007,8 @@ func (a *App) layoutDetailsInspector(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-func (a *App) refreshProjectAsync() {
-	if a.projectLoading || a.rt == nil {
-		return
-	}
-	a.projectLoading = true
-	a.projectErr = ""
-	a.worker(func(ctx context.Context) {
-		service, err := a.rt.PlanningService(ctx)
-		var snapshot projectSnapshot
-		if err == nil {
-			snapshot.Report, err = service.Status(ctx)
-		}
-		if err == nil && snapshot.Report.ActiveMilestone != nil {
-			snapshot.Phases, err = service.ListPhases(ctx, snapshot.Report.ActiveMilestone.ID)
-		}
-		if err == nil {
-			for _, phase := range snapshot.Phases {
-				tasks, taskErr := service.ListTasks(ctx, phase.ID)
-				if taskErr != nil {
-					err = taskErr
-					break
-				}
-				snapshot.Tasks = append(snapshot.Tasks, tasks...)
-			}
-		}
-		a.post(func() {
-			a.projectLoading = false
-			a.projectLoaded = err == nil
-			a.project = snapshot
-			if err != nil {
-				a.projectErr = err.Error()
-			}
-		})
-	})
-}
-
-func (a *App) layoutProjectInspector(gtx layout.Context) layout.Dimensions {
-	launch := a.launchItems()
-	a.ensureClicks(&a.launchClk, len(launch))
-	for i := range launch {
-		if a.launchClk[i].Clicked(gtx) {
-			a.command(launch[i].Slash)
-		}
-	}
-	if a.projectReload.Clicked(gtx) {
-		a.projectLoaded = false
-		a.refreshProjectAsync()
-	}
-	if !a.projectLoaded && !a.projectLoading && a.projectErr == "" {
-		a.refreshProjectAsync()
-	}
-	if a.projectLoading {
-		return a.inspectorEmpty(gtx, "Loading project lifecycle...")
-	}
-	if a.projectErr != "" {
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.label(gtx, 12, a.pal.Danger, a.projectErr, font.Normal, 4)
-			}),
-			layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
-			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return a.button(gtx, &a.projectReload, btnSoft, "Retry", a.pal.Sidebar, a.pal.Accent)
-			}),
-		)
-	}
-	report := a.project.Report
-	return materialList(a, gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
-		var children []layout.FlexChild
-		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 13, a.pal.Fg, "Project lifecycle", font.Medium, 1)
-				}),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.button(gtx, &a.projectReload, btnGhost, "Refresh", a.pal.Sidebar, a.pal.Muted)
-				}),
-			)
-		}))
-		if report.Project == nil {
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: unit.Dp(10)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 12, a.pal.Muted, "No project has been initialized.", font.Normal, 3)
-				})
-			}))
-		} else {
-			children = append(children, inspectorSection(a, "PROJECT", report.Project.Name, string(report.Project.Status)))
-		}
-		if report.ActiveMilestone != nil {
-			children = append(children, inspectorSection(a, "MILESTONE", report.ActiveMilestone.Title, string(report.ActiveMilestone.Status)))
-		}
-		next := strings.ReplaceAll(string(report.NextAction.Kind), "_", " ")
-		if next != "" {
-			children = append(children, inspectorSection(a, "NEXT ACTION", next, firstString(map[string]any{"task": report.NextAction.TaskID, "phase": report.NextAction.PhaseID, "milestone": report.NextAction.MilestoneID}, "task", "phase", "milestone")))
-		}
-		if len(a.project.Phases) > 0 {
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: unit.Dp(14), Bottom: unit.Dp(5)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 10, a.pal.Muted, "PHASES", font.Medium, 1)
-				})
-			}))
-			for _, phase := range a.project.Phases {
-				phase := phase
-				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.projectEntityRow(gtx, phase.Title, string(phase.Status))
-				}))
-			}
-		}
-		if len(a.project.Tasks) > 0 {
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: unit.Dp(14), Bottom: unit.Dp(5)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 10, a.pal.Muted, "TASKS", font.Medium, 1)
-				})
-			}))
-			for _, task := range a.project.Tasks {
-				task := task
-				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return a.projectEntityRow(gtx, task.Title, string(task.Status))
-				}))
-			}
-		}
-		children = append(children, a.projectSummaryChildren(report.Summary)...)
-		if len(launch) > 0 {
-			children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				return layout.Inset{Top: unit.Dp(14), Bottom: unit.Dp(6)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-					return a.label(gtx, 10, a.pal.Muted, "COMMANDS", font.Medium, 1)
-				})
-			}))
-			for i, item := range launch {
-				i, item := i, item
-				children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					label := item.Slash
-					if item.Hint != "" {
-						label += "  " + item.Hint
-					}
-					return layout.Inset{Bottom: unit.Dp(6)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						gtx.Constraints.Min.X = gtx.Constraints.Max.X
-						return a.button(gtx, &a.launchClk[i], btnSoft, label, a.pal.Sidebar, a.pal.Accent)
-					})
-				}))
-			}
-		}
-		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
-	})
-}
-
 func inspectorSection(a *App, eyebrow, title, status string) layout.FlexChild {
+
 	return layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: unit.Dp(13)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,

@@ -14,9 +14,9 @@ import (
 
 func TestCoreCommandCatalogUniqueAndComplete(t *testing.T) {
 	want := map[string]bool{
-		"/help": true, "/copy": true, "/tools": true, "/setup": true,
+		"/codevium-verify": true, "/codevium-submit": true, "/codevium": true, "/help": true, "/copy": true, "/tools": true, "/setup": true,
 		"/init": true, "/connect": true, "/model": true, "/agent": true,
-		"/theme": true, "/layout": true, "/reload-ui": true, "/cancel": true, "/session": true,
+		"/settings": true, "/theme": true, "/layout": true, "/reload-ui": true, "/cancel": true, "/session": true,
 		"/new": true, "/rename": true, "/pin": true, "/unpin": true,
 		"/delete": true, "/exit": true,
 	}

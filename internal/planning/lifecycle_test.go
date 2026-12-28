@@ -258,3 +258,24 @@ func TestNextActionRouting(t *testing.T) {
 		t.Fatalf("research action=%+v", action)
 	}
 }
+
+func TestContextTasksRechecksState(t *testing.T) {
+	s := openTestService(t)
+	ctx := t.Context()
+	_, items := readyProject(t, s, "Feature")
+	m, _ := activeWithRoadmap(t, s, items, 1)
+	if _, err := s.PlanNextPhase(ctx, PhasePlan{MilestoneID: m.ID, Tasks: oneTask("Recover")}); err != nil {
+		t.Fatal(err)
+	}
+	initial, err := s.ContextTasks(ctx, "rec", "")
+	if err != nil || len(initial) != 1 {
+		t.Fatal(initial, err)
+	}
+	if _, err := s.ClaimNextTask(ctx, agent); err != nil {
+		t.Fatal(err)
+	}
+	next, err := s.ContextTasks(ctx, "", initial[0].ID)
+	if err != nil || len(next) != 1 || next[0].Status == initial[0].Status {
+		t.Fatal(next, err)
+	}
+}

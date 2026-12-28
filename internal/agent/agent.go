@@ -3,6 +3,8 @@ package agent
 import "time"
 
 type Agent struct {
+	SkillBodies    int `json:"-" yaml:"-"`
+	SkillMenu      int `json:"-" yaml:"-"`
 	Name           string
 	Model          string
 	SystemPrompt   string

@@ -5,7 +5,10 @@ Global options include `--config`, `--model`, `--agent`, `--workspace`,
 
 | Command | Purpose |
 | --- | --- |
-| `forge codevium <action>` | [Inspect, propose or recover local agent work](../guides/codevium.md) |
+| `forge [--workspace DIR] tools` | Inspect detected stacks, tool versions, enabled Go commands and available install plans offline. Use the GUI `/setup` to approve an install. |
+| `forge codevium <action>` | [Prepare work, submit proposals and verify acceptance](../guides/codevium.md) |
+| `forge codevium submit` with `--context-files` | [Add scoped Go references to one verified edit](../guides/codevium.md#select-cross-file-go-context) |
+| `forge codevium submit` or `propose` with `--metrics` | [Report timing and token observations on stderr](../guides/codevium.md#measure-the-worker) |
 | `forge` or `forge chat` | Open the GUI |
 | `forge prompt <text>` | Run one headless prompt |
 | `forge agent <name> [--prompt text]` | Open or invoke a named agent |
@@ -14,6 +17,10 @@ Global options include `--config`, `--model`, `--agent`, `--workspace`,
 | `forge config validate` | Validate the loaded, interpolated pre-runtime config |
 | `forge config effective` | Print recursively redacted pre-runtime YAML |
 | `forge version` or `forge --version` | Print version, commit, and build date |
+
+The app bundle accepts `forge-app --workspace /absolute/path` when the
+[project selector](../user-interface.md) restarts the GUI. This opens a new
+session and leaves the previous one in the session list.
 
 CLI logging flags override `log.level`. Configuration commands operate on the
 loaded config before runtime initialization and do not open SQLite. They include

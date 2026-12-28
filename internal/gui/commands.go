@@ -17,6 +17,14 @@ import (
 
 func (a *App) submitEditor() {
 	text := strings.TrimSpace(a.editor.Text())
+	if a.feedback != nil {
+		a.sendFeedback(text)
+		return
+	}
+	if len(a.refs) > 0 {
+		a.sendAttachments(text)
+		return
+	}
 	if text == "" {
 		return
 	}
@@ -30,6 +38,10 @@ func (a *App) submitEditor() {
 		return
 	}
 	if strings.HasPrefix(text, "/") {
+		if fields := strings.Fields(text); len(fields) > 1 && (strings.EqualFold(fields[0], "/codevium") || strings.EqualFold(fields[0], "/codevium-submit") || strings.EqualFold(fields[0], "/codevium-verify")) {
+			a.announceWarning("Use the command alone and enter paths in the form")
+			return
+		}
 		if !a.commandAllowed(text) {
 			return
 		}
@@ -40,6 +52,10 @@ func (a *App) submitEditor() {
 			a.rt.Events.Publish(event.New(event.WorkflowStarted, "workflow/command", "", a.SessionID(), map[string]any{"command": text}))
 		}
 		a.command(text)
+		return
+	}
+	if a.busy && a.turn != nil {
+		a.queuePrompt()
 		return
 	}
 	if a.busyReject("prompt") {
@@ -54,19 +70,28 @@ func (a *App) submit(text string) bool {
 	if a.busyReject("prompt") {
 		return false
 	}
+	ctx, cancel := context.WithCancel(a.ctx)
+	return a.submitContext(ctx, cancel, text)
+}
+
+func (a *App) submitContext(ctx context.Context, cancel context.CancelFunc, text string) bool {
 	a.add("user", text)
 	a.busy = true
 	a.activeStartedAt = time.Now()
 	a.status = "thinking"
 	a.err = ""
-	ctx, cancel := context.WithCancel(a.ctx)
 	a.cancel = cancel
 	ag := a.agent
 	sess := a.sess
 	rt := a.rt
+	mode := a.promptMode
+	ticket := a.beginTurn()
 	a.worker(func(context.Context) {
-		err := rt.Prompt(ctx, sess, ag, text)
+		err := rt.PromptWithMode(ctx, sess, ag, text, mode)
+		stopped := ctx.Err() != nil
+		cancel()
 		a.post(func() {
+			stopped = stopped || a.cancelling
 			a.busy = false
 			a.cancelling = false
 			a.cancel = nil
@@ -84,7 +109,10 @@ func (a *App) submit(text string) bool {
 				a.status = "ready"
 				a.reconcileTranscriptFromSession()
 			}
-			a.reloadSessionsAsync()
+			a.finishTurn(ticket, err != nil, stopped)
+			if !a.busy {
+				a.reloadSessionsAsync()
+			}
 		})
 	})
 	return true
@@ -96,6 +124,9 @@ func (a *App) commandAllowed(text string) bool {
 		return true
 	}
 	spec, ok := a.findCommand(parsed.Name)
+	if ok && !a.modeAllows(spec) {
+		return false
+	}
 	if !ok || !a.commandBlocked(spec, parsed.Args) {
 		return true
 	}
@@ -112,6 +143,9 @@ func (a *App) command(text string) bool {
 	spec, ok := a.findCommand(parsed.Name)
 	if !ok {
 		a.announceWarning("Unknown command " + parsed.Name)
+		return false
+	}
+	if !a.modeAllows(spec) {
 		return false
 	}
 	if a.commandBlocked(spec, parsed.Args) {
@@ -139,6 +173,8 @@ func (a *App) command(text string) bool {
 		a.announceInfo("Nothing to cancel")
 	case "/init":
 		a.runInit()
+	case "/settings":
+		a.startSettings()
 	case "/theme":
 		if arg == "" {
 			a.startThemePick()
@@ -153,6 +189,12 @@ func (a *App) command(text string) bool {
 		a.applyLayout(arg)
 	case "/reload-ui":
 		a.reloadUI()
+	case "/codevium-verify":
+		a.selection = workspaceForm{verify: true}
+		a.openInput(inputWorkspace, verifyPrompts[0], false)
+	case "/codevium", "/codevium-submit":
+		a.selection = workspaceForm{submit: parsed.Name == "/codevium-submit"}
+		a.openInput(inputWorkspace, workspacePrompts[0], false)
 	case "/connect":
 		a.startConnect()
 	case "/model":
@@ -163,6 +205,7 @@ func (a *App) command(text string) bool {
 		if err := a.rt.SelectModel(a.ctx, arg); err != nil {
 			a.announceError(err.Error())
 		} else {
+			a.inference.reset()
 			a.sess.Model = arg
 			a.announceSuccess("Model: " + arg)
 		}
@@ -178,6 +221,7 @@ func (a *App) command(text string) bool {
 			if _, err := a.rt.Agents.Get(arg); err != nil {
 				a.announceError(err.Error())
 			} else {
+				a.inference.reset()
 				a.agent = arg
 				a.sess.Agent = arg
 				a.announceSuccess("Agent: " + arg)
@@ -353,8 +397,13 @@ func (a *App) showPackDetail(t help.Topic) {
 
 func (a *App) startTools() {
 	var b strings.Builder
+	if a.setup != nil {
+		for _, it := range a.setup.Inventory(a.rt.Cfg.Runtime.Workspace, a.rt.Intel) {
+			b.WriteString(it.String() + "\n")
+		}
+	}
 	b.WriteString("Core bins\n")
-	for _, bin := range []string{"ctags", "git", "go"} {
+	for _, bin := range []string{"ctags", "git"} {
 		if msg := need.Missing(bin); msg != "" {
 			b.WriteString("  miss  " + msg + "\n")
 		} else {
@@ -370,11 +419,7 @@ func (a *App) startTools() {
 		} else {
 			b.WriteString("  ctags  " + need.Install("ctags") + "\n")
 		}
-		if len(st.LSP) == 0 {
-			b.WriteString("  lsp    none on PATH\n")
-		} else {
-			b.WriteString("  lsp    " + strings.Join(st.LSP, ", ") + "\n")
-		}
+		b.WriteString("  Language server presence does not start a session.\n")
 	}
 	if a.rt.Packs != nil {
 		reqs := a.rt.Packs.Requires()
@@ -451,12 +496,28 @@ func (a *App) runInit() {
 }
 
 func (a *App) hydrate() {
+	a.inference.reset()
+	a.releasePreview()
+	a.clearFeedback()
+	a.refs = nil
+	a.attach.stop()
+	a.cards = nil
+	a.evidence = nil
+	a.checks = nil
+	a.markdown = markdownCache{}
+	a.textSelect = nil
+	a.selectionCopy = nil
+	if a.pickKind == pickCopy {
+		a.pickItems = nil
+	}
 	a.blocks = nil
 	a.activities = nil
 	a.failureNotified = map[string]bool{}
 	a.inspectorPick = ""
 	a.inspectorRun = ""
-	a.inspectorTab = inspectorActivity
+	a.inspectorTab = inspectorWork
+	a.invalidateProject()
+	a.collapsedRuns = map[string]bool{}
 	a.inspectorList.Position.First = 0
 	a.inspectorList.Position.Offset = 0
 	a.activityReturnFirst = 0
@@ -512,18 +573,32 @@ func mergeHydratedActivities(messages, events []activityItem) []activityItem {
 }
 
 func (a *App) hydrateWorkflowBlocks(events []event.Event) {
+	var files []*artifactCard
 	for _, ev := range events {
 		data := eventData(ev.Data)
 		switch ev.Type {
+		case event.ChangeRecorded:
+			a.addChange(ev)
+		case event.ArtifactRecorded:
+			if c := a.addArtifact(ev); c != nil && c.receipt.Kind == "file" {
+				files = append(files, c)
+			}
 		case event.WorkflowStarted:
 			a.addWorkflowCommand(stringValue(data, "command"))
 		case event.AgentTurnCompleted:
 			a.completeAgentTurn(ev, data)
 		case event.WorkflowCompleted:
+			if a.addPackOutput(ev, data) {
+				continue
+			}
 			a.completeWorkflow(data, ev.Timestamp)
 		case event.GraphNodeDone:
 			a.completeWorkflowNode(ev)
 		}
+	}
+	// Older cards remain available for manual checks.
+	for i := len(files) - 1; i >= 0 && i >= len(files)-32; i-- {
+		a.checkCard(files[i])
 	}
 }
 
@@ -544,6 +619,9 @@ func (a *App) hydrateActivityEvents(events []event.Event) []activityItem {
 	}
 	for i := range replay.activities {
 		replay.activities[i].Historical = true
+		if !replay.activities[i].Completed && replay.activities[i].Status == "running" {
+			replay.activities[i].Status = "last seen running"
+		}
 	}
 	return replay.activities
 }
@@ -551,6 +629,9 @@ func (a *App) hydrateActivityEvents(events []event.Event) []activityItem {
 func (a *App) switchSession(sess *session.Session) {
 	if a.busyReject("session") {
 		return
+	}
+	if a.queued != nil && a.queued.owner.sess != sess {
+		a.queued.paused = "Session changed"
 	}
 	a.sess = sess
 	if sess.Agent != "" {

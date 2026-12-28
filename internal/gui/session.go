@@ -3,9 +3,32 @@ package gui
 import (
 	"context"
 	"strings"
+	"time"
 
 	"forge/internal/session"
 )
+
+func sessionTime(s *session.Session) time.Time {
+	if s.UpdatedAt.IsZero() {
+		return s.CreatedAt.Local()
+	}
+	return s.UpdatedAt.Local()
+}
+
+func sessionGroup(s *session.Session, now time.Time) string {
+	if s.PinnedAt != nil {
+		return "Pinned"
+	}
+	const date = "Jan 2, 2006"
+	day := sessionTime(s).Format(date)
+	switch day {
+	case now.Local().Format(date):
+		return "Today"
+	case now.Local().AddDate(0, 0, -1).Format(date):
+		return "Yesterday"
+	}
+	return day
+}
 
 func sessionTitle(s *session.Session) string {
 	if s == nil {
@@ -58,10 +81,7 @@ func (a *App) startSessionPick() {
 	}
 	items := make([]pickItem, 0, len(a.sessions))
 	for _, s := range a.sessions {
-		when := s.UpdatedAt.Local().Format("2006-01-02 15:04")
-		if s.UpdatedAt.IsZero() {
-			when = s.CreatedAt.Local().Format("2006-01-02 15:04")
-		}
+		when := sessionTime(s).Format("2006-01-02 15:04")
 		desc := s.ID + " · " + when + " · " + s.Agent
 		if preview := strings.TrimSpace(s.FirstUser()); preview != "" && preview != strings.TrimSpace(s.Title) {
 			desc = clipRunes(preview, 60) + " · " + desc

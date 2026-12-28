@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math/rand"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +30,10 @@ type effectExecutor interface {
 }
 
 type Params struct {
+	Summary               event.ContextSummary
+	firstDelta            *time.Time
+	ModelRevision         uint64
+	SingleFill            bool
 	Agent                 Agent
 	Session               *session.Session
 	Model                 model.Model
@@ -41,6 +46,7 @@ type Params struct {
 	Provider              string
 	ProviderModel         string
 	RepositoryContext     string
+	TurnContext           string
 	MaxTokens             int
 	ReserveTokens         int
 	Attempts              int
@@ -72,6 +78,9 @@ func Run(ctx context.Context, p Params) error {
 	}()
 
 	maxTurns := p.Agent.MaxTurns
+	if p.SingleFill {
+		maxTurns, p.Attempts = 1, 1
+	}
 	if maxTurns <= 0 {
 		maxTurns = 32
 	}
@@ -91,6 +100,15 @@ func Run(ctx context.Context, p Params) error {
 			return err
 		}
 		msgs := activeMessages(p.Agent.SystemPrompt, p.RepositoryContext, p.Session.Messages)
+		if p.TurnContext != "" {
+			// Only the request copy carries selected material. Never persist it in the session.
+			for i := len(msgs) - 1; i >= 0; i-- {
+				if msgs[i].Role == "user" {
+					msgs[i].Content += "\n\n" + p.TurnContext
+					break
+				}
+			}
+		}
 		requestID := id.NewLong()
 		req := model.Request{
 			Messages:       msgs,
@@ -106,12 +124,12 @@ func Run(ctx context.Context, p Params) error {
 		hardBudget := p.MaxTokens - p.ReserveTokens
 		targetBudget := hardBudget
 		compactionReserve := p.ReserveTokens
-		if hardBudget > 0 {
+		if hardBudget > 0 && !p.SingleFill {
 			targetBudget = hardBudget * proactiveContextPercent / 100
 			compactionReserve = p.MaxTokens - targetBudget
 		}
 		budgetTelemetry := map[string]any{
-			"request_id": requestID, "strategy": "estimated", "budget": hardBudget, "target_budget": targetBudget,
+			"model_revision": p.ModelRevision, "request_id": requestID, "strategy": "estimated", "budget": hardBudget, "target_budget": targetBudget,
 			"before_tokens":          model.EstimateTokens(req.Messages) + model.EstimateToolTokens(req.Tools),
 			"before_categories":      contextCategories(p.Agent.SystemPrompt, p.RepositoryContext, p.Session.Messages, req.Tools),
 			"frozen_prefix_retained": p.RepositoryContext != "",
@@ -143,15 +161,42 @@ func Run(ctx context.Context, p Params) error {
 			return runErr
 		}
 		if _, ok := budgetTelemetry["after_tokens"]; !ok {
+			budgetTelemetry["strategy"] = "estimated"
 			budgetTelemetry["after_tokens"] = model.EstimateTokens(req.Messages) + model.EstimateToolTokens(req.Tools)
 		}
 		compacted := hasCompactionNote(req.Messages)
+		if p.SingleFill && compacted {
+			runErr = contextOverflow(hardBudget)
+			return runErr
+		}
 		droppedMessages := len(msgs) - len(req.Messages)
 		if compacted {
 			droppedMessages++ // The note occupies one slot that did not exist in the original request.
 		}
 		budgetTelemetry["compacted"] = compacted
 		budgetTelemetry["dropped_messages"] = droppedMessages
+		summary := p.Summary
+		summary.SkillBodies, summary.SkillMenu = p.Agent.SkillBodies, p.Agent.SkillMenu
+		summary.Tools = len(req.Tools)
+		for _, msg := range req.Messages {
+			if msg.Role != "system" {
+				summary.Messages++
+			}
+		}
+		summary.Excluded = max(0, len(p.Session.Messages)-summary.Messages)
+		if p.TurnContext != "" {
+			retained := false
+			for _, m := range req.Messages {
+				if m.Role == "user" && strings.HasSuffix(m.Content, p.TurnContext) {
+					retained = true
+					break
+				}
+			}
+			if !retained {
+				summary.Symbols, summary.Tasks, summary.Files, summary.Artifacts = 0, 0, 0, 0
+			}
+		}
+		budgetTelemetry["context_summary"] = summary
 		budgetTelemetry["after_categories"] = contextCategories(p.Agent.SystemPrompt, p.RepositoryContext, conversationMessages(req.Messages), req.Tools)
 		advertisedTools := append([]model.ToolSpec(nil), req.Tools...)
 		p.Events.Publish(agentEvent(p, event.ModelContextBudgeted, "model/"+p.Model.ID(), budgetTelemetry))
@@ -173,12 +218,17 @@ func Run(ctx context.Context, p Params) error {
 			telemetry["provider_model"] = p.ProviderModel
 		}
 		p.Events.Publish(agentEvent(p, event.ModelReqStarted, "model/"+p.Model.ID(), map[string]any{
-			"request_id": requestID, "agent": p.Agent.Name, "node": p.NodeID, "model_profile": p.Model.ID(), "provider": p.Provider,
+			"model_revision": p.ModelRevision, "request_id": requestID, "agent": p.Agent.Name, "node": p.NodeID, "model_profile": p.Model.ID(), "provider": p.Provider,
 			"provider_model": p.ProviderModel, "turn": turn, "message_count": len(req.Messages), "tool_count": len(req.Tools),
 			"estimated_message_tokens": telemetry["estimated_message_tokens"], "estimated_tool_tokens": telemetry["estimated_tool_tokens"],
 			"estimated_input_tokens": telemetry["estimated_input_tokens"],
 		}))
+		var first time.Time
+		p.firstDelta = &first
 		resp, usage, usageReported, retries, err := requestWithRetry(ctx, p, req, requestID)
+		if !first.IsZero() {
+			telemetry["first_delta_us"] = first.Sub(started).Microseconds()
+		}
 		p.Session.Usage.InputTokens += usage.InputTokens
 		p.Session.Usage.OutputTokens += usage.OutputTokens
 		p.Session.Usage.CachedInputTokens += usage.CachedInputTokens
@@ -191,6 +241,11 @@ func Run(ctx context.Context, p Params) error {
 			runErr = err
 			return err
 		}
+		// A rejected call has no tool result. Keep it out of subsequent turns.
+		if len(resp.ToolCalls) > 0 && p.Tools == nil {
+			runErr = ferr.Tool("unavailable", "tool calls received but no tools configured")
+			return runErr
+		}
 		p.Session.Add(resp)
 		if p.Save != nil {
 			if err := p.Save(); err != nil {
@@ -201,10 +256,6 @@ func Run(ctx context.Context, p Params) error {
 		if len(resp.ToolCalls) == 0 {
 			return nil
 		}
-		if p.Tools == nil {
-			runErr = ferr.Tool("unavailable", "tool calls received but no tools configured")
-			return runErr
-		}
 		results, errs := executeModelToolCalls(ctx, p.Tools, advertisedTools, resp.ToolCalls, p.MaxToolParallelism)
 		for i, call := range resp.ToolCalls {
 			p.Session.AddToolResult(call, formatToolObservation(results[i], errs[i], 2000))
@@ -214,6 +265,15 @@ func Run(ctx context.Context, p Params) error {
 				runErr = err
 				return err
 			}
+		}
+		if p.SingleFill {
+			for i, res := range results {
+				if errs[i] != nil || res.IsError {
+					runErr = ferr.Tool("fill", "executor tool batch failed")
+					return runErr
+				}
+			}
+			return nil
 		}
 	}
 	runErr = ferr.New(ferr.KindRuntime, "max_turns", "agent exceeded max turns")
@@ -578,6 +638,9 @@ func consume(ctx context.Context, p Params, stream <-chan model.ModelEvent, requ
 				}
 				idleTimer.Reset(p.StreamIdleTimeout)
 			}
+			if (ev.Type == model.TextDelta || ev.Type == model.ReasoningDelta) && ev.Text != "" && p.firstDelta != nil && p.firstDelta.IsZero() {
+				*p.firstDelta = time.Now()
+			}
 			switch ev.Type {
 			case model.TextDelta:
 				text = append(text, ev.Text...)
@@ -664,6 +727,8 @@ func completeRequest(p Params, base map[string]any, started time.Time, retries i
 	data["usage_reported"] = usageReported
 	if usageReported {
 		data["provider_usage"] = usage
+		data["input_observed"] = usage.InputSource != model.TokenUnknown || usage.InputTokens > 0
+		data["output_observed"] = usage.OutputSource != model.TokenUnknown || usage.OutputTokens > 0
 	}
 	p.Events.Publish(agentEvent(p, event.ModelReqCompleted, "model/"+p.Model.ID(), data))
 }

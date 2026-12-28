@@ -43,6 +43,9 @@ edges:
 	executor := &Executor{Agents: func(ctx context.Context, _, prompt string) (string, error) {
 		calls++
 		request, ok := AgentOutputFromContext(ctx)
+		if string(request.CheckReport) != `{"all_pass":true}` || strings.Contains(prompt, "all_pass") {
+			t.Fatal("report must travel separately from prompt")
+		}
 		if !ok || request.Name != "phase_plan" {
 			t.Fatalf("output request = %+v, present=%t", request, ok)
 		}
@@ -57,7 +60,7 @@ edges:
 		}
 		return `{"phase_input":{"title":"ready"}}`, nil
 	}}
-	state, err := executor.Run(context.Background(), graph, nil, "run", "session", "")
+	state, err := executor.Run(context.Background(), graph, State{"check_report": map[string]bool{"all_pass": true}}, "run", "session", "")
 	if err != nil {
 		t.Fatal(err)
 	}

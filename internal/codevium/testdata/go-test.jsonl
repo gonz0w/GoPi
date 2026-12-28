@@ -1,0 +1,33 @@
+{"ImportPath":"example.com/fixture/broken [example.com/fixture/broken.test]","Action":"build-output","Output":"# example.com/fixture/broken [example.com/fixture/broken.test]\n"}
+{"ImportPath":"example.com/fixture/broken [example.com/fixture/broken.test]","Action":"build-output","Output":"broken/x.go:2:33: undefined: missing\n"}
+{"ImportPath":"example.com/fixture/broken [example.com/fixture/broken.test]","Action":"build-fail"}
+{"Action":"start","Package":"example.com/fixture/broken"}
+{"Action":"output","Package":"example.com/fixture/broken","Output":"FAIL\texample.com/fixture/broken [build failed]\n"}
+{"Action":"fail","Package":"example.com/fixture/broken","FailedBuild":"example.com/fixture/broken [example.com/fixture/broken.test]"}
+{"Action":"start","Package":"example.com/fixture/ok"}
+{"Action":"start","Package":"example.com/fixture/wrong"}
+{"Action":"run","Package":"example.com/fixture/ok","Test":"TestPass"}
+{"Action":"output","Package":"example.com/fixture/ok","Test":"TestPass","Output":"=== RUN   TestPass\n"}
+{"Action":"output","Package":"example.com/fixture/ok","Test":"TestPass","Output":"    x_test.go:3: private\n"}
+{"Action":"output","Package":"example.com/fixture/ok","Test":"TestPass","Output":"--- PASS: TestPass (0.00s)\n"}
+{"Action":"pass","Package":"example.com/fixture/ok","Test":"TestPass"}
+{"Action":"run","Package":"example.com/fixture/ok","Test":"TestDouble"}
+{"Action":"output","Package":"example.com/fixture/ok","Test":"TestDouble","Output":"=== RUN   TestDouble\n"}
+{"Action":"output","Package":"example.com/fixture/ok","Test":"TestDouble","Output":"--- PASS: TestDouble (0.00s)\n"}
+{"Action":"pass","Package":"example.com/fixture/ok","Test":"TestDouble"}
+{"Action":"output","Package":"example.com/fixture/ok","Output":"PASS\n"}
+{"Action":"output","Package":"example.com/fixture/ok","Output":"ok  \texample.com/fixture/ok\t0.001s\n"}
+{"Action":"pass","Package":"example.com/fixture/ok"}
+{"Action":"run","Package":"example.com/fixture/wrong","Test":"TestPass"}
+{"Action":"output","Package":"example.com/fixture/wrong","Test":"TestPass","Output":"=== RUN   TestPass\n"}
+{"Action":"output","Package":"example.com/fixture/wrong","Test":"TestPass","Output":"    x_test.go:3: private\n"}
+{"Action":"output","Package":"example.com/fixture/wrong","Test":"TestPass","Output":"--- PASS: TestPass (0.00s)\n"}
+{"Action":"pass","Package":"example.com/fixture/wrong","Test":"TestPass"}
+{"Action":"run","Package":"example.com/fixture/wrong","Test":"TestDouble"}
+{"Action":"output","Package":"example.com/fixture/wrong","Test":"TestDouble","Output":"=== RUN   TestDouble\n"}
+{"Action":"output","Package":"example.com/fixture/wrong","Test":"TestDouble","Output":"    x_test.go:4: private\n"}
+{"Action":"output","Package":"example.com/fixture/wrong","Test":"TestDouble","Output":"--- FAIL: TestDouble (0.00s)\n"}
+{"Action":"fail","Package":"example.com/fixture/wrong","Test":"TestDouble"}
+{"Action":"output","Package":"example.com/fixture/wrong","Output":"FAIL\n"}
+{"Action":"output","Package":"example.com/fixture/wrong","Output":"FAIL\texample.com/fixture/wrong\t0.001s\n"}
+{"Action":"fail","Package":"example.com/fixture/wrong"}

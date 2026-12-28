@@ -317,6 +317,33 @@ func ownedClaimTx(ctx context.Context, tx *sql.Tx, actor Actor) (*ClaimedTask, e
 	return &ClaimedTask{Task: task, Claim: c, Attempt: attempt}, nil
 }
 
+// BeginLoop consumes the attempt before any model request. An interrupted
+// effect cannot safely be repeated from the preceding graph checkpoint.
+func (s *Service) BeginLoop(ctx context.Context, actor Actor, attemptID string) (*ClaimedTask, error) {
+	if err := validActor(actor, false); err != nil {
+		return nil, err
+	}
+	tx, err := begin(ctx, s.db)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	claim, err := ownedClaimTx(ctx, tx, actor)
+	if err != nil {
+		return nil, err
+	}
+	if claim == nil || claim.Attempt.ID != attemptID {
+		return nil, fmt.Errorf("%w: attempt is not owned", ErrConflict)
+	}
+	if err := receipt(ctx, tx, "begin_loop", attemptID, attemptID, s.now()); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return claim, nil
+}
+
 func (s *Service) SettleAttempt(ctx context.Context, actor Actor, in AttemptSettlement) (Attempt, error) {
 	if err := validActor(actor, false); err != nil {
 		return Attempt{}, err
@@ -827,4 +854,27 @@ func (s *Service) NextReadyTask(ctx context.Context, milestoneID string) (*Task,
 		e = tx.Commit()
 	}
 	return &task, e
+}
+
+// ContextTasks returns small, current task descriptions without commands or evidence.
+func (s *Service) ContextTasks(ctx context.Context, query, id string) ([]Task, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id,title,status,updated_at,substr(description,1,4097) FROM tasks WHERE (?='' OR id=?) AND instr(lower(title),lower(?))>0 ORDER BY updated_at DESC,id LIMIT 8`, id, id, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var tasks []Task
+	for rows.Next() {
+		var task Task
+		var updated string
+		if err := rows.Scan(&task.ID, &task.Title, &task.Status, &updated, &task.Description); err != nil {
+			return nil, err
+		}
+		task.UpdatedAt, err = parseTimestamp(updated)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, task)
+	}
+	return tasks, rows.Err()
 }

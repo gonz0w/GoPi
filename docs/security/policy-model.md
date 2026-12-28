@@ -16,6 +16,14 @@ and trailing prefix wildcards.
 For a known policy, deny wins and the allow list is authoritative. An empty
 allow list denies every tool. Missing and unknown policies fail closed.
 
+## Interview context
+
+Go checks the interviewer read policy for the workspace and each visible path.
+It visits up to 4,096 entries and skips hidden paths, index exclusions and symlinks.
+It reads only the root `Makefile` for literal target names, up to 64 KiB.
+It sends counts and recognized target names. It never runs recipes or outline commands.
+No filesystem tools reach the interviewer. The workflow retains the project lifecycle tool.
+
 ## Filesystem
 
 File tools call `CheckPath` with `read` or `write`. Missing policies and empty
@@ -57,11 +65,24 @@ other effect classes do not trigger this lifecycle gate. Authorization does not
 depend on an agent-name prefix.
 
 Prime Directive verification authority is read-only with respect to product
-files. The stock verifier agent exposes only `files.read`, `files.list`, and
-`files.search`, has no skills that can expand those capabilities, cannot execute
-host commands, and its policy has an empty filesystem write allowlist. Bounded
-role-specific graph nodes, not model-requested verifier calls, record task or
-milestone verification. Verifier authority never grants product writes.
+files. The stock verifier exposes no model tools. It receives a bounded
+check summary and current snippets for the claim. Go checks the role's read
+policy for each source path. It rereads bounded regular files inside the workspace
+and skips missing files and symlinks. It withholds verifier context when the report
+does not match the current task or milestone. The graph runs checks and records verdicts.
+The verifier has no product write permission.
+
+The workflow database reserves each loop once for the current claim owner.
+A diagnostic can select a declaration only through the executor read policy.
+A failed tool batch cannot settle the claim.
+
+The stock executor can write, patch, format and diagnose files.
+It has no shell, read or navigation tools. The graph retains the lifecycle
+operations that claim work and run named checks.
+The locator skips declarations that exceed 16 KiB or trigger the diagnostic
+credential filter or URL user information check. These filters can miss
+secrets. Source cards enter child session context and reach the selected
+model provider. Keep secrets outside the indexed workspace.
 
 Read-only code-intelligence tools are a separate case. A tool such as
 `code.outline` remains `EffectReadOnly` even when a configured outline parser or
@@ -121,11 +142,15 @@ selected configured server; per-remote-tool policy is not implemented.
 
 ## Other Executable Configuration
 
-Provider authentication of type `command`, setup installation commands, and
-background hooks execute outside the model tool policy path. Hooks triggered by
-model writes reuse that tool call's command policy and sandbox. Built-in hooks
-have fixed run names; custom hook `run` values do not execute arbitrary text,
-but provider and setup command fields do.
+Provider authentication of type `command` and background hooks run outside
+model tool policy. Provider commands can run arbitrary text. Hooks triggered by
+model writes reuse that call's command policy and sandbox. Built-in hooks have
+fixed run names. Custom hook `run` values cannot run arbitrary text.
+
+Only the operator can approve an install through the GUI. Setup checks the
+embedded plan again and invokes the resolved Go manager directly outside the
+workspace. This operation uses the operator's host permissions and can download
+packages. Local recipes cannot supply commands or change the approved versions.
 
 Project `.forge/codeintel.yaml` executable settings are disabled by default.
 They load only when `security.trust_project_commands: true` is explicitly set.
@@ -173,3 +198,117 @@ Remote advice requires a private user approval and explicit invocation.
 The provider receives a fixed prompt and a topic from a closed list.
 The model cannot set the endpoint, spend limit or request scope.
 Only the operator can configure the profile. Keep the one-use marker after a lost reply.
+
+## Evidence details
+
+Forge counts runner outcomes before encoding the tool result. The inspector reads validated receipts and never derives a pass from notes or model text. It limits decision notes to 240 bytes, redacts credential assignments and omits notes containing URL delimiters. Check details include only counts, a failure position and an optional identifier. The investigation draft uses fixed text and a numeric position. Attempt lookups require a matching workspace and attempt ID. Evidence references grant no access.
+
+## Artifact access
+
+A receipt conveys no authority. For a file check, the current agent and
+the producer must both advertise `files.read`. Their current policies must
+allow that tool and the path. Forge binds the receipt to the workspace
+path and rejects traversal, symlink components and nonregular files.
+It opens the file under the workspace root and checks file identity.
+The GUI receives current bytes only when the bounded read matches the
+recorded digest. Forge never follows evidence URIs. The same-user trust
+limits above still apply.
+
+Only structured Go tool results supply receipt metadata. A positive
+task verdict does not establish a successful check run. The session store
+contains historical references and statuses. The planning database retains
+authority over the current state.
+
+Preview requests repeat the file checks. The viewer decodes local PNG
+and JPEG data only after it checks dimensions. It treats unknown text
+as inert and never resolves Markdown links. The preview has no model
+or provider path. Closing the preview releases its content and selection
+state. See [preview limits](../user-interface.md#preview-a-file).
+
+## Turn evidence
+
+Forge checks producer read access before it samples a file for review.
+It compares the file before and after it stages the replacement, then
+checks the committed digest after hooks. These checks can detect a
+conflict. They cannot exclude a race between a check and the rename.
+
+Each tool call records up to 32 paths and a summary if evidence is
+incomplete. Events retain metadata and digests only. The runtime keeps
+up to 32 prior text samples of at most 32 KiB each in memory.
+It skips binary data and text that the event sanitizer would change.
+A restart or eviction leaves the metadata intact. Review requires
+current read access for both agents and a matching file digest.
+
+For trusted project commands, Forge can sample Git status before and
+after `files.write`, `files.patch`, `shell.exec` and `code.format`.
+It requires a local `.git` directory, `git.status` access, command
+permission and the agent sandbox. It disables optional Git locks.
+Each sample has a two-second timeout and limits of 64 KiB and 256 entries.
+Forge discards incomplete samples and never publishes raw status output
+from these probes.
+
+The two Git columns describe the index and worktree, in that order.
+`??` means untracked. An unlisted path may be ignored.
+Git can report a rename as a deletion and an addition.
+An unchanged status code can hide edits. Only a successful file
+commit supplies a receipt. A command or external edit has uncertain
+attribution even if Git reports a change.
+
+[Turn review](../user-interface.md#review-changes-from-a-turn) rechecks
+file access and the final digest before it copies a patch. For repeated
+writes, each sample must match the previous receipt. A different session,
+run, graph owner, workspace, agent or path breaks the chain. The clipboard
+belongs to the operating system after a copy.
+
+[Review feedback](../user-interface.md#request-a-revision) checks the
+same permissions and reconstructs the selected lines before submission.
+The prompt includes file paths and digests. They enter session history
+and the configured model context. Normal provider rules still apply.
+The feedback action grants no new tool or publication permissions.
+
+## Restore limits
+
+Only explicit confirmation in [file review](../user-interface.md#restore-a-reviewed-file)
+can request a restore. A persisted event alone cannot authorize one.
+The original runtime must still hold the prior text and checkpoint.
+Restore excludes additions, repeated writes, linked files, workspace
+observations, incomplete reviews and paths under `.git` or `.forge`.
+
+Forge requires the original agent and session, current `files.read`
+and `files.write` access and both path checks. For a lifecycle agent,
+the same run must own the same open attempt. Forge checks the digest,
+file identity, mode and modification time again after it stages
+the prior text. It uses a temporary file in the same directory.
+It does not run hooks or Git commands.
+
+The last check and rename are separate operations. Avoid concurrent
+writers. A cancellation or sync error after replacement can leave the
+new content in place. Forge reports uncertainty and never retries
+automatically. The replacement preserves ordinary permission bits.
+It does not restore extended attributes or timestamps.
+
+## Artifact presentation
+
+Pack mappings select built-in viewers and optional card buttons. They cannot run scripts, define permissions or change a receipt. File previews and rechecks still use the active viewer’s read policy. Hiding a button does not revoke access elsewhere.
+
+## Request context
+
+The budget event carries source counts and flags. Activity groups them by session, run and request within the active conversation. The request view uses typed fields and discards unknown payload fields, prompts, file paths and retry error text. It adds no prompt archive and grants no access to source content.
+
+## Queued chat
+
+A queued message carries no permissions. Forge binds it to the active run, session, mode, model registry revision and agent. After success, Forge resolves the agent and checks policy, context limits and project decisions again. Each tool still requires authorization at dispatch. Replacing a model under the same profile also changes the registry revision.
+
+## Explicit context
+
+The picker queries the existing graph without a rebuild. Files require agent access to `files.read` and path permission. Artifact producers need the same access. Task context requires `lifecycle.status` and the current task record. Send rechecks the workspace, contents, access and size. Forge excludes hidden paths and several key and database extensions. It sanitizes selected text before it builds the request.
+
+Only numeric loopback endpoints with a direct transport can receive attachments. The transport disables proxies and redirects. Forge never adds the selected bytes to the stored user message. Model replies and normal tool results can still repeat source data. Review the conversation before switching providers.
+
+## Composer modes
+
+Ask and Plan omit tool schemas and the executor for that prompt. Forge rejects unexpected tool calls before it adds an assistant message to history. The GUI also rejects pack and workspace commands in these modes. Execute adds no permission. It retains agent policy, sandbox and lifecycle checks. Mode changes never select a provider or initiate fallback.
+
+## Local roadmap review
+
+The Work panel offers decisions only for a readable local proposal with an approval action. It hides controls when a phase title or description needs redaction or exceeds the review limits. The planning service requires a human actor with a session, checks the next action and verifies the active milestone, review state and latest unapproved version inside the write transaction. A revision must target a phase in that version. These controls cannot start execution or accept external work.

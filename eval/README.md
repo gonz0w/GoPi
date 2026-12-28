@@ -1,5 +1,13 @@
 # Hermetic Evaluation
 
+## Snippet recall
+
+Run `go test -count=1 -v ./internal/eval -run TestSnippetRecallAtCorpusBudgets`.
+The test compares full declaration cards, graph context, snapshot and name selection on the same corpus.
+The card cost includes the JSON citation, signature and body.
+Each case retains its own byte-based token estimate and budget.
+The test measures retrieval alone. Role instructions and acceptance criteria take extra space in a real turn.
+
 ## Repository Context
 
 `corpus.json` is the minimal versioned corpus for relevant-file and
@@ -45,6 +53,12 @@ The operator hermetic path is `go test -count=1 ./internal/eval`. There is no
 `forge eval` CLI.
 
 ## Workflow Results
+
+`packed+skill` reserves the skill cost before retrieval and hides expected answers from the retriever.
+Compare matching corpus cases with identical budgets. Reject missing labels, inconsistent counts and mismatched run counts.
+File recall, symbol recall and workflow completion must each improve over `packed`.
+Only reviewed Go evidence for the same role, model profile, provider, model and prompt can enable an extra body.
+The shipped runtime has no such evidence. Synthetic test scores never select a production skill.
 
 Real workflow quality requires a model and cannot be a hermetic CI dependency.
 `eval.WorkflowResult` is the versioned, provider-neutral result schema for
@@ -140,3 +154,30 @@ One Docker run checks separate packages. It has no container network access.
 The report counts invalid edits as misses. Latency covers inference only.
 A successful test command means the campaign completed. Read the reported pass counts.
 These synthetic exercises cannot measure full repository localization, repair, publication or acceptance.
+
+## Paired repository pilot
+
+Run this opt-in test with a trusted loopback server and the same pinned Docker image.
+Only synthetic source and goals reach the model.
+
+```sh
+FORGE_REPO_MODEL="$MODEL" FORGE_REPO_PORT="$PORT" go test -count=1 -timeout=16m -v ./internal/codevium -run '^TestRepositoryPilot$'
+```
+
+Six fixed tasks each contain two Go files. The target uses a rule from the other file.
+Each strategy gets the same 60 estimated source tokens, at four bytes per token.
+The file prompt includes both files. The graph prompt uses the production declaration locator.
+It includes the target and rule and omits two unrelated functions.
+The goals name the rule. This pilot measures context presentation with known targets.
+
+Each pair alternates order across tasks and rounds. Three rounds permit 36 requests within 15 minutes.
+One request can change only the body of `Solve`. Each valid edit runs once in a fresh offline container.
+The program receives four inputs. The answer key stays on the host.
+A false pass matches the first output but fails a later comparison.
+Missing outputs, malformed edits and unchanged bodies cannot pass.
+A local acceptance requires all four outputs. The revision digest identifies the candidate source.
+This test never submits to Codevium.
+
+Record the checkpoint, server settings, sampled memory, interventions, fees and missing measurements with the results.
+Report every attempt, including failures. Total time starts just before inference and ends after grading.
+It excludes fixture creation, retrieval and server startup. A completed test alone does not prove any candidate passed.

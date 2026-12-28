@@ -49,6 +49,7 @@ import (
 )
 
 type Runtime struct {
+	baselines    baselineCache
 	Cfg          *config.Config
 	Events       *event.Bus
 	Store        store.Store
@@ -77,6 +78,8 @@ type Runtime struct {
 	persistErr   error
 	tokenCountMu sync.Mutex
 	tokenCounts  map[string]int
+
+	skillEvidence skillEvidence
 }
 
 const repositoryContextKey = "repository_context"
@@ -487,7 +490,7 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 	}
 	slog.Info("tool started", "tool", call.Name, "agent", ag.Name, "run_id", runID, "session_id", sess.ID)
 	publish(event.New(event.ToolStarted, src, runID, sess.ID, map[string]any{
-		"call_id": call.ID, "tool": call.Name, "status": "running", "duration_ms": int64(0),
+		"call_id": call.ID, "tool": call.Name, "agent": ag.Name, "status": "running", "duration_ms": int64(0),
 		"node":           nodeID,
 		"argument_bytes": len(call.Arguments), "argument_sha256": fmt.Sprintf("%x", sha256.Sum256(call.Arguments)),
 	}))
@@ -531,8 +534,20 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 		return res, err
 	}
 	tr := &toolRuntime{rt: rt, agent: ag, runID: runID, sessionID: sess.ID, conversationSessionID: conversationSessionID, callID: call.ID, nodeID: nodeID}
+	tr.startChanges(ctx, call.Name)
 	res, err := rt.Tools.Execute(ctx, call.Name, call.Arguments, tr)
+	tr.finishChanges(ctx, res.Written, err != nil || res.IsError)
 	if err != nil || res.IsError {
+		if call.Name == "lifecycle.checks" {
+			receipt := Artifact{Kind: "checks", Status: "missing", Reference: "lifecycle.checks", Producer: ag.Name, Workspace: workspaceID(rt.Cfg.Runtime.Workspace)}
+			if ctx.Err() != nil {
+				receipt.Status = "cancelled"
+				receipt.Checks = &tool.CheckSummary{Cancelled: true}
+			}
+			if receipt.valid() {
+				publish(event.New(event.ArtifactRecorded, "runtime/artifact", runID, sess.ID, receipt))
+			}
+		}
 		msg := res.Content
 		if msg == "" && err != nil {
 			msg = err.Error()
@@ -543,6 +558,9 @@ func (rt *Runtime) executeToolWithPrincipal(ctx context.Context, ag agent.Agent,
 		publish(event.New(event.ToolFailed, src, runID, sess.ID, map[string]any{"call_id": call.ID, "tool": call.Name, "node": nodeID, "status": "failed", "duration_ms": time.Since(started).Milliseconds(), "error": msg}))
 		slog.Error("tool failed", "tool", call.Name, "run_id", runID, "duration", time.Since(started), "error", msg)
 		return res, err
+	}
+	for _, receipt := range rt.artifactReceipts(ag.Name, call.Name, res) {
+		publish(event.New(event.ArtifactRecorded, "runtime/artifact", runID, sess.ID, receipt))
 	}
 	rt.maintainKnowledgeAfterTool(ctx, call, res)
 	duration := time.Since(started)
@@ -574,6 +592,15 @@ func (rt *Runtime) maintainKnowledgeAfterTool(ctx context.Context, call model.To
 	for _, path := range paths {
 		if rErr := rt.Intel.RefreshPath(ctx, path); rErr != nil {
 			slog.Warn("knowledge maintain failed", "tool", call.Name, "error", rErr)
+			continue
+		}
+		// A full write can introduce declarations absent from the initial pack.
+		if _, claimed := specloop.ExecutionTask(ctx); claimed && call.Name == "files.write" {
+			if syms, err := rt.Intel.SymbolsFor(ctx, path); err == nil {
+				for _, sym := range syms {
+					specloop.RecordSnippet(ctx, sym.File, sym.Name)
+				}
+			}
 		}
 	}
 	if mErr := rt.MaintainKnowledgeCode(ctx, paths); mErr != nil {
@@ -692,6 +719,7 @@ func (rt *Runtime) authorizeLifecycleTool(ctx context.Context, ag agent.Agent, t
 }
 
 type toolRuntime struct {
+	changes               *changeSet
 	rt                    *Runtime
 	agent                 agent.Agent
 	runID                 string
@@ -858,7 +886,11 @@ func (rt *Runtime) sessionLock(id string) *sync.Mutex {
 
 func (rt *Runtime) runNamedAgent(ctx context.Context, name, prompt string) (string, error) {
 	sess := sessionFromContext(ctx)
-	if info, ok := graph.ExecutionFromContext(ctx); ok {
+	fill := specloop.ExecutionFill(ctx)
+	if fill != nil && name != "executor" {
+		return "", fmt.Errorf("unexpected claim agent")
+	}
+	if info, ok := graph.ExecutionFromContext(ctx); ok || fill != nil {
 		ag, mdl, err := rt.resolveAgentModel(name)
 		if err != nil {
 			return "", ferr.Config("agent", err.Error())
@@ -872,8 +904,9 @@ func (rt *Runtime) runNamedAgent(ctx context.Context, name, prompt string) (stri
 			parentSessionID = sess.ID
 		}
 		child := session.NewChild(parentSessionID, ag.Name, ag.Model)
-		rt.freezeRepositoryContext(ctx, child, ag, mdl, prompt)
-		child.Add(model.Message{Role: "user", Content: prompt})
+		if err := rt.prepareFill(ctx, child, ag, mdl, prompt, fill); err != nil {
+			return "", err
+		}
 		if err := rt.Store.SaveSession(ctx, child); err != nil {
 			return "", err
 		}
@@ -882,6 +915,9 @@ func (rt *Runtime) runNamedAgent(ctx context.Context, name, prompt string) (stri
 		}
 		if err := rt.runResolvedAgent(ctx, child, ag, mdl, info.RunID); err != nil {
 			return child.LastAssistant(), err
+		}
+		if fill != nil && fill.Failure.Line == 0 {
+			fill.Recent, fill.Omitted = recentPairs(child.Messages, rt.repositoryContextBudget()/4)
 		}
 		return child.LastAssistant(), nil
 	}

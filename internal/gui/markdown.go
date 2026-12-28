@@ -9,6 +9,7 @@ import (
 )
 
 type markdownPart struct {
+	marks    []textMark
 	Kind     string
 	Text     string
 	Language string

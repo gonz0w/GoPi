@@ -60,6 +60,9 @@ func (rt *Runtime) Activate(ctx context.Context, specID, authID, baseURL, secret
 }
 
 func (rt *Runtime) SelectModel(ctx context.Context, modelID string) error {
+	if rt.Connect == nil {
+		return rt.setProfile(modelID)
+	}
 	c, secret, ok := rt.Connect.Store.Active()
 	if !ok {
 		return rt.setProfile(modelID)

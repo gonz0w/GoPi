@@ -797,12 +797,14 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 	a.busy = true
 	a.activeStartedAt = time.Now()
 	a.status = "running " + name
+	ticket := a.beginTurn()
 	rt := a.rt
 	sess := a.sess
 	a.worker(func(context.Context) {
 		if maxOperations <= 0 {
 			maxOperations = 8
 		}
+		lastRunID := ""
 		workflow := name
 		workflowInput := input
 		var st graph.State
@@ -830,7 +832,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 			resume := func(runID string) (graph.State, error) {
 				return rt.Resume(ctx, runID)
 			}
-			_, st, err = runWorkflowOperation(start, resume, resumeRunID, maxTurnRollovers)
+			lastRunID, st, err = runWorkflowOperation(start, resume, resumeRunID, maxTurnRollovers)
 			resumeRunID = ""
 			operations++
 			if err != nil || len(continuations) == 0 {
@@ -888,11 +890,14 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 			}
 		}
 		if err == nil {
-			rt.Events.Publish(event.New(event.WorkflowCompleted, "workflow/"+name, "", sess.ID, map[string]any{
-				"workflow": name, "operations": operations,
+			rt.Events.Publish(event.New(event.WorkflowCompleted, "workflow/"+name, lastRunID, sess.ID, map[string]any{
+				"workflow": name, "operations": operations, "has_result": note != "" && st["error"] == nil,
 			}))
 		}
+		stopped := ctx.Err() != nil
+		cancel()
 		a.post(func() {
+			stopped = stopped || a.cancelling
 			a.busy = false
 			a.cancelling = false
 			a.cancel = nil
@@ -920,6 +925,7 @@ func (a *App) startWorkflowSequence(name string, input graph.State, next string,
 					a.add("system", note)
 				}
 			}
+			a.finishTurn(ticket, err != nil || st["error"] != nil, stopped)
 		})
 	})
 }
@@ -1060,6 +1066,7 @@ func (a *App) dispatchPackCommand(cmd pack.Command, args string) {
 		if prompt == "" {
 			prompt = cmd.Description
 		}
+		a.inference.reset()
 		a.agent = cmd.Agent
 		a.submit(prompt)
 	case pack.KindWorkflow:
@@ -1167,29 +1174,14 @@ func (a *App) dispatchSub(cmd pack.Command, sub pack.SubCmd, rest string) {
 
 func (a *App) startSetup() {
 	if a.setup == nil || len(a.setup.Recipes) == 0 {
-		a.announceWarning("Setup recipes missing; keep packs/setup in git or run ./deploy.sh")
+		a.announceWarning("No setup recipes available")
 		return
 	}
 	ws := a.rt.Cfg.Runtime.Workspace
-	if !project.Initialized(ws) {
-		a.startInitConfirm()
-		return
-	}
-	a.setupItems = a.setup.Scan(ws)
+	a.setupItems = a.setup.Inventory(ws, a.rt.Intel)
 	items := make([]pickItem, 0, len(a.setupItems))
 	for i, it := range a.setupItems {
-		st := "miss"
-		if it.Have {
-			st = "ok"
-		}
-		desc := it.Why
-		if !it.Have && it.Command != "" {
-			desc = it.Manager + ": " + it.Command
-		}
-		if desc == "" {
-			desc = it.Stack
-		}
-		items = append(items, pickItem{ID: fmt.Sprintf("%d", i), Title: st + "  " + it.Bin, Desc: desc})
+		items = append(items, pickItem{ID: fmt.Sprint(i), Title: it.Stack + "  " + it.Bin + "  " + it.State, Desc: it.Description()})
 	}
 	if len(items) == 0 {
 		a.announceInfo("No stacks detected from project files, globs, or documentation")
@@ -1210,14 +1202,14 @@ func (a *App) setupPicked(id string) {
 		return
 	}
 	if it.Command == "" {
-		a.announceError("No install recipe for " + it.Bin + "; add install: to packs/setup/recipes")
+		a.announceError("Install unavailable for " + it.Bin + ". Check the tool status")
 		a.closeOverlay()
 		return
 	}
 	a.setupPend = it
 	a.openPick(pickSetupConfirm, "Install "+it.Bin+"?", []pickItem{
-		{ID: "yes", Title: "Yes, run this", Desc: it.Command},
-		{ID: "no", Title: "Cancel", Desc: "do not install"},
+		{ID: "no", Title: "Cancel", Desc: "Leave the system unchanged"},
+		{ID: "yes", Title: "Install and add missing language settings", Desc: it.Command + " then update .forge/codeintel.yaml"},
 	})
 }
 
@@ -1227,38 +1219,23 @@ func (a *App) setupConfirm(id string) {
 		a.startSetup()
 		return
 	}
-	cmd := a.setupPend.Command
-	intel := a.setupPend.Intel
+	chosen := a.setupPend
+	a.setupPend = setup.Item{}
 	ws := a.rt.Cfg.Runtime.Workspace
 	a.closeOverlay()
 	a.status = "installing"
-	a.announceInfo("Running " + cmd)
+	a.announceInfo("Installing " + chosen.Bin)
 	a.worker(func(parent context.Context) {
 		ctx, cancel := context.WithTimeout(parent, 5*time.Minute)
 		defer cancel()
-		out, err := setup.Install(ctx, a.rt.Host, ws, cmd)
-		if err == nil {
-			_ = setup.EnableIntel(ws, intel)
-		}
+		err := setup.Install(ctx, a.rt.Host, ws, chosen, true)
 		a.post(func() {
 			a.status = "ready"
 			if err != nil {
-				a.err = ""
 				a.announceError(err.Error())
-				body := err.Error()
-				if out != "" {
-					body += "\n\n" + out
-				}
-				a.showHelpTopic(help.Topic{ID: "setup-output", Title: "Setup failed", Body: body})
 				return
-			} else {
-				a.err = ""
-				a.announceSuccess("Installed")
-				if out != "" {
-					a.showHelpTopic(help.Topic{ID: "setup-output", Title: "Setup output", Body: out})
-					return
-				}
 			}
+			a.announceSuccess("Verified " + chosen.Bin + " on PATH")
 			a.startSetup()
 		})
 	})

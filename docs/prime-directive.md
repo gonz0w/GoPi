@@ -1,7 +1,7 @@
 # Prime Directive
 
 This guide covers the standalone preview. For Codevium work, use the
-[local pilot](guides/codevium.md). See the [command transition](codevium-console.md#prime-directive-transition)
+[operator guide](guides/codevium.md). See the [command transition](codevium-console.md#prime-directive-transition)
 for planned behavior.
 
 Prime Directive turns an interviewed project intent into bounded, verified work.
@@ -105,6 +105,51 @@ commands.
 The verifier has no product-write permission.
 Lifecycle tools also reject stale actions, wrong IDs, and attempts owned by
 another actor.
+
+## Role context
+
+The interviewer receives a repository summary from Go before its first model request.
+It shows language counts, likely test file counts and recognized Makefile targets.
+These facts cannot establish that a check passed.
+The interviewer has no file tools. A missing summary can indicate a policy or context limit.
+
+Each role advertises its configured skills by ID and short description.
+Only the primary body ships by default. Extra bodies require higher file recall, symbol recall and live workflow completion.
+
+At claim start, Forge uses the task and criteria to locate declarations.
+FTS5 and personalized PageRank select candidates. Indexed outlines and up to two call edges supply context.
+Each card cites a relative path and line range and includes the declaration signature and body.
+Only whole cards fit into the frozen context.
+The executor has no shell or navigation tools. The harness runs the named checks.
+
+Each fill makes one model request. The executor sends edits in one tool batch.
+A tool error blocks the attempt. The harness reruns checks after a successful repair batch.
+A failed check can trigger one repair. Go extracts a relative `file:line` from failed check output.
+The repair requires an indexed, readable declaration at that line.
+Missing locations and exhausted context budgets block the attempt.
+
+The repair reuses the original instructions, fitted source and task message.
+It appends up to four recent complete tool pairs within a quarter of the source budget.
+It counts omitted pairs and adds the failure location, its declaration and nearby definitions.
+Unchanged cards stay in the prefix. Raw check output stays out of the repair prompt.
+
+Before dispatch, the workflow database records a loop receipt for the owned attempt.
+Replaying an interrupted node cannot start another loop on that attempt.
+Inspect any partial edits before releasing an orphaned claim and claiming again.
+
+Successful settlement records selected file and symbol references as `snippet` evidence.
+Full writes can add references for new declarations.
+The graph binds each check report to the authorized `task_id` or `milestone_id`, even when it skips checks.
+If the target changes, rerun verification. A report for another target cannot support a pass.
+The verifier gets a check summary and current source for those references within the read policy.
+The summary includes status, check names, exit codes and evidence digests. It omits raw command output.
+A missing or ambiguous declaration can leave a gap. The verifier must block if the evidence is insufficient.
+Older attempts can lack snippet references.
+
+Planning and research roles receive IDs and criteria from the active directive.
+Their frozen cards omit source bodies. Their separate tool policies still apply.
+
+## Workflow projections
 
 Workflow status reads are projected by purpose.
 Every active workflow uses the same `work` projection.

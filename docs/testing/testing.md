@@ -1,6 +1,19 @@
 <!-- generated-by: gsd-doc-writer -->
 # Testing
 
+Use the [Gio comparison baseline](gio-baseline.md) before and after each UI phase.
+See the [paired Gio measurements](gio-comparison.md) for startup and frame timing across revisions.
+
+See the [local Go edit pilot](local-model-pilot.md) for checkpoint results, scoring limits and replay instructions.
+
+Use the [held-out Go baseline](holdout-baseline.md) to compare strategies on a fixed set of two-file tasks.
+
+The [client handoff experiment](client-handoff.md) compares checkpoint context, scoped selection and prior evidence.
+
+See [graph selection results](graph-comparison.md) for the paired declaration and decision strategies.
+
+The [local review experiment](local-review.md) compares all five strategies and records planned and actual role use.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
@@ -245,3 +258,20 @@ The `test` job has a 25-minute timeout. `security` has a 10-minute timeout. The
 workflow has no macOS runner or coverage step.
 The blocking configuration does not by itself prove a successful hosted scan.
 Release evidence must identify a successful run for the exact commit.
+
+## Codevium compiler repair
+
+Run `go test ./internal/codevium` for the captured Go event cases.
+The fixture uses the pinned Go 1.26.12 image with synthetic packages.
+One package fails to compile, one test fails and one package passes.
+The fixture omits timestamps and elapsed times.
+
+For a live check, start Docker and use the pinned image from `internal/codevium/agent.go`.
+
+```sh
+FORGE_TEST_CODEVIUM_DOCKER=1 go test -count=1 ./internal/codevium -run TestCompilerRepair
+```
+
+The test uses a model double and client double.
+The first answer refers to an undefined identifier.
+The next answer must pass on a fresh copy before the simulated publication.

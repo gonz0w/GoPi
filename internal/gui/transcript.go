@@ -15,6 +15,7 @@ import (
 )
 
 type block struct {
+	artifact    *artifactCard
 	ID          string
 	RunID       string
 	CallID      string
@@ -102,6 +103,9 @@ func (a *App) addLegacy(kind, text string) {
 }
 
 func (a *App) applyTranscriptEvent(ev event.Event) bool {
+	if strings.HasPrefix(ev.Type, "tool.") || strings.HasPrefix(ev.Type, "policy.") || ev.Type == event.ModelToolCall {
+		ev = event.Sanitize(ev)
+	}
 	data := eventData(ev.Data)
 	requestID := stringValue(data, "request_id")
 	switch ev.Type {
@@ -118,6 +122,9 @@ func (a *App) applyTranscriptEvent(ev event.Event) bool {
 	case event.WorkflowStarted:
 		a.addWorkflowCommand(stringValue(data, "command"))
 	case event.WorkflowCompleted:
+		if a.addPackOutput(ev, data) {
+			return true
+		}
 		a.completeWorkflow(data, ev.Timestamp)
 	case event.ModelToolCall:
 		callID := firstString(data, "call_id", "id")
@@ -137,6 +144,9 @@ func (a *App) applyTranscriptEvent(ev event.Event) bool {
 		toolName := firstString(data, "tool", "name")
 		section := a.upsertToolActivity(callID, toolName, stringValue(data, "node"), ev.RunID, ev.ParentRunID, ev.Timestamp)
 		section.Source = ev.Source
+		if actor := stringValue(data, "agent"); actor != "" {
+			section.Actor = actor
+		}
 		section.Raw = prettyEventData(ev.Data)
 		if output := stringValue(data, "output"); output != "" {
 			section.Text = strings.TrimSpace(output)
@@ -154,8 +164,8 @@ func (a *App) applyTranscriptEvent(ev event.Event) bool {
 		if ev.Type == event.ToolCompleted || ev.Type == event.ToolFailed || ev.Type == event.PolicyDenied {
 			section.Completed = true
 			section.CompletedAt = ev.Timestamp
-			if strings.HasPrefix(section.Title, "lifecycle.") {
-				a.projectLoaded = false
+			if strings.HasPrefix(toolName, "lifecycle.") {
+				a.invalidateProject()
 			}
 		}
 		appendActivityEvent(section, ev)
@@ -329,6 +339,15 @@ func (a *App) discardIncompleteModelBlocks() {
 	a.blocks = out
 }
 
+func (a *App) restoreBlocks(fresh []block) {
+	for _, b := range a.blocks {
+		if b.artifact != nil {
+			fresh = append(fresh, b)
+		}
+	}
+	a.blocks = fresh
+}
+
 func (a *App) reconcileTranscriptFromSession() {
 	if a.sess == nil {
 		return
@@ -346,13 +365,13 @@ func (a *App) reconcileTranscriptFromSession() {
 			}
 		}
 		if !matched {
-			a.blocks = fresh
+			a.restoreBlocks(fresh)
 			return
 		}
 	}
 	for _, section := range a.blocks {
 		if isBufferedModelBlock(section) {
-			a.blocks = fresh
+			a.restoreBlocks(fresh)
 			return
 		}
 	}
@@ -542,6 +561,7 @@ func (a *App) modelBlock(kind, runID, requestID string) *block {
 }
 
 func (a *App) appendBlock(section block) {
+	a.workCache = nil
 	if section.AppearedAt.IsZero() {
 		section.AppearedAt = time.Now()
 	}
@@ -560,7 +580,7 @@ func (a *App) removeBlock(id string) {
 
 func isConversationBlock(section block) bool {
 	switch section.Kind {
-	case "user", "assistant", "thinking", "error", "warning", "workflow":
+	case "user", "assistant", "thinking", "error", "warning", "workflow", "artifact":
 		return true
 	default:
 		return false

@@ -1,0 +1,185 @@
+package codevium
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"forge/internal/sandbox"
+)
+
+// Captured from the pinned image with timestamps and elapsed times removed.
+func fixture(t *testing.T, packages ...string) string {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/go-test.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	for line := range strings.SplitSeq(string(raw), "\n") {
+		for _, pkg := range packages {
+			if strings.Contains(line, "example.com/fixture/"+pkg) {
+				b.WriteString(line + "\n")
+				break
+			}
+		}
+	}
+	return b.String()
+}
+
+func TestGoEvents(t *testing.T) {
+	build := fixture(t, "broken")
+	test := fixture(t, "wrong")
+	pass := fixture(t, "ok")
+	for _, tc := range []struct{ input, location string }{
+		{build, "broken/x.go:2"}, {test, "x_test.go:4"}, {pass + build, "broken/x.go:2"},
+		{fixture(t, "wrong", "ok"), "x_test.go:4"},
+		{fixture(t, "ok", "broken", "wrong"), ""},
+		{strings.Replace(build, "build-fail", "build-output", 1), ""},
+		{strings.Replace(build, `"FailedBuild":"`, `"FailedBuild":"other`, 1), ""},
+		{strings.Replace(build, "broken/x.go", "../x.go", 1), ""},
+		{strings.Replace(test, "x_test.go:4", "x_test.go:4: x.go:5", 1), ""},
+		{strings.Replace(test, "x_test.go:4", "/private/x.go:4", 1), ""},
+		{strings.Replace(test, "x_test.go:4", "x.go:4: error\\nx.go:5", 1), ""},
+		{test + "{", ""}, {pass, ""}, {build[:strings.LastIndex(strings.TrimSpace(build), "\n")], ""},
+	} {
+		err := testResult(sandbox.ExecutionResult{ExitCode: 1, Stdout: tc.input})
+		var f failedTest
+		if err == nil || errors.As(err, &f) != (tc.location != "") || f.location != tc.location || strings.Contains(err.Error(), "private") {
+			t.Fatalf("expected %q got %#v", tc.location, err)
+		}
+	}
+	if err := testResult(sandbox.ExecutionResult{Stdout: pass}); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{pass + test, pass + "{", pass + build, pass[:strings.LastIndex(strings.TrimSpace(pass), "\n")]} {
+		if testResult(sandbox.ExecutionResult{Stdout: s}) == nil {
+			t.Fatal("inconsistent pass")
+		}
+	}
+}
+
+func TestLocationScope(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, "wrong"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string]string{"go.mod": "module example.com/fixture\n", "wrong/x_test.go": "line1\nline2\nline3\nline4\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := map[string]bool{"wrong/x_test.go": true}
+	err := testResult(sandbox.ExecutionResult{ExitCode: 1, Stdout: fixture(t, "wrong")})
+	var f failedTest
+	if !errors.As(err, &f) {
+		t.Fatal(err)
+	}
+	s := readyTask()
+	loc := func(strict bool) string { return f.allowedLocation(dir, files, s, "wrong/x.go", strict) }
+	if loc(false) != "" {
+		t.Fatal("beyond grant")
+	}
+	s.Task.Checkpoint.Grant.Paths = []string{"wrong"}
+	if loc(false) != "wrong/x_test.go:4" || loc(true) != "" {
+		t.Fatal("invalid package location")
+	}
+	f.location = "x_test.go:5"
+	if loc(false) != "" {
+		t.Fatal("line beyond file")
+	}
+}
+
+func TestCompilerRepair(t *testing.T) {
+	for _, mode := range []string{"pass", "cancel", "exhaust", "revoked"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			state, base := t.TempDir(), t.TempDir()
+			if err := os.Mkdir(filepath.Join(base, "broken"), 0755); err != nil {
+				t.Fatal(err)
+			}
+			put := func(name string, data any) {
+				b, _ := json.Marshal(data)
+				if err := os.WriteFile(filepath.Join(state, name), b, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for file, text := range map[string]string{"go.mod": "module example.com/fixture\n\ngo 1.26\n", "broken/x.go": "package p\nfunc Double(n int) int {return n}\n", "broken/x_test.go": "package p\nimport \"testing\"\nfunc TestDouble(t *testing.T){if Double(2)!=4{t.Fail()}}\n"} {
+				if err := os.WriteFile(filepath.Join(base, file), []byte(text), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			tree, err := snapshot(base, t.TempDir())
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := readyTask()
+			s.Task.Checkpoint.Grant.Paths = []string{"broken/x.go"}
+			put("status", s)
+			put("work.json", map[string]string{"tree": tree, "baseline": s.Baseline})
+			bin, _ := os.Executable()
+			m := &fixedModel{first: "return missing"}
+			checks := 0
+			w := worker{client: localClient{binary: bin, state: state, work: filepath.Join(state, "work.json"), agent: "agent-a"}, model: m, check: func(ctx context.Context, dir string) error {
+				checks++
+				marker := filepath.Join(dir, "injected")
+				if _, err := os.Stat(marker); !os.IsNotExist(err) {
+					t.Fatal("reused test copy")
+				}
+				if err := os.WriteFile(marker, nil, 0644); err != nil {
+					t.Fatal(err)
+				}
+				if mode == "cancel" {
+					cancel()
+				}
+				if mode == "revoked" {
+					s.Task.Cancelled = true
+					put("status", s)
+				}
+				if mode == "pass" && os.Getenv("FORGE_TEST_CODEVIUM_DOCKER") == "1" {
+					return checkGo(ctx, dir)
+				}
+				if mode == "pass" && checks == 2 {
+					return testResult(sandbox.ExecutionResult{Stdout: fixture(t, "ok")})
+				}
+				return testResult(sandbox.ExecutionResult{Stdout: fixture(t, "broken"), ExitCode: 1})
+			}}
+			ctx, metrics := startReport(ctx)
+			_, err = w.propose(ctx, assignment{baseline: base, file: "broken/x.go", name: "Double", intent: "double"})
+			metrics.finish(ctx, err)
+			if mode == "pass" {
+				if len(metrics.Attempts) != 2 || metrics.Attempts[0].Kind != "initial" || metrics.Attempts[1].Kind != "repair" {
+					t.Fatal("incorrect attempts")
+				}
+				for _, a := range metrics.Attempts {
+					if a.Stream != "complete" || a.SandboxUS == nil || a.ClientUS <= 0 || a.TotalUS < a.ClientUS+*a.SandboxUS {
+						t.Fatal("missing stage timing")
+					}
+				}
+			}
+			_, claimed := os.Stat(filepath.Join(state, "claimed"))
+			_, sent := os.Stat(filepath.Join(state, "sent"))
+			if err == nil || (claimed == nil) != (mode == "pass") || (sent == nil) != (mode == "pass") {
+				t.Fatalf("publication boundary %v", err)
+			}
+			want := 2
+			if mode == "cancel" || mode == "revoked" {
+				want = 1
+			}
+			if len(m.requests) != want || checks != want {
+				t.Fatalf("fills %d checks %d", len(m.requests), checks)
+			}
+			if want == 2 {
+				a, b := m.requests[0].Messages, m.requests[1].Messages
+				if len(b) != 4 || a[0].Content != b[0].Content || a[1].Content != b[1].Content || !strings.Contains(b[3].Content, "broken/x.go:") || strings.Contains(b[3].Content, "undefined") {
+					t.Fatal("unsafe repair prefix or location")
+				}
+			}
+		})
+	}
+}

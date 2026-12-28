@@ -27,6 +27,7 @@ import (
 )
 
 type ExitResult struct {
+	Workspace string
 	SessionID string
 	Err       error
 }
@@ -49,7 +50,7 @@ func Run(ctx context.Context, rt *runtime.Runtime, sess *session.Session, agentN
 		err := a.loop(w)
 		err = a.finalize(err)
 		if onExit != nil {
-			onExit(ExitResult{SessionID: a.SessionID(), Err: err})
+			onExit(ExitResult{Workspace: a.nextWorkspace, SessionID: a.SessionID(), Err: err})
 		}
 	}()
 	app.Main()
@@ -75,6 +76,7 @@ func (a *App) loop(w *app.Window) error {
 }
 
 func (a *App) Layout(gtx layout.Context) layout.Dimensions {
+	a.updatePanes(gtx)
 	a.handleKeys(gtx)
 	a.expireNotice(gtx.Now)
 	if !a.notice.ExpiresAt.IsZero() {
@@ -109,7 +111,18 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "W", Required: key.ModShortcut},
 		key.Filter{Name: "N", Required: key.ModShortcut},
 		key.Filter{Name: "K", Required: key.ModShortcut},
+		key.Filter{Name: "M", Required: key.ModShortcut | key.ModShift},
+		key.Filter{Name: "C", Required: key.ModShortcut | key.ModShift},
+		key.Filter{Name: "J", Required: key.ModShortcut},
+		key.Filter{Name: "B", Required: key.ModShortcut},
+		key.Filter{Name: "O", Required: key.ModShortcut},
+		key.Filter{Name: ",", Required: key.ModShortcut},
 		key.Filter{Name: "I", Required: key.ModShortcut},
+	}
+	if a.preview != nil && a.preview.review != nil {
+		for _, name := range []key.Name{key.NameUpArrow, key.NameDownArrow, key.NameLeftArrow, key.NameRightArrow} {
+			filters = append(filters, key.Filter{Name: name, Required: key.ModShortcut})
+		}
 	}
 	if a.busy {
 		filters = append(filters, key.Filter{Name: "C", Required: key.ModShortcut})
@@ -208,9 +221,17 @@ func (a *App) applyFocus(gtx layout.Context) {
 
 func (a *App) onKey(ke key.Event) {
 	mod := ke.Modifiers
+	if a.preview != nil && a.preview.review != nil && mod.Contain(key.ModShortcut) && a.reviewKey(ke.Name) {
+		return
+	}
 	switch {
 	case ke.Name == "Q" && mod.Contain(key.ModShortcut), ke.Name == "W" && mod.Contain(key.ModShortcut):
 		a.quit()
+		return
+	case ke.Name == "C" && mod.Contain(key.ModShortcut|key.ModShift):
+		if a.overlay == overlayNone {
+			a.startCopyPick(a.blocks)
+		}
 		return
 	case ke.Name == "C" && mod.Contain(key.ModShortcut):
 		if a.cancelRun() {
@@ -223,14 +244,50 @@ func (a *App) onKey(ke key.Event) {
 	case ke.Name == "N" && mod.Contain(key.ModShortcut):
 		a.command("/new")
 		return
+	case ke.Name == "M" && mod.Contain(key.ModShortcut|key.ModShift) && a.overlay == overlayNone:
+		a.cycleMode()
+		return
 	case ke.Name == "K" && mod.Contain(key.ModShortcut):
 		a.startCommandPick()
 		return
 	case ke.Name == "I" && mod.Contain(key.ModShortcut):
-		a.openInspector(inspectorActivity)
-		a.showInspectorOverlay()
+		if a.overlay == overlayNone || a.overlay == overlayInspector {
+			a.toggleInspector()
+		}
+		return
+	case ke.Name == "J" && mod.Contain(key.ModShortcut):
+		if a.overlay == overlayNone && !a.busy && !a.hasChat() {
+			a.startTaskPick()
+		}
+		return
+	case ke.Name == "B" && mod.Contain(key.ModShortcut):
+		if a.overlay == overlayNone || a.overlay == overlaySessions {
+			a.toggleSessions()
+		}
+		return
+	case ke.Name == "O" && mod.Contain(key.ModShortcut):
+		if a.overlay == overlayNone {
+			a.chooseProject()
+		}
+		return
+	case ke.Name == "," && mod.Contain(key.ModShortcut):
+		if a.overlay == overlayNone {
+			a.startSettings()
+		}
 		return
 	case ke.Name == key.NameEscape:
+		if a.evidence != nil && a.preview == nil && (a.overlay == overlayInspector || a.overlay == overlayNone) {
+			a.leaveEvidence()
+			return
+		}
+		if a.plan != nil && a.preview == nil && (a.overlay == overlayInspector || a.overlay == overlayNone) {
+			a.leavePlan()
+			return
+		}
+		if a.preview != nil && (a.overlay == overlayInspector || a.overlay == overlayNone) {
+			a.closePreview()
+			return
+		}
 		if a.overlay != overlayNone {
 			if a.overlay == overlayPick && a.pickKind == pickView && a.pview.picking {
 				a.restoreHostView()
@@ -255,6 +312,11 @@ func (a *App) onKey(ke key.Event) {
 		}
 		if len(a.slashSuggestions()) > 0 {
 			a.slashDismissed = true
+			return
+		}
+		if a.feedback != nil {
+			a.clearFeedback()
+			a.announceInfo("Review references removed")
 			return
 		}
 		if a.editor.Text() != "" {
@@ -316,6 +378,9 @@ func (a *App) onKey(ke key.Event) {
 }
 
 func (a *App) onPickRune(ke key.Event) {
+	if a.pickKind == pickSwitchProject {
+		return
+	}
 	switch ke.Name {
 	case key.NameEscape, key.NameReturn, key.NameEnter, key.NameUpArrow, key.NameDownArrow, key.NameDeleteBackward, key.NamePageUp, key.NamePageDown:
 		return
@@ -337,7 +402,11 @@ func (a *App) onPickRune(ke key.Event) {
 		return
 	}
 	if len(ke.Name) == 1 {
-		a.pickFilter += stringsToLowerKeep(string(ke.Name))
+		if a.pickKind == pickAttachment && ke.Modifiers.Contain(key.ModShift) {
+			a.pickFilter += string(ke.Name)
+		} else {
+			a.pickFilter += stringsToLowerKeep(string(ke.Name))
+		}
 		a.pickIdx = 0
 		a.pickList.Position.First = 0
 		a.pickList.Position.Offset = 0

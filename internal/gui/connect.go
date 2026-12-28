@@ -34,6 +34,7 @@ func (a *App) startConnect() {
 }
 
 func (a *App) startModelPick() {
+	a.flow = flow{}
 	if a.rt.Connect == nil {
 		names := a.rt.Models.Names()
 		items := make([]pickItem, 0, len(names))
@@ -177,12 +178,36 @@ func (a *App) picked(it pickItem) {
 		a.finishModel(it.ID)
 	case pickTheme:
 		a.applyTheme(it.ID)
+	case pickCopy:
+		a.closeOverlay()
+		a.copyTranscript(it.copyValue)
+	case pickStart:
+		a.closeOverlay()
+		a.startTaskAction(it.ID)
+	case pickSettings:
+		switch it.ID {
+		case "theme":
+			a.startThemePick()
+		case "layout":
+			a.startLayoutPick()
+		case "reset":
+			a.panels = panelPrefs{}
+			a.savePanels()
+			a.closeOverlay()
+		}
+	case pickSwitchProject:
+		a.closeOverlay()
+		if it.ID == "open" && !a.busy && a.editor.Text() == "" {
+			a.nextWorkspace = it.Desc
+			a.quit()
+		}
 	case pickLayout:
 		a.applyLayout(it.ID)
 	case pickAgent:
 		if _, err := a.rt.Agents.Get(it.ID); err != nil {
 			a.announceError(err.Error())
 		} else {
+			a.inference.reset()
 			a.agent = it.ID
 			a.sess.Agent = it.ID
 			a.announceSuccess("Agent: " + it.ID)
@@ -252,6 +277,7 @@ func (a *App) finishModel(modelID string) {
 		if err := a.rt.SelectModel(a.ctx, modelID); err != nil {
 			a.announceError(err.Error())
 		} else {
+			a.inference.reset()
 			a.sess.Model = modelID
 			a.announceSuccess("Model: " + modelID)
 		}
@@ -275,6 +301,7 @@ func (a *App) finishModel(modelID string) {
 				return
 			}
 			a.err = ""
+			a.inference.reset()
 			a.sess.Model = c.Model
 			a.announceSuccess("Connected · " + c.Model)
 		})

@@ -426,6 +426,9 @@ func TestChecksTaskUnionCallsRunChecks(t *testing.T) {
 	if !ok {
 		t.Fatalf("check_report missing: %s", result.Data)
 	}
+	if result.Checks == nil || result.Checks.Passed != 2 {
+		t.Fatal(result.Checks)
+	}
 	if report["all_pass"] != true || report["all_ran"] != true || report["skipped"] != false {
 		t.Fatalf("check_report=%v", report)
 	}
@@ -534,11 +537,14 @@ func TestChecksEmptyUnionSkipsRun(t *testing.T) {
 	if err != nil || result.IsError {
 		t.Fatalf("lifecycle.checks result=%+v err=%v", result, err)
 	}
+	if result.Checks == nil || result.Checks.Passed != 0 {
+		t.Fatal(result.Checks)
+	}
 	if len(env.runtime.calls) != 0 {
 		t.Fatalf("Run calls=%d, want 0", len(env.runtime.calls))
 	}
 	report := decodeCheckReport(t, result.Data)
-	if report["skipped"] != true || report["all_pass"] != false || report["all_ran"] != false {
+	if report["task_id"] != env.claimed.Task.ID || report["skipped"] != true || report["all_pass"] != false || report["all_ran"] != false {
 		t.Fatalf("check_report=%v", report)
 	}
 	items, ok := report["evidence"].([]any)
@@ -561,7 +567,7 @@ func TestChecksMilestoneForStageOnly(t *testing.T) {
 	evidence := []map[string]any{{"kind": "test", "content": "passed"}}
 	env.execute(t, env.verifierCtx, "lifecycle.verify", map[string]any{
 		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": evidence,
-		"check_report": map[string]any{"all_pass": true, "all_ran": true, "skipped": false},
+		"check_report": map[string]any{"task_id": env.claimed.Task.ID, "all_pass": true, "all_ran": true, "skipped": false},
 	}, nil)
 	raw, err := json.Marshal(map[string]any{"action": "milestone", "milestone_id": env.milestone.ID})
 	if err != nil {
@@ -576,6 +582,10 @@ func TestChecksMilestoneForStageOnly(t *testing.T) {
 	}
 	if got := env.runtime.calls[0].command; !slices.Equal(got, []string{"echo", "fmt"}) {
 		t.Fatalf("command=%v, want [echo fmt]", got)
+	}
+	report := decodeCheckReport(t, result.Data)
+	if report["milestone_id"] != env.milestone.ID || report["task_id"] != nil {
+		t.Fatal(report)
 	}
 	for _, call := range env.runtime.calls {
 		if slices.Equal(call.command, []string{"echo", "ok"}) {
@@ -686,11 +696,21 @@ func TestVerifyPassRefusesMissingCheckReport(t *testing.T) {
 	assertTaskStatus(t, env, planning.TaskImplemented)
 }
 
+func TestVerifyPassRefusesOtherTaskReport(t *testing.T) {
+	env := bootstrapVerifyTask(t, loadStageBothCatalog(t), nil)
+	result, err := executeVerify(t, env, map[string]any{
+		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": inspectEvidence(),
+		"check_report": map[string]any{"task_id": "other", "all_pass": true, "all_ran": true, "skipped": false},
+	})
+	assertRefusePass(t, result, err)
+	assertTaskStatus(t, env, planning.TaskImplemented)
+}
+
 func TestVerifyPassRefusesFailedReport(t *testing.T) {
 	env := bootstrapVerifyTask(t, loadStageBothCatalog(t), nil)
 	result, err := executeVerify(t, env, map[string]any{
 		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": inspectEvidence(),
-		"check_report": map[string]any{"all_pass": false, "all_ran": true, "skipped": false},
+		"check_report": map[string]any{"task_id": env.claimed.Task.ID, "all_pass": false, "all_ran": true, "skipped": false},
 	})
 	assertRefusePass(t, result, err)
 	assertTaskStatus(t, env, planning.TaskImplemented)
@@ -700,7 +720,7 @@ func TestVerifyPassRefusesUnrunReport(t *testing.T) {
 	env := bootstrapVerifyTask(t, loadStageBothCatalog(t), nil)
 	result, err := executeVerify(t, env, map[string]any{
 		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": inspectEvidence(),
-		"check_report": map[string]any{"all_pass": true, "all_ran": false, "skipped": false},
+		"check_report": map[string]any{"task_id": env.claimed.Task.ID, "all_pass": true, "all_ran": false, "skipped": false},
 	})
 	assertRefusePass(t, result, err)
 	assertTaskStatus(t, env, planning.TaskImplemented)
@@ -710,7 +730,7 @@ func TestVerifyPassRefusesSkippedReportWhenRequired(t *testing.T) {
 	env := bootstrapVerifyTask(t, loadStageBothCatalog(t), nil)
 	result, err := executeVerify(t, env, map[string]any{
 		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": inspectEvidence(),
-		"check_report": map[string]any{"all_pass": false, "all_ran": false, "skipped": true},
+		"check_report": map[string]any{"task_id": env.claimed.Task.ID, "all_pass": false, "all_ran": false, "skipped": true},
 	})
 	assertRefusePass(t, result, err)
 	assertTaskStatus(t, env, planning.TaskImplemented)
@@ -720,7 +740,7 @@ func TestVerifyPassAcceptsAllPassReport(t *testing.T) {
 	env := bootstrapVerifyTask(t, loadStageBothCatalog(t), nil)
 	result, err := executeVerify(t, env, map[string]any{
 		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": inspectEvidence(),
-		"check_report": map[string]any{"all_pass": true, "all_ran": true, "skipped": false},
+		"check_report": map[string]any{"task_id": env.claimed.Task.ID, "all_pass": true, "all_ran": true, "skipped": false},
 	})
 	if err != nil || result.IsError {
 		t.Fatalf("lifecycle.verify result=%+v err=%v", result, err)
@@ -763,7 +783,7 @@ func TestVerifyMilestoneRequiredIgnoresTaskChecks(t *testing.T) {
 	env := bootstrapVerifyTask(t, cat, []map[string]any{{"name": "unit", "command": []string{"echo", "ok"}}})
 	taskResult, err := executeVerify(t, env, map[string]any{
 		"action": "task", "task_id": env.claimed.Task.ID, "verdict": "pass", "evidence": inspectEvidence(),
-		"check_report": map[string]any{"all_pass": true, "all_ran": true, "skipped": false},
+		"check_report": map[string]any{"task_id": env.claimed.Task.ID, "all_pass": true, "all_ran": true, "skipped": false},
 	})
 	if err != nil || taskResult.IsError {
 		t.Fatalf("task verify result=%+v err=%v", taskResult, err)

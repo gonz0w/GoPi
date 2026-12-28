@@ -21,6 +21,7 @@ import (
 	"forge/internal/authz"
 	"forge/internal/buildinfo"
 	"forge/internal/cli"
+	"forge/internal/codeintel"
 	"forge/internal/codevium"
 	"forge/internal/config"
 	"forge/internal/event"
@@ -30,6 +31,7 @@ import (
 	"forge/internal/logging"
 	"forge/internal/runtime"
 	"forge/internal/session"
+	"forge/internal/setup"
 	"gopkg.in/yaml.v3"
 )
 
@@ -86,6 +88,23 @@ func run(args []string) int {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return ferr.ExitCode(err)
+	}
+	if len(rest) > 0 && rest[0] == "tools" {
+		if len(rest) != 1 {
+			fmt.Fprintln(os.Stderr, "usage: forge [--workspace DIR] tools")
+			return 2
+		}
+		ws := cfg.Runtime.Workspace
+		trusted := cfg.Security.TrustProjectCommands != nil && *cfg.Security.TrustProjectCommands
+		intel := codeintel.LoadTrusted(ws, trusted)
+		items := setup.Default(ws).Inventory(ws, intel)
+		if len(items) == 0 {
+			fmt.Fprintln(os.Stdout, "No stacks detected")
+		}
+		for _, it := range items {
+			fmt.Fprintln(os.Stdout, it)
+		}
+		return 0
 	}
 	levelOverride := ""
 	if *verbose {
@@ -498,6 +517,10 @@ func cmdInteractive(ctx context.Context, rt *runtime.Runtime, agentName, session
 		if code == 0 && result.SessionID != "" {
 			fmt.Fprintf(os.Stdout, "forge --session %s\n", result.SessionID)
 		}
+		if code == 0 && result.Restart() != nil {
+			fmt.Fprintln(os.Stderr, "Cannot reopen project")
+			code = 1
+		}
 		os.Exit(code)
 	})
 	return commandResult{} // app.Main is non-returning on desktop platforms.
@@ -604,7 +627,8 @@ func printHelp(w io.Writer) {
 
 Usage:
   forge                         interactive GUI
-  forge codevium <action>      inspect, propose or recover local work
+  forge tools                 inspect detected tools and install plans offline
+  forge codevium <action>      prepare, submit, lookup, verify, inspect, propose or recover
   forge prompt <text>           one-shot prompt
   forge agent <name>            start with an agent
   forge agent <name> --prompt   headless agent run

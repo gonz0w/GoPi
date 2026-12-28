@@ -24,6 +24,8 @@ type Reference struct {
 type parsedFile struct {
 	Symbols    []Symbol
 	References []Reference
+	Facts      []Fact
+	spans      []declarationSpan
 }
 
 type definition struct {
@@ -74,7 +76,13 @@ func parseTreeSitter(ctx context.Context, language, path string, source []byte) 
 	if err := parser.SetLanguage(grammar); err != nil {
 		return parsedFile{}, err
 	}
-	tree := parser.ParseCtx(ctx, source, nil)
+	// ParseCtx starts a cancellation goroutine that can outlive parser.Close.
+	tree := parser.ParseWithOptions(func(offset int, _ treesitter.Point) []byte {
+		if ctx.Err() != nil || offset >= len(source) {
+			return nil
+		}
+		return source[offset:min(offset+32*1024, len(source))]
+	}, nil, nil)
 	if tree == nil {
 		if err := ctx.Err(); err != nil {
 			return parsedFile{}, err
@@ -86,9 +94,9 @@ func parseTreeSitter(ctx context.Context, language, path string, source []byte) 
 	out := parsedFile{}
 	definitions := map[[2]uint]bool{}
 	seenSymbols := map[[2]uint]bool{}
-	var walk func(*treesitter.Node)
-	walk = func(node *treesitter.Node) {
-		if node == nil {
+	var walk func(*treesitter.Node, string, int)
+	walk = func(node *treesitter.Node, caller string, callerLine int) {
+		if node == nil || ctx.Err() != nil {
 			return
 		}
 		for _, def := range definitionsFor(language, node, source) {
@@ -105,6 +113,11 @@ func parseTreeSitter(ctx context.Context, language, path string, source []byte) 
 				continue
 			}
 			seenSymbols[key] = true
+			if def.kind == "func" || def.kind == "method" {
+				caller = name
+				callerLine = int(def.name.StartPosition().Row) + 1
+			}
+			out.spans = append(out.spans, spanOf(node))
 			out.Symbols = append(out.Symbols, Symbol{
 				Name: name, Kind: def.kind, File: path, Line: int(def.name.StartPosition().Row) + 1,
 			})
@@ -118,11 +131,15 @@ func parseTreeSitter(ctx context.Context, language, path string, source []byte) 
 				}
 			}
 		}
+		out.Facts = appendSyntax(out.Facts, language, node, source, caller, callerLine)
 		for i := uint(0); i < node.NamedChildCount(); i++ {
-			walk(node.NamedChild(i))
+			walk(node.NamedChild(i), caller, callerLine)
 		}
 	}
-	walk(tree.RootNode())
+	walk(tree.RootNode(), "", 0)
+	if err := ctx.Err(); err != nil {
+		return parsedFile{}, err
+	}
 	return out, nil
 }
 

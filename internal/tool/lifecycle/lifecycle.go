@@ -74,7 +74,7 @@ func (t loopTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Runt
 	if action.AttemptID != in.AttemptID {
 		return failed(ferr.Lifecycle("scope", "only the caller-owned attempt may be looped"))
 	}
-	claimed, err := service.ClaimNextTask(ctx, actor)
+	claimed, err := service.BeginLoop(ctx, actor, in.AttemptID)
 	if err != nil {
 		return failed(err)
 	}
@@ -84,11 +84,6 @@ func (t loopTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Runt
 	coord := t.loop
 	coord.Planning = service
 	coord.IdempotencyKey = in.IdempotencyKey
-	if coord.RunExecutor == nil {
-		coord.RunExecutor = func(context.Context, string, string) (string, error) {
-			return "", nil
-		}
-	}
 	result, err := coord.Run(ctx, *claimed, rt)
 	if err != nil {
 		return failed(err)
@@ -1009,11 +1004,24 @@ func (checksTool) Schema() tool.JSONSchema {
 	}, []string{"action"})
 }
 
-type checkReport struct {
-	AllPass  bool                `json:"all_pass"`
-	AllRan   bool                `json:"all_ran"`
-	Skipped  bool                `json:"skipped"`
-	Evidence []planning.Evidence `json:"evidence"`
+// CheckReport carries the authorized target through the verification graph.
+type CheckReport struct {
+	TaskID      string              `json:"task_id,omitempty"`
+	MilestoneID string              `json:"milestone_id,omitempty"`
+	AllPass     bool                `json:"all_pass"`
+	AllRan      bool                `json:"all_ran"`
+	Skipped     bool                `json:"skipped"`
+	Evidence    []planning.Evidence `json:"evidence"`
+}
+
+func (r CheckReport) Matches(a planning.NextAction) bool {
+	switch a.Kind {
+	case planning.ActionVerifyTask:
+		return r.TaskID != "" && r.TaskID == a.TaskID && r.MilestoneID == ""
+	case planning.ActionValidateMilestone:
+		return r.MilestoneID != "" && r.MilestoneID == a.MilestoneID && r.TaskID == ""
+	}
+	return false
 }
 
 func (t checksTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Runtime) (tool.Result, error) {
@@ -1034,6 +1042,7 @@ func (t checksTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Ru
 		return failed(err)
 	}
 	var checks []planning.PlannedCheck
+	out := CheckReport{Evidence: []planning.Evidence{}}
 	switch in.Action {
 	case "task":
 		action, err := authorizedAction(ctx, service, actor, planning.ActionVerifyTask)
@@ -1047,6 +1056,7 @@ func (t checksTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Ru
 		if err != nil {
 			return failed(err)
 		}
+		out.TaskID = action.TaskID
 		checks, err = specloop.Union(t.catalog.ForStage("verify"), task.Checks)
 		if err != nil {
 			return failed(err)
@@ -1059,33 +1069,22 @@ func (t checksTool) Execute(ctx context.Context, raw json.RawMessage, rt tool.Ru
 		if action.MilestoneID != in.MilestoneID {
 			return failed(ferr.Lifecycle("scope", "checks must target the active milestone"))
 		}
+		out.MilestoneID = action.MilestoneID
 		checks = t.catalog.ForStage("verify")
 	default:
 		return failed(ferr.Tool("args", "action must be task or milestone"))
 	}
-	if len(checks) == 0 {
-		return encoded(map[string]any{
-			"check_report": checkReport{
-				AllPass:  false,
-				AllRan:   false,
-				Skipped:  true,
-				Evidence: []planning.Evidence{},
-			},
-		})
+	var counts tool.CheckSummary
+	out.Skipped = len(checks) == 0
+	if !out.Skipped {
+		report := specloop.RunChecks(ctx, rt, checks)
+		counts = report.Counts
+		out.AllPass, out.AllRan = report.AllPass, report.AllRan
+		out.Evidence = append(out.Evidence, report.Evidence...)
 	}
-	report := specloop.RunChecks(ctx, rt, checks)
-	evidence := report.Evidence
-	if evidence == nil {
-		evidence = []planning.Evidence{}
-	}
-	return encoded(map[string]any{
-		"check_report": checkReport{
-			AllPass:  report.AllPass,
-			AllRan:   report.AllRan,
-			Skipped:  false,
-			Evidence: evidence,
-		},
-	})
+	result, err := encoded(map[string]any{"check_report": out})
+	result.Checks = &counts
+	return result, err
 }
 
 type verifyTool struct {
@@ -1105,6 +1104,7 @@ func (verifyTool) Schema() tool.JSONSchema {
 		"check_report": map[string]any{
 			"type": "object",
 			"properties": map[string]any{
+				"task_id": map[string]any{"type": "string"}, "milestone_id": map[string]any{"type": "string"},
 				"all_pass": map[string]any{"type": "boolean"},
 				"all_ran":  map[string]any{"type": "boolean"},
 				"skipped":  map[string]any{"type": "boolean"},
@@ -1126,7 +1126,7 @@ func (t verifyTool) Execute(ctx context.Context, raw json.RawMessage, _ tool.Run
 		IdempotencyKey string              `json:"idempotency_key"`
 		Verdict        planning.Verdict    `json:"verdict"`
 		Evidence       []planning.Evidence `json:"evidence"`
-		CheckReport    *checkReport        `json:"check_report"`
+		CheckReport    *CheckReport        `json:"check_report"`
 	}](raw)
 	if err != nil {
 		return failed(err)
@@ -1160,6 +1160,9 @@ func (t verifyTool) Execute(ctx context.Context, raw json.RawMessage, _ tool.Run
 		required, err := requiredVerifyChecks(ctx, service, t.catalog, in.Action, action)
 		if err != nil {
 			return failed(err)
+		}
+		if in.CheckReport != nil && !in.CheckReport.Matches(action) {
+			return failed(ferr.Lifecycle("checks", "verify-stage checks missing, unrun, or failed for this target"))
 		}
 		if len(required) > 0 && (in.CheckReport == nil || in.CheckReport.Skipped || !in.CheckReport.AllRan || !in.CheckReport.AllPass) {
 			return failed(ferr.Lifecycle("checks", "verify-stage checks missing, unrun, or failed"))

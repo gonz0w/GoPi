@@ -13,11 +13,24 @@ This is the concise authority for current Forge product scope and implementation
 
 Related guides distinguish current behavior, hardening contracts, and limitations in `docs/index.md`. Keep requirements and limitations explicit in code review and release notes.
 
+## Prime Directive context
+
+**Requirement/Current:** The interviewer receives a policy-filtered repository summary before inference without navigation tools.
+Prime Directive lists role skill IDs and descriptions. Additional bodies require strict gains in both recall metrics and live completion.
+The executor receives bounded, cited source cards for its claim.
+Each standalone claim permits one executor request and one repair request after a located check failure.
+The repair preserves the fitted prefix and adds recent tool pairs and changed or newly relevant source spans.
+A workflow receipt prevents a checkpoint replay from resetting this budget.
+The verifier receives a check summary and claimed snippets. It has no model tools.
+Research and planning packs carry IDs and criteria.
+For standalone Prime Directive, only the workflow database owns claims and evidence.
+See [role context](docs/prime-directive.md#role-context).
+
 ## Product purpose and users
 
 **Requirement:** Target the [dedicated Codevium console and worker](docs/codevium-console.md). Forge owns model execution, local tools and interaction. Codevium owns project work, independent acceptance and delivery.
 
-**Current:** The preview still supports standalone conversations and Prime Directive automation. The separate [local pilot](docs/guides/codevium.md) handles scoped Codevium assignments.
+**Current:** The preview still supports standalone conversations and Prime Directive automation. The [local adapter](docs/guides/codevium.md) handles scoped Codevium assignments.
 
 **Requirement:** The primary user is a developer working in a local repository who controls the user-level configuration and decides whether project-provided executable configuration is trusted. Forge is not a security boundary between mutually hostile users on the same host. (`internal/config/loader.go`, `docs/security/policy-model.md`)
 
@@ -39,10 +52,10 @@ Go `1.26.12` is the declared build language version. (`go.mod`)
 
 | Capability | Contract |
 | --- | --- |
-| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
+| Conversation | **Requirement/Current:** run a default or named agent in the GUI or through a one-shot headless prompt; persist sessions and allow session selection, rename, pin, search, and deletion. Empty conversations offer explicit setup, saved-task selection and editable prompt starters. The sidebar groups unpinned sessions by local date. (`cmd/forge/main.go`, `internal/runtime/runtime.go`, `docs/user-interface.md`) |
 | Agents and tools | **Requirement/Current:** configure named model, prompt, tools, policy, sandbox, limits, and skills; expose only registered and policy-covered tools. (`internal/config/config.go`, `internal/agent/runner.go`) |
 | Workflows | **Requirement/Current:** execute and resume YAML graphs containing agent, tool, router, join, parallel, and subgraph nodes. (`internal/graph/node.go`, `docs/workflows/specification.md`) |
-| Code intelligence | **Requirement/Current:** maintain a reconstructible tree-sitter/FTS5 repository index and provide bounded repository maps and code tools. (`docs/code-intelligence.md`, `internal/codeintel/`) |
+| Code intelligence | **Requirement/Current:** maintain a reconstructible tree-sitter/FTS5 repository index and provide bounded repository maps and code tools. Explicit `Catalog.Refresh` verifies contents even when metadata matches. Timed sweeps can skip clean metadata matches. Pack cites call and import sites. It drops ambiguous facts before inferred facts and extracted facts last. (`docs/code-intelligence.md`, `internal/codeintel/`) |
 | MCP | **Requirement/Current:** lazily discover and call configured HTTP or stdio MCP servers through two fixed Forge tools; do not inject every remote schema into model context. (`docs/mcp.md`, `internal/tool/mcp/`) |
 | Project delivery | **Requirement/Current:** coordinate interview, research, backlog, execution, evidence, and verification from transactional project state, with actor-bound authorization for product writes and verification. (`docs/prime-directive.md`, `internal/planning/`, `internal/runtime/runtime.go`) |
 | Customization | **Requirement/Current:** load declarative agents, policies, workflows, packs, providers, themes, layouts, status bars, hooks, setup recipes, and code-intelligence definitions while retaining safety algorithms in Go. (`docs/architecture.md`, `docs/reference/file-locations.md`) |
@@ -154,11 +167,39 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 
 **Conversation — Requirement/Current:** show user input, finalized assistant/reasoning output, meaningful workflow outcomes, and one inline failure notice. Operational model, tool, policy, sandbox, and graph phases belong in Activity, not the transcript. Child-agent draft output must not leak into the parent conversation; only finalized projected turns do. (`internal/gui/transcript.go`, `internal/gui/transcript_test.go`)
 
+**Inspector.** [Work, Activity and Project](docs/user-interface.md#inspector) share the native panel and drawer. Work defaults to the current session and labels project actions separately. Project reads workflow state from the planning service. Session switches and lifecycle updates invalidate prior snapshots. Tool start events include the agent name. Historical tool calls show argument size instead of raw arguments.
+
+**Request context — Current:** Activity groups each model request with its budget and retries. [Request context](docs/user-interface.md#request-context) explains source counts and how the GUI labels token totals.
+
+**Inference details — Current:** The header opens request metrics from budget, start and completion events. The GUI correlates session, run, request and model revision. It samples Forge heap use on demand. See [Inference details](docs/user-interface.md#inference-details).
+
+**Follow-up queue — Current:** During a chat or workflow, the GUI holds one editable plain message in memory. Only the owning completion callback can dispatch it. Failure, cancellation, approval waits or changed session or authorization pause delivery. Replayed events never dispatch a message. See [Queue a follow-up](docs/user-interface.md#queue-a-follow-up).
+
+**Explicit context — Current:** The composer offers bounded graph and task search, exact workspace paths and recent file artifacts. Submission rechecks selected revisions and permissions. Only a local model with a direct loopback transport can receive this data. Forge adds selections to a copy of the user message for that turn. See [Attach context](docs/user-interface.md#attach-context).
+
+**Composer modes — Current:** Execute uses the existing agent tool bridge. Ask and Plan send text prompts without an executor. Both reject pack and workspace slash commands before dispatch. Plan proposes steps in chat. The composer resolves the current agent profile and reuses connection and model commands. (`internal/gui/modes.go`, `internal/runtime/run.go`)
+
+**Roadmap review — Current:** Work shows the local roadmap version, phase states and task dependencies. Reviewers can confirm a proposal or revise one phase description. The planning service checks the active milestone and expected version in the write transaction. A revision creates a proposal. Approval never starts execution. (`internal/gui/plan.go`, `internal/planning/roadmap.go`)
+
 **Activity — Requirement/Current:** normalize operational events into one logical item using run, node, request, and call identities. Graph-node, policy, tool, and sandbox phases for one operation must correlate where identifiers permit. Persisted events hydrate historical activity, while persisted messages can restore missing tool output. (`internal/gui/inspector.go`, `internal/gui/commands.go`, `internal/gui/transcript_test.go`)
 
 **Details — Requirement/Current:** selecting Activity opens a drill-down that shows identity/status/timing once, meaningful output once, an event timeline, and remaining normalized structured data without duplicating output or metadata. It must offer Copy, Copy JSON, and Back to activity while restoring the previous list position. (`internal/gui/inspector.go`, `internal/gui/json_view.go`)
 
-**Presentation requirements/current behavior:** completed assistant content uses the Markdown renderer; long assistant/reasoning sections follow layout collapse thresholds; scrolling away disables follow mode until Jump to latest; transient status/notices stay outside Conversation. Compact widths omit sidebar and inspector panes. (`internal/gui/chrome.go`, `internal/gui/markdown.go`, `internal/layout/layout.go`, `docs/user-interface.md`)
+**Artifact presentation.** Packs can select [native artifact viewers and card actions](docs/packs/specification.md#artifact-cards). Go validates mappings and keeps ownership of dispatch, status and access checks.
+
+**Artifact cards.** New `artifact.recorded` events from `runtime/artifact` carry kind, status, reference, producer and a workspace digest. File events include the SHA-256 digest of committed bytes. New check events include runner counts and the first failure position when available. The runtime distinguishes failed, partial, skipped, missing, cancelled and verified results. Older receipts retain their recorded status. Decision details can include bounded rationale and evidence references. The inspector links outputs by run and direct child activity. Drafting an investigation has no execution or delivery effect. A `workflow.completed` event with `has_result` identifies a pack result by run ID. Conversation deduplicates by event ID and restores cards from session events. No additional lifecycle store or schema migration is required. See [Artifacts](docs/user-interface.md#artifacts) and [Artifact access](docs/security/policy-model.md#artifact-access).
+
+**Turn changes.** Each `change.recorded` event from `runtime/change` belongs to its session and run. Graph events also name the graph run and node. A committed file receipt identifies the bytes Forge wrote. [Git observations](docs/security/policy-model.md#turn-evidence) describe workspace state and confer no ownership. Resume keeps the original checkpoint owner.
+
+**Turn review.** [Review changes](docs/user-interface.md#review-changes-from-a-turn) groups recorded files by run. Forge joins writes only across matching digests and owners. It rechecks access and the current file before display and clipboard export. Review never changes the workspace or index.
+
+**Review feedback.** [Line feedback](docs/user-interface.md#request-a-revision) adds up to four checked line references to one editable comment. Forge rechecks read access and revision continuity before it submits the prompt. The attachment contains coordinates and digests only.
+
+**Confirmed restore.** [File restore](docs/user-interface.md#restore-a-reviewed-file) requires an owned, live file checkpoint. The inspector previews the scope before confirmation. Forge checks current access and file identity again before replacement. This operation does not rewind graph execution or modify the Git index.
+
+**Artifact previews.** The native inspector or drawer opens one authorized file on demand. It rechecks the digest and discards stale reads. [Preview limits](docs/user-interface.md#preview-a-file) apply before display. Conversation input, selection and scroll remain independent.
+
+**Presentation requirements/current behavior:** completed assistant content uses the Markdown renderer with a bounded per-session cache. Copy parts and the keyboard chooser copy code and file references as inert text. The final answer for a run within a turn links to its expanded Activity group. Long assistant/reasoning sections follow layout collapse thresholds; scrolling away disables follow mode until Jump to latest; transient status/notices stay outside Conversation. Below the compact breakpoint, Sessions and Inspector open as drawers. Sessions can dock from the compact breakpoint and Inspector from the wide breakpoint when their nodes exist. Settings manages theme, layout and panel reset. The GUI stores preferred widths in dp and dock visibility in `~/.forge/ui.yaml` under `ui.panels`. A confirmed folder switch restarts the GUI with a fresh session after clean shutdown. (`internal/gui/chrome.go`, `internal/gui/markdown.go`, `internal/layout/layout.go`, `docs/user-interface.md`)
 
 **Current limitations:** tables, images, and executable HTML are not rich-rendered; collapse state is not persisted; compact mode hides panes instead of opening drawers; desktop shortcuts are macOS-oriented. (`docs/user-interface.md`)
 
@@ -260,19 +301,89 @@ Produce and verify reject conflicting definitions for the same check name.
 Only identical command arguments and host lists can share a name.
 Trusted catalog layer selection precedes this rule.
 
+## Tool discovery and setup
+
+`forge [--workspace DIR] tools`, GUI `/tools` and `/setup` share an offline
+inventory. A detected stack matches project markers, file types or keywords.
+A tool can be missing from PATH, untrusted (including workspace binaries and
+unverifiable Go builds), incompatible with a required version, or available.
+Enabled identifies an available Go command selected for formatting or diagnostics.
+Installing gopls alone does not start a language server.
+
+Forge reads Go build metadata without executing the tools. Go and gofmt require
+Go 1.26.12 or newer. The embedded Go recipe pins gopls v0.21.1, staticcheck
+v0.8.1, gosec v2.29.0 and govulncheck v1.1.4. The last pin matches CI and
+release checks. Other versions require manual review. Bundled Go diagnostics
+disable module downloads and toolchain switching. Node checks use installed
+commands directly.
+
+Only missing pinned Go tools can offer an install. Setup ranks available
+managers by preference, platform and project markers, then by ID. A marker
+alone cannot select a manager. Installation requires a compatible Go binary
+under a supported system prefix and is unavailable with `GOPROXY=off`.
+Other stacks support discovery only.
+
+GUI `/setup` defaults to cancel. After approval Forge checks the plan again,
+runs the displayed arguments without a shell or elevation, then checks PATH
+and the approved version. It adds missing language entries to
+`.forge/codeintel.yaml` only after verification. Configuration failure is
+reported separately. Existing project command trust rules still apply.
+
 ## Codevium local adapter
 
-The [operator commands](docs/guides/codevium.md) run before workspace configuration or session startup.
+The [CLI commands](docs/guides/codevium.md) run before workspace configuration or session startup.
+The CLI `codevium prepare` command and native `/codevium` form share one checkout procedure.
+An explicit agent profile, project, server incarnation, work file and Git import commit select the baseline.
+Forge verifies the assignment before and after checkout. It hashes the files and modes against the immutable tree.
+Only a successful check returns a fresh workspace. The current session stays separate.
+Preparation creates no claim and sends no context to inference.
+
+The CLI `codevium submit` command and GUI `/codevium-submit` form share the same local worker.
+Each fresh assignment permits one to four existing functions in distinct Go files.
+Forge checks all targets before inference and tests the combined proposal on an isolated copy.
+The first target permits one local retry at its own path.
+An explicit repair ID selects a Codevium repair under the same project and agent profile.
+Forge checks the claim and resumes publication with the latest verified checkpoint receipt.
+The `codevium lookup` command verifies a publication receipt without a new submission.
+
+The single-function `propose` command uses the installed local state.
 Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
 A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
-An ambiguous result stays unresolved until the original publication receipt verifies.
+Forge claims once after checks. A missing or invalid claim reply stops publication and leaves ownership uncertain.
+An unresolved claim can identify its original request. Forge shows only a validated request ID from the recognized client diagnostic.
+An unknown receipt never permits an automatic retry.
+Only a matching, live claim reply permits publication through `--resume-claim`.
+Once publication starts, an ambiguous result stays unresolved until the original publication receipt verifies.
 A proposal never constitutes acceptance.
 
+The optional `--metrics` flag on `submit` and `propose` emits one [versioned report](docs/schemas/codevium-metrics-v1.schema.json) on stderr.
+Each local attempt reports elapsed times and token counts with their sources. Unavailable counters remain null.
+Metrics exclude model content, tool arguments, credentials and raw provider statistics.
+Proposal time excludes independent acceptance. No metrics write changes the publication result.
+
+The CLI `codevium verify` command and native `/codevium-verify` form require the installed local verifier.
+The client checks the signed acceptance, artifact, source and exact proposal set.
+Forge checks the project, revision, receipt and returned identities before showing the result.
+A failed check yields no acceptance record. This read needs no Forge lifecycle database.
+
 A local proposal requires at least one passing named Go test and complete output.
-A failed check with a source location permits one local repair.
-Forge follows up to two same-file call edges for helper context within 16 KiB.
+A failed build or named test permits one local repair only with a single unambiguous location.
+Before the isolated run Forge checks that every edited file parses and formats.
+A single fresh pinned `go test -json -count=1 -timeout=45s ./...` run supplies
+required evidence on a copy of the exact candidate. Cached output cannot pass.
+Optional [check metrics](docs/guides/codevium.md#interpret-go-checks) separate
+advisory observations from that gate. No test result carries over to another edit.
+Forge matches compiler output to the failed build and test output to the failed test and package.
+The path must exist in the candidate, fall within the grant and identify a valid line.
+Incomplete or conflicting results block repair and publication.
+By default Forge follows up to two same-file call edges within 16 KiB.
+For a single verified submit target, `--context-files` opts into
+[scoped Go context](docs/guides/codevium.md#select-cross-file-go-context).
+Only approved files in the grant may contribute. The worker cites baseline
+declarations and sends the sorted unique union of additional cited paths and
+explicit reads to the client. The 16 KiB limit includes citations.
 The original intent and snippet stay fixed. Only the previous answer and failure location follow.
 Additional declared reads must remain inside the current task grant.
 

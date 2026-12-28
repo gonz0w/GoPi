@@ -103,11 +103,22 @@ type ToolSpec struct {
 	Parameters  map[string]any
 }
 
+// TokenSource distinguishes missing observations from a reported zero.
+// It is stream metadata and is never serialized with stored usage.
+type TokenSource uint8
+
+const (
+	TokenUnknown TokenSource = iota
+	TokenUsage
+	TokenProviderStats
+)
+
 type Usage struct {
-	InputTokens       int            `json:"input_tokens"`
-	OutputTokens      int            `json:"output_tokens"`
-	CachedInputTokens int            `json:"cached_input_tokens,omitempty"`
-	ProviderStats     map[string]any `json:"provider_stats,omitempty"`
+	InputSource, OutputSource, CachedSource TokenSource    `json:"-"`
+	InputTokens                             int            `json:"input_tokens"`
+	OutputTokens                            int            `json:"output_tokens"`
+	CachedInputTokens                       int            `json:"cached_input_tokens,omitempty"`
+	ProviderStats                           map[string]any `json:"provider_stats,omitempty"`
 }
 
 func EstimateToolTokens(tools []ToolSpec) int {

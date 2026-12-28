@@ -6,16 +6,23 @@ the same authenticated contracts. This decision sets direction for new work.
 
 ## What works today
 
-The [local pilot](guides/codevium.md) inspects assigned work, proposes one
-Go function body and recovers a publication through the installed client.
-It needs an explicit assignment and baseline. It has no production guarantee.
+The [operator guide](guides/codevium.md) covers explicit local assignments.
+Use `forge codevium prepare` or the native `/codevium` form to verify a
+Git import and export a fresh workspace. Preparation makes no claim.
+
+Use `forge codevium submit` or `/codevium-submit` to propose changes to
+one to four existing Go function bodies in distinct files. The worker
+checks the combined edits in isolation. Use `forge codevium lookup` with
+the original publication receipt if the reply is lost. A proposal still
+needs independent acceptance. The older `inspect`, `propose` and `recover`
+commands use local deployment state and support a single edit per proposal.
 
 [Standalone Prime Directive](prime-directive.md) still uses
 `.forge/workflow.db`. Keep existing records intact. Never create a second
 claim or verdict for Codevium work. If the service disconnects, show stale
 data and reconcile before acting. Never fall back to standalone delivery.
 
-## What stays in Forge
+## Target responsibilities
 
 | User action | Forge responsibility | Codevium authority |
 |---|---|---|
@@ -48,11 +55,16 @@ work without local chat or workflow state. Unpublished edits need separate prese
 
 ## Delivery boundaries
 
-[Milestone 06](https://github.com/gonz0w/GoPi/milestone/12) uses explicit work
-and the existing [alpha client](https://github.com/gonz0w/codevium/issues/115).
-Two model-backed workers must handle conflicting proposals and a repair.
-Close the GUI during work. Compare the recovered composition and signed
-acceptance with the authenticated client after reconnect.
+[Milestone 06](https://github.com/gonz0w/GoPi/milestone/12) closed with
+explicit assignments through the [alpha client](https://github.com/gonz0w/codevium/issues/115).
+In the [reconnect trial](testing/codevium-reconnect.md), two workers
+proposed overlapping edits. A headless run continued after the GUI closed.
+Codevium accepted a repair and a fresh console reproduced the signed result.
+[An unresolved publication in a separate trial](https://github.com/gonz0w/GoPi/issues/87)
+still limits concurrent work. Stop on an unknown outcome.
+
+The [factory documentation update](https://github.com/gonz0w/codevium/issues/129)
+remains open. Track later work in the [Forge backlog](../BACKLOG.md).
 
 Broader discovery depends on [G01](https://github.com/gonz0w/codevium/issues/31).
 Keep the [factory roadmap](https://github.com/gonz0w/codevium/blob/main/docs/product/forge-replacement.md)

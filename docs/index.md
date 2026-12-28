@@ -52,6 +52,7 @@ validate YAML against them.
 ## Development and Release
 
 - [Package map](development/package-map.md)
+- [How Forge can prepare evidence for a local model](development/project-evidence.md) (proposal)
 - [Small-model development guide](development/small-model-guide.md)
 - [Private-preview release process](release/process.md)
 - [Production readiness review](release/PRODUCTION-REVIEW.md)

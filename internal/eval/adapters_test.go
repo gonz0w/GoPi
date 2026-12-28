@@ -31,13 +31,17 @@ func (a codeAdapter) Files(ctx context.Context) ([]knowledge.IndexedFile, error)
 	if a.catalog == nil {
 		return nil, nil
 	}
-	files, err := a.catalog.Files(ctx)
+	files, err := a.catalog.GraphFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]knowledge.IndexedFile, 0, len(files))
 	for _, f := range files {
-		out = append(out, knowledge.IndexedFile{Path: f.Path, Language: f.Language, Hash: f.Hash})
+		meta := knowledge.IndexedFile{Path: f.Path, Language: f.Language, Hash: f.Hash}
+		for _, x := range f.Facts {
+			meta.Facts = append(meta.Facts, knowledge.CodeFact(x))
+		}
+		out = append(out, meta)
 	}
 	return out, nil
 }
@@ -256,5 +260,81 @@ func TestPackedSkillRespectsBudget(t *testing.T) {
 	}
 	if reflect.DeepEqual(execSel.Files, execCase.RelevantFiles) {
 		t.Fatalf("packed+skill files copied labels: %v", execSel.Files)
+	}
+}
+
+func TestSnippetRecallAtCorpusBudgets(t *testing.T) {
+	tw := openTinyWorkspace(t)
+	corpus := loadBundledCorpus(t)
+	run := func(name string, r Retriever) Report {
+		t.Helper()
+		got, err := Evaluate(t.Context(), corpus, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("%s files %d/%d symbols %d/%d", name, got.FileRecall.Matched, got.FileRecall.Relevant, got.SymbolRecall.Matched, got.SymbolRecall.Relevant)
+		return got
+	}
+	baseline := run("graph", Packed(tw.catalog, tw.store))
+	run("snapshot", Dumped(tw.catalog))
+	run("names", PackedCards(tw.catalog))
+	cards := run("snippets", func(ctx context.Context, c Case) (Selection, error) {
+		var sel Selection
+		locator := codeintel.Locator{Catalog: tw.catalog, Graph: tw.store, Allow: func(string) bool { return true }}
+		got, err := locator.Locate(ctx, c.Task, c.TokenBudget)
+		if err != nil {
+			return sel, err
+		}
+		var lines []string
+		for _, card := range got {
+			lines = append(lines, card.Text())
+			sel.Files = appendUnique(sel.Files, card.Symbol.File)
+			sel.Symbols = append(sel.Symbols, Symbol{Path: card.Symbol.File, Name: card.Symbol.Name})
+		}
+		sel.Tokens = estimatedTextTokens(strings.Join(lines, "\n"))
+		t.Log(c.ID, sel.Tokens, sel.Symbols)
+		return sel, nil
+	})
+	if cards.FileRecall.Value < baseline.FileRecall.Value || cards.SymbolRecall.Value < baseline.SymbolRecall.Value || cards.SymbolRecall.Value != 1 {
+		t.Fatal("snippet recall gate failed")
+	}
+}
+
+func TestPackedSkillDoesNotSeeAnswers(t *testing.T) {
+	c := Case{ID: "hidden", TokenBudget: 20, RelevantFiles: []string{"b.go"}, RelevantSymbols: []Symbol{{Path: "b.go", Name: "B"}}}
+	_, err := PackedSkill(func(_ context.Context, in Case) (Selection, error) {
+		if len(in.RelevantFiles)+len(in.RelevantSymbols) > 0 || in.TokenBudget != 19 {
+			t.Fatalf("unblinded or unbudgeted: %+v", in)
+		}
+		return Selection{Tokens: 19}, nil
+	}, "body")(t.Context(), c)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTechnicalProseAtCorpusBudgets(t *testing.T) {
+	tw := openTinyWorkspace(t)
+	corpus := loadBundledCorpus(t)
+	registry, err := pack.Load(filepath.Join(repoRoot(t), "packs"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	skill, ok := registry.Skill("technical-prose")
+	if !ok {
+		t.Fatal("missing skill")
+	}
+	packed := Packed(tw.catalog, tw.store)
+	report, err := Evaluate(t.Context(), corpus, packed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("packed files %d/%d symbols %d/%d", report.FileRecall.Matched, report.FileRecall.Relevant, report.SymbolRecall.Matched, report.SymbolRecall.Relevant)
+	for _, c := range corpus.Cases {
+		_, err := PackedSkill(packed, skill.Prompt)(t.Context(), c)
+		if err != nil && !strings.Contains(err.Error(), "budget is") {
+			t.Fatal(err)
+		}
+		t.Logf("%s skill cost %d budget %d result %v", c.ID, estimatedTextTokens(skill.Prompt), c.TokenBudget, err)
 	}
 }

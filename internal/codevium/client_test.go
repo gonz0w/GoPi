@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"forge/internal/model"
 	"forge/internal/sandbox"
@@ -28,12 +29,51 @@ func TestMain(m *testing.M) {
 		}
 		return os.Args[i+1]
 	}
-	if arg("--agent") != "agent-a" {
+	if os.Args[2] == "verify-acceptance" {
+		if arg("--source") == "" || arg("--expect-members") == "" || arg("--receipt") == "" || arg("--revision") == "" || arg("--work") == filepath.Join(arg("--state"), "work") {
+			os.Exit(2)
+		}
+		data, err := os.ReadFile("verified")
+		if err != nil {
+			os.Exit(2)
+		}
+		os.Stdout.Write(data)
+		os.Exit(0)
+	}
+	if os.Args[2] == "checkout" {
+		fakeCheckout(arg)
+		os.Exit(0)
+	}
+	if slices.Contains(os.Args, "--repair") {
+		if arg("--repair") != readyTask().Task.ID || arg("--agent") != "agent-b" {
+			os.Exit(2)
+		}
+		if os.Args[2] != "task-status" {
+			fakeRepair(arg)
+			os.Exit(0)
+		}
+	} else if arg("--agent") != "agent-a" {
 		os.Exit(2)
+	}
+	// Record attempts before dispatch so even a rejected duplicate is visible.
+	modeData, _ := os.ReadFile("mode")
+	unknown := string(modeData) == "unknown publication"
+	if unknown && os.Args[2] != "task-status" {
+		op := os.Args[2]
+		if op == "recover-proposal" {
+			op += " " + arg("--receipt")
+		}
+		trace, err := os.OpenFile("sequence", os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+		if err != nil {
+			os.Exit(2)
+		}
+		if _, err := fmt.Fprintln(trace, op); err != nil || trace.Close() != nil {
+			os.Exit(2)
+		}
 	}
 	switch os.Args[2] {
 	case "task-status":
-		if arg("--as") != "agent-a" {
+		if arg("--as") != arg("--agent") {
 			os.Exit(2)
 		}
 		raw, err := os.ReadFile("status")
@@ -41,7 +81,49 @@ func TestMain(m *testing.M) {
 			os.Exit(2)
 		}
 		os.Stdout.Write(raw)
+	case "claim":
+		f, err := os.OpenFile("claimed", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+		if err != nil {
+			os.Exit(2)
+		}
+		f.Close()
+		mode, _ := os.ReadFile("mode")
+		s := readyTask()
+		receipt := strings.Repeat("e", 32)
+		epoch, version := 1, 2
+		lease := time.Now().Unix() + 30
+		switch string(mode) {
+		case "unknown claim":
+			fmt.Fprintln(os.Stderr, "claim: command outcome unresolved; query the original receipt "+receipt)
+			os.Exit(1)
+		case "malformed claim":
+			fmt.Fprintln(os.Stderr, "claim: command outcome unresolved; query the original receipt "+receipt+" private diagnostic")
+			os.Exit(1)
+		case "lost claim":
+			fmt.Fprint(os.Stderr, "private diagnostic")
+			os.Exit(1)
+		case "wrong claim":
+			s.Task.ID = strings.Repeat("c", 32)
+		case "claim baseline":
+			s.Baseline = strings.Repeat("c", 64)
+		case "claim epoch":
+			epoch++
+		case "claim version":
+			version++
+		case "expired claim":
+			lease = 1
+		case "invalid claim":
+			receipt = "bad"
+		case "changed after claim":
+			if os.WriteFile("work.json", []byte("{}"), 0600) != nil {
+				os.Exit(2)
+			}
+		}
+		json.NewEncoder(os.Stdout).Encode(map[string]any{"receipt": receipt, "task": s.Task.ID, "baseline": s.Baseline, "owner_epoch": epoch, "version": version, "lease_until_unix": lease})
 	case "propose":
+		if arg("--resume-claim") != strings.Repeat("e", 32) {
+			os.Exit(2)
+		}
 		pin := arg("--work")
 		info, err := os.Stat(pin)
 		if err != nil || info.Mode().Perm() != 0600 || pin == filepath.Join(arg("--state"), "work.json") {
@@ -53,16 +135,26 @@ func TestMain(m *testing.M) {
 		if os.WriteFile("sent", []byte("once"), 0600) != nil {
 			os.Exit(2)
 		}
+		if mode, _ := os.ReadFile("mode"); string(mode) == "missing receipt" {
+			os.Exit(1)
+		}
 		fmt.Fprint(os.Stderr, "private diagnostic publication receipt "+strings.Repeat("f", 32)+" requires recovery")
 		os.Exit(1)
 	case "recover-proposal":
+		if unknown {
+			fmt.Fprintln(os.Stderr, "unknown receipt")
+			os.Exit(1)
+		}
 		json.NewEncoder(os.Stdout).Encode(proposal{Receipt: arg("--receipt"), Revision: strings.Repeat("a", 64), Task: strings.Repeat("b", 32)})
 	default:
 		os.Exit(2)
 	}
 }
 
-type fixedModel struct{ requests []model.Request }
+type fixedModel struct {
+	requests []model.Request
+	first    string
+}
 
 func (fixedModel) ID() string { return "fixture" }
 func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.ModelEvent, error) {
@@ -71,14 +163,18 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 	}
 	m.requests = append(m.requests, r)
 	ch := make(chan model.ModelEvent, 2)
-	ch <- model.ModelEvent{Type: model.TextDelta, Text: "return n * 2"}
+	body := "return n * 2"
+	if len(m.requests) == 1 && m.first != "" {
+		body = m.first
+	}
+	ch <- model.ModelEvent{Type: model.TextDelta, Text: body}
 	ch <- model.ModelEvent{Type: model.CompletedEvent}
 	close(ch)
 	return ch, nil
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "unknown publication", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -108,6 +204,7 @@ func TestPublicationBoundary(t *testing.T) {
 			work := filepath.Join(state, "work.json")
 			raw, _ := json.Marshal(map[string]string{"baseline": s.Baseline, "tree": tree})
 			write(work, raw, 0600)
+			write(filepath.Join(state, "mode"), []byte(mode), 0600)
 			switch mode {
 			case "public work":
 				if err := os.Chmod(work, 0644); err != nil {
@@ -137,7 +234,7 @@ func TestPublicationBoundary(t *testing.T) {
 				}
 				write(filepath.Join(dir, "injected"), []byte("test side effect"), 0644)
 				if mode == "repair limit" || mode == "advice" {
-					return failedTest{"input_test.go:12"}
+					return failedTest{location: "x.go:2"}
 				}
 				if mode == "check failure" {
 					return errors.New("checks unavailable")
@@ -170,7 +267,9 @@ func TestPublicationBoundary(t *testing.T) {
 			if mode == "advice" {
 				w.advice = &advisor{policy: approval{Task: s.Task.ID, Topic: "integer-boundaries", Endpoint: "https://example.invalid/v1", Model: "fixture", MaxTokens: 120, Expires: s.Task.Checkpoint.Grant.Deadline}, remote: &fixedModel{}}
 			}
-			_, err = w.propose(t.Context(), a)
+			ctx, metrics := startReport(t.Context())
+			proposed, err := w.propose(ctx, a)
+			metrics.finish(ctx, err)
 			if mode == "advice" && (len(mdl.requests) != 3 || !w.advice.used || len(w.advice.remote.(*fixedModel).requests) != 1) {
 				t.Fatal("unexpected local or remote budget")
 			}
@@ -188,12 +287,33 @@ func TestPublicationBoundary(t *testing.T) {
 					t.Fatal("repair count", len(mdl.requests))
 				}
 				a, b := mdl.requests[0].Messages, mdl.requests[1].Messages
-				if len(b) != 4 || a[0].Content != b[0].Content || a[1].Content != b[1].Content || !strings.Contains(b[3].Content, "input_test.go:12") {
+				if len(b) != 4 || a[0].Content != b[0].Content || a[1].Content != b[1].Content || !strings.Contains(b[3].Content, "x.go:2") {
 					t.Fatal("prefix or witness mismatch")
 				}
 			}
 			_, statErr := os.Stat(filepath.Join(state, "sent"))
-			if mode != "lost reply" {
+			_, claimErr := os.Stat(filepath.Join(state, "claimed"))
+			if mode == "unknown claim" || mode == "malformed claim" {
+				if strings.Contains(err.Error(), strings.Repeat("e", 32)) != (mode == "unknown claim") {
+					t.Fatal("unexpected claim request disclosure")
+				}
+			}
+			if strings.Contains(mode, "claim") {
+				if claimErr != nil || !os.IsNotExist(statErr) || !strings.Contains(err.Error(), "publication not attempted") {
+					t.Fatal(err, claimErr, statErr)
+				}
+				return
+			}
+			if mode == "missing receipt" {
+				if statErr != nil || !errors.Is(err, unresolved) {
+					t.Fatal(err)
+				}
+				return
+			}
+			if mode != "lost reply" && mode != "unknown publication" {
+				if !os.IsNotExist(claimErr) {
+					t.Fatal("unexpected claim")
+				}
 				if !os.IsNotExist(statErr) {
 					t.Fatal("unexpected proposal")
 				}
@@ -204,6 +324,28 @@ func TestPublicationBoundary(t *testing.T) {
 				t.Fatal(err)
 			}
 			p, err := c.recover(t.Context(), receipt)
+			if mode == "unknown publication" {
+				if !errors.Is(err, unresolved) || p != (proposal{}) || proposed != (proposal{}) || metrics.Outcome != "unconfirmed" {
+					t.Fatal("ambiguous publication treated as confirmed")
+				}
+				sequence, readErr := os.ReadFile(filepath.Join(state, "sequence"))
+				if readErr != nil || string(sequence) != "claim\npropose\nrecover-proposal "+receipt+"\n" {
+					t.Fatal("expected one claim, one publication and only the original receipt lookup")
+				}
+				pair := [2]pairResult{{report: &report{Outcome: "proposal"}, proposal: proposal{Task: "a", Revision: "one"}}, {report: metrics, err: err}}
+				if completedPair(pair) == nil {
+					t.Fatal("unconfirmed pair counted")
+				}
+				pair[1].err = nil
+				if completedPair(pair) == nil {
+					t.Fatal("lost error allowed unconfirmed metrics")
+				}
+				pair[1] = pairResult{report: &report{Outcome: "proposal"}, proposal: proposal{Task: "b", Revision: "two"}}
+				if completedPair(pair) != nil {
+					t.Fatal("distinct proposals blocked before validation")
+				}
+				return
+			}
 			if err != nil || p.Receipt != receipt || p.Task != s.Task.ID {
 				t.Fatal("recovery failed", err)
 			}
@@ -221,7 +363,10 @@ func TestRequireExecutedTests(t *testing.T) {
 	if testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Package":"empty"}`}) == nil {
 		t.Fatal("no test passed")
 	}
-	if err := testResult(sandbox.ExecutionResult{Stdout: `{"Action":"pass","Test":"TestDouble"}`}); err != nil {
+	if err := testResult(sandbox.ExecutionResult{Stdout: `{"Action":"start","Package":"p"}
+{"Action":"run","Package":"p","Test":"TestDouble"}
+{"Action":"pass","Package":"p","Test":"TestDouble"}
+{"Action":"pass","Package":"p"}`}); err != nil {
 		t.Fatal(err)
 	}
 }

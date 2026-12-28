@@ -78,6 +78,14 @@ properties:
         type: string
       layout:
         type: string
+      panels:
+        type: object
+        description: The GUI reads panel preferences only from ~/.forge/ui.yaml.
+        properties:
+          hide_sessions: {type: boolean}
+          hide_inspector: {type: boolean}
+          session_width: {type: integer, minimum: 0, maximum: 4096}
+          inspector_width: {type: integer, minimum: 0, maximum: 4096}
     additionalProperties: true
   sessions:
     type: object

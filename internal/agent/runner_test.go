@@ -145,7 +145,7 @@ func TestRunCompactsAtSoftCeilingAndReportsCategories(t *testing.T) {
 		return []model.ModelEvent{{Type: model.TextDelta, Text: "ok"}, {Type: model.CompletedEvent}}
 	}}
 	if err := Run(context.Background(), Params{
-		Agent: Agent{Name: "worker", SystemPrompt: "instructions"}, Session: sess, Model: mdl, Tools: tools, Events: bus,
+		Agent: Agent{Name: "worker", SystemPrompt: "instructions", SkillBodies: 1, SkillMenu: 2}, Session: sess, Model: mdl, Tools: tools, Events: bus,
 		RepositoryContext: "repository", MaxTokens: maxTokens,
 	}); err != nil {
 		t.Fatal(err)
@@ -160,6 +160,16 @@ func TestRunCompactsAtSoftCeilingAndReportsCategories(t *testing.T) {
 	}
 	if data["compacted"] != true || data["target_budget"] != float64(target) || data["budget"] != float64(maxTokens) {
 		t.Fatalf("budget telemetry=%+v", data)
+	}
+	summary := data["context_summary"].(map[string]any)
+	sent := 0
+	for _, msg := range request.Messages {
+		if msg.Role != "system" {
+			sent++
+		}
+	}
+	if summary["messages"] != float64(sent) || summary["excluded"] != float64(3-sent) || summary["tools"] != float64(len(request.Tools)) || summary["skill_bodies"] != float64(1) || summary["skill_menu"] != float64(2) {
+		t.Fatal(summary)
 	}
 	beforeCategories, ok := data["before_categories"].(map[string]any)
 	if !ok {
@@ -733,6 +743,9 @@ func TestRunEmitsRequestTelemetry(t *testing.T) {
 			if completed["node"] != "work" || completed["provider"] != "openai" || completed["provider_model"] != "gpt-test" {
 				t.Fatalf("telemetry context=%+v", completed)
 			}
+			if completed["first_delta_us"] == nil || completed["output_observed"] != true {
+				t.Fatal(completed)
+			}
 			usage := completed["provider_usage"].(map[string]any)
 			if usage["input_tokens"] != float64(120) || usage["cached_input_tokens"] != float64(40) {
 				t.Fatalf("provider usage=%+v", usage)
@@ -820,5 +833,27 @@ func TestRunMarksTurnZeroRetryFailureSafeToResume(t *testing.T) {
 	var target *ferr.Error
 	if !errors.As(err, &target) || !target.Retryable || target.Meta["safe_to_resume"] != true {
 		t.Fatalf("error=%#v", err)
+	}
+}
+
+func TestSingleFill(t *testing.T) {
+	for _, name := range []string{"files.write", "denied"} {
+		sess := session.New("executor", "fake")
+		sess.Add(model.Message{Role: "user", Content: "edit"})
+		exec := &fakeExec{specs: []model.ToolSpec{{Name: "files.write"}}}
+		calls := 0
+		mdl := &model.Fake{Handler: func(model.Request) []model.ModelEvent {
+			calls++
+			return []model.ModelEvent{{Type: model.ToolCallEnd, ToolCall: &model.ToolCall{ID: "1", Name: name, Arguments: json.RawMessage(`{}`)}}, {Type: model.CompletedEvent}}
+		}}
+		err := Run(t.Context(), Params{Agent: Agent{Name: "executor"}, Session: sess, Tools: exec, Events: event.NewBus(), Model: mdl, SingleFill: true})
+		if calls != 1 || (err == nil) != (name == "files.write") || len(sess.Messages) != 3 {
+			t.Fatalf("%s: %d %v %+v", name, calls, err, sess.Messages)
+		}
+	}
+	retry := &retryOnceModel{}
+	err := Run(t.Context(), Params{Agent: Agent{Name: "executor"}, Session: session.New("executor", "retry"), Events: event.NewBus(), Model: retry, Attempts: 3, SingleFill: true})
+	if err == nil || retry.calls != 1 {
+		t.Fatal(err, retry.calls)
 	}
 }

@@ -1,46 +1,27 @@
 package setup
 
 import (
+	"cmp"
+	"io"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 )
-
-func (c *Catalog) Scan(workspace string) []Item {
-	text := gatherText(workspace)
-	var stacks []Recipe
-	for _, r := range c.Recipes {
-		if matchRecipe(workspace, text, r.Detect) {
-			stacks = append(stacks, r)
-		}
-	}
-	mgrs := c.liveManagers(workspace)
-	var out []Item
-	for _, r := range stacks {
-		for _, t := range r.Tools {
-			it := Item{Stack: r.ID, Bin: t.Bin, Why: t.Why, Intel: r.Intel}
-			if _, err := exec.LookPath(t.Bin); err == nil {
-				it.Have = true
-			}
-			it.Manager, it.Command = pickInstall(t.Install, mgrs)
-			out = append(out, it)
-		}
-	}
-	return out
-}
 
 func gatherText(ws string) string {
 	var b strings.Builder
 	for _, name := range []string{"README.md", "README", "docs", "AGENTS.md"} {
 		p := filepath.Join(ws, name)
-		if fi, err := os.Stat(p); err == nil && !fi.IsDir() {
-			raw, _ := os.ReadFile(p)
-			if len(raw) > 4000 {
-				raw = raw[:4000]
+		if fi, err := os.Lstat(p); err == nil && fi.Mode().IsRegular() {
+			f, err := os.Open(p)
+			if err != nil {
+				continue
 			}
+			raw, _ := io.ReadAll(io.LimitReader(f, 4000))
+			f.Close()
 			b.Write(raw)
 			b.WriteByte('\n')
 		}
@@ -50,6 +31,9 @@ func gatherText(ws string) string {
 
 func matchRecipe(ws, text string, d Detect) bool {
 	for _, f := range d.Files {
+		if !fs.ValidPath(f) {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(ws, f)); err == nil {
 			return true
 		}
@@ -88,7 +72,7 @@ func matchRecipe(ws, text string, d Detect) bool {
 	return false
 }
 
-func (c *Catalog) liveManagers(ws string) []string {
+func (c *Catalog) liveManagers(ws string, probe lookup) []string {
 	type scored struct {
 		id    string
 		score int
@@ -99,21 +83,7 @@ func (c *Catalog) liveManagers(ws string) []string {
 		if len(m.OS) > 0 && !contains(m.OS, goos) {
 			continue
 		}
-		ok := false
-		if m.Bin != "" {
-			if _, err := exec.LookPath(m.Bin); err == nil {
-				ok = true
-			}
-		}
-		for _, f := range m.Files {
-			if _, err := os.Stat(filepath.Join(ws, f)); err == nil {
-				ok = true
-			}
-		}
-		if !ok && m.Bin == "" && len(m.Files) == 0 {
-			ok = true
-		}
-		if !ok {
+		if m.Bin == "" || probe(ws, m.Bin).State != "available" {
 			continue
 		}
 		s := m.Prefer
@@ -127,13 +97,12 @@ func (c *Catalog) liveManagers(ws string) []string {
 		}
 		live = append(live, scored{m.ID, s})
 	}
-	for i := 0; i < len(live); i++ {
-		for j := i + 1; j < len(live); j++ {
-			if live[j].score > live[i].score {
-				live[i], live[j] = live[j], live[i]
-			}
+	slices.SortFunc(live, func(a, b scored) int {
+		if a.score != b.score {
+			return cmp.Compare(b.score, a.score)
 		}
-	}
+		return strings.Compare(a.id, b.id)
+	})
 	var ids []string
 	for _, s := range live {
 		ids = append(ids, s.id)
@@ -145,11 +114,6 @@ func pickInstall(install map[string]string, mgrs []string) (string, string) {
 	for _, id := range mgrs {
 		if cmd, ok := install[id]; ok && cmd != "" {
 			return id, cmd
-		}
-	}
-	for k, cmd := range install {
-		if cmd != "" {
-			return k, cmd
 		}
 	}
 	return "", ""

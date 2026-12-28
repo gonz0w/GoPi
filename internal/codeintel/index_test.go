@@ -294,3 +294,115 @@ func TestIndexedSearchAndContextRespectLimits(t *testing.T) {
 		t.Fatalf("context (%d tokens):\n%s", estimatedTextTokens(contextText), contextText)
 	}
 }
+
+func TestRefreshPreservedMetadata(t *testing.T) {
+	for _, mode := range []string{"in place", "atomic", "dirty at sweep"} {
+		t.Run(mode, func(t *testing.T) {
+			ctx := t.Context()
+			root := t.TempDir()
+			path := filepath.Join(root, "x.go")
+			write := func(path, name string) {
+				if err := os.WriteFile(path, []byte("package p\nfunc "+name+"(){}\n"), 0644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(path, "OldQuota")
+			c := Load(root)
+			options := IndexOptions{Path: filepath.Join(t.TempDir(), "index.db")}
+			if err := c.OpenIndex(ctx, options); err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			if err := c.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+			generation := c.Generation(ctx)
+			info, err := os.Stat(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			target := path
+			if mode == "atomic" {
+				target = path + ".tmp"
+			}
+			write(target, "NewQuota")
+			if err := os.Chtimes(target, info.ModTime(), info.ModTime()); err != nil {
+				t.Fatal(err)
+			}
+			if target != path {
+				if err := os.Rename(target, path); err != nil {
+					t.Fatal(err)
+				}
+			}
+			after, err := os.Stat(path)
+			if err != nil || after.Size() != info.Size() || !after.ModTime().Equal(info.ModTime()) {
+				t.Fatal("fixture did not preserve metadata")
+			}
+			if mode == "dirty at sweep" {
+				if err := c.MarkDirty(path); err != nil {
+					t.Fatal(err)
+				}
+				c.index.lastFullSweep = time.Time{}
+			} else if err := c.Refresh(ctx); err != nil {
+				t.Fatal(err)
+			}
+			fresh := c.Generation(ctx)
+			if fresh == "" || fresh == generation {
+				t.Fatal("generation did not change")
+			}
+			for _, reopen := range []bool{false, true} {
+				if reopen {
+					if err := c.Close(); err != nil {
+						t.Fatal(err)
+					}
+					if err := c.OpenIndex(ctx, options); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if c.Generation(ctx) != fresh || len(c.FindSymbol(root, "OldQuota")) != 0 || len(c.FindSymbol(root, "NewQuota")) != 1 {
+					t.Fatal("stale symbol or generation")
+				}
+				for term, want := range map[string]int{"OldQuota": 0, "NewQuota": 1} {
+					hits, err := c.Search(ctx, term, 5)
+					if err != nil || len(hits) != want {
+						t.Fatal(term, hits, err)
+					}
+				}
+				l := Locator{Catalog: c, Allow: func(path string) bool { return path == "x.go" }}
+				cards, err := l.Locate(ctx, "NewQuota", 200)
+				if err != nil || len(cards) != 1 || cards[0].Citation != "x.go:2-2" || cards[0].Symbol.Name != "NewQuota" {
+					t.Fatal(cards, err)
+				}
+			}
+		})
+	}
+}
+
+func TestExplicitRefreshSkipsIneligibleFiles(t *testing.T) {
+	root := t.TempDir()
+	outside := filepath.Join(t.TempDir(), "private.go")
+	for path, src := range map[string]string{
+		outside:                          "package p\nfunc Private(){}",
+		filepath.Join(root, "large.go"):  "package p\nfunc Large(){}" + strings.Repeat(" ", 100),
+		filepath.Join(root, "binary.go"): "package p\nfunc Binary(){}\x00",
+	} {
+		if err := os.WriteFile(path, []byte(src), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "alias.go")); err != nil {
+		t.Fatal(err)
+	}
+	c := Load(root)
+	if err := c.OpenIndex(t.Context(), IndexOptions{Path: filepath.Join(t.TempDir(), "i.db"), MaxFileBytes: 64}); err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if err := c.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	files, err := c.index.knownFiles(t.Context())
+	if err != nil || len(files) != 0 {
+		t.Fatal(files, err)
+	}
+}

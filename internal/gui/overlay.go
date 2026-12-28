@@ -4,6 +4,7 @@ import (
 	"image"
 	"strings"
 
+	uilayout "forge/internal/layout"
 	"gioui.org/font"
 	"gioui.org/layout"
 	"gioui.org/op"
@@ -16,7 +17,12 @@ import (
 
 func (a *App) layoutOverlay(gtx layout.Context) {
 	progress := a.motionProgress(gtx, a.overlayAt, true)
+	drawer := a.overlay == overlayInspector || a.overlay == overlaySessions
 	for a.scrimClick.Clicked(gtx) {
+		if drawer {
+			a.closeOverlay()
+			return
+		}
 	}
 	a.scrimClick.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min = gtx.Constraints.Max
@@ -25,10 +31,21 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 		paint.FillShape(gtx.Ops, a.pal.Scrim, clip.Rect{Max: gtx.Constraints.Max}.Op())
 		return layout.Dimensions{Size: gtx.Constraints.Max}
 	})
-	maxW := gtx.Dp(560)
-	if a.overlay == overlayInspector {
-		maxW = gtx.Dp(760)
+	if drawer {
+		side, width := layout.E, gtx.Dp(420)
+		if a.overlay == overlaySessions {
+			side, width = layout.W, gtx.Dp(320)
+		}
+		side.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints = layout.Exact(image.Pt(min(width, gtx.Constraints.Max.X), gtx.Constraints.Max.Y))
+			if a.overlay == overlaySessions {
+				return a.layoutSidebar(gtx, uilayout.Node{})
+			}
+			return a.layoutInspectorSurface(gtx)
+		})
+		return
 	}
+	maxW := gtx.Dp(560)
 	if maxW > gtx.Constraints.Max.X-gtx.Dp(48) {
 		maxW = gtx.Constraints.Max.X - gtx.Dp(48)
 	}
@@ -36,9 +53,7 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 		maxW = gtx.Constraints.Max.X
 	}
 	maxH := gtx.Constraints.Max.Y * 3 / 4
-	if a.overlay == overlayInspector {
-		maxH = gtx.Constraints.Max.Y - gtx.Dp(48)
-	}
+
 	offset := op.Offset(image.Pt(0, int(float32(gtx.Dp(7))*(1-progress)))).Push(gtx.Ops)
 	defer offset.Pop()
 	opacity := paint.PushOpacity(gtx.Ops, progress)
@@ -50,8 +65,6 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 		minH := gtx.Dp(280)
 		if a.overlay == overlayInput {
 			minH = gtx.Dp(0)
-		} else if a.overlay == overlayInspector {
-			minH = maxH
 		}
 		if minH > maxH {
 			minH = maxH
@@ -60,12 +73,13 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 		macro := op.Record(gtx.Ops)
 		dims := layout.Inset{Top: unit.Dp(16), Bottom: unit.Dp(14), Left: unit.Dp(18), Right: unit.Dp(18)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			switch a.overlay {
+			case overlayInference:
+				return a.layoutInference(gtx)
 			case overlayInput:
 				return a.layoutInputModal(gtx)
 			case overlayHelp, overlayDetail:
 				return a.layoutHelpModal(gtx)
-			case overlayInspector:
-				return a.layoutInspectorPanel(gtx)
+
 			default:
 				return a.layoutPickModal(gtx)
 			}
@@ -83,6 +97,9 @@ func (a *App) layoutOverlay(gtx layout.Context) {
 }
 
 func (a *App) layoutPickModal(gtx layout.Context) layout.Dimensions {
+	if a.pickKind == pickAttachment && a.pickFilter != a.attach.query {
+		a.searchAttachments()
+	}
 	items := a.filteredPicks()
 	if a.pickIdx >= len(items) {
 		a.pickIdx = len(items) - 1
@@ -98,6 +115,9 @@ func (a *App) layoutPickModal(gtx layout.Context) layout.Dimensions {
 		}
 	}
 	footer := "↑↓ move  ·  pgup/pgdn page  ·  enter  ·  esc  ·  type to filter"
+	if a.pickKind == pickSwitchProject {
+		footer = "↑↓ move  ·  enter to confirm  ·  esc to stay"
+	}
 	if a.pickKind == pickView {
 		if h := actionHelp(a.pview.spec); h != "" {
 			footer = h + "  ·  esc"
@@ -163,7 +183,11 @@ func (a *App) pickRow(gtx layout.Context, it pickItem, i int) layout.Dimensions 
 						return layout.Dimensions{}
 					}
 					return layout.Inset{Top: unit.Dp(2)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						return a.label(gtx, 12, sub, desc, font.Normal, 1)
+						lines := 1
+						if a.pickKind == pickSwitchProject {
+							lines = 0
+						}
+						return a.label(gtx, 12, sub, desc, font.Normal, lines)
 					})
 				}),
 			)
@@ -197,6 +221,8 @@ func (a *App) layoutInputModal(gtx layout.Context) layout.Dimensions {
 	}
 	title := "Connect"
 	switch a.inputKind {
+	case inputProjectPath:
+		title = "Open project"
 	case inputViewField:
 		title = a.pview.spec.Title
 		if title == "" {
@@ -260,6 +286,10 @@ func (a *App) activatePick() {
 		return
 	}
 	it := items[a.pickIdx]
+	if a.pickKind == pickAttachment {
+		a.pickAttachment(it)
+		return
+	}
 	if a.pickKind == pickCommand {
 		if spec, ok := a.findCommand(it.ID); ok {
 			a.closeOverlay()
@@ -293,6 +323,10 @@ func (a *App) submitInput() {
 	}
 	a.secretEd.SetText("")
 	switch a.inputKind {
+	case inputProjectPath:
+		a.confirmProject(val)
+	case inputWorkspace:
+		a.workspaceInput(val)
 	case inputBaseURL:
 		a.flow.baseURL = val
 		a.afterAuth()

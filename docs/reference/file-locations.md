@@ -9,7 +9,7 @@ described in [precedence](../configuration/precedence.md).
 | Path | Purpose |
 | --- | --- |
 | `~/.forge/config.yaml` | User Forge config |
-| `~/.forge/ui.yaml` | GUI-written theme/layout preferences |
+| `~/.forge/ui.yaml` | User theme, layout, panel visibility and preferred widths in dp |
 | `~/.forge/tui.yaml` | Legacy UI preference fallback |
 | `~/.forge/forge.db` | Default runtime store for sessions, messages, runs, events, and checkpoints |
 | `~/.forge/connections.yaml` | Provider connection metadata |
@@ -22,9 +22,8 @@ described in [precedence](../configuration/precedence.md).
 | `~/.forge/statusbar.yaml` | Statusbar overlay |
 | `~/.forge/hooks.yaml` | Hook list replacement |
 | `~/.forge/codeintel.yaml` | Language configuration overlay |
-| `<user-cache>/forge/codeintel/<workspace-hash>.db` | Default reconstructible source index; platform user-cache root |
-| `~/.forge/setup/managers.yaml` | Setup manager definitions |
-| `~/.forge/setup/recipes/*.{yaml,yml}` | Setup recipes |
+| `<user-cache>/forge/codeintel/<workspace-hash>.db` | Reconstructible source index with definitions, references and syntax facts. See [cache upgrades](../code-intelligence.md#source-evidence-in-the-project-graph). |
+| `~/.forge/setup/recipes/*.{yaml,yml}` | Additional discovery recipes only |
 
 ## Workspace Files
 
@@ -32,7 +31,7 @@ described in [precedence](../configuration/precedence.md).
 | --- | --- |
 | `.forge/project.yaml` | `/init` project marker and metadata |
 | `.forge/workflow.db` | Sole project lifecycle authority, including plans, claims, evidence, approvals, and milestone UAT |
-| `.forge/knowledge.db` | Derived project graph (nodes/triples). Deleting it is safe; rebuild from codeintel definitions plus `workflow.db`. Not a lifecycle authority. |
+| `.forge/knowledge.db` | Derived project graph (nodes/triples). Deleting it is safe; rebuild from codeintel definitions and cited facts plus `workflow.db`. Not a lifecycle authority. |
 | `.forge/config.yaml` | Project config overlay |
 | `agents/*.{yaml,yml}` | Visible agent sidecars |
 | `.forge/agents/*.{yaml,yml}` | Project agent sidecars |
@@ -51,15 +50,14 @@ described in [precedence](../configuration/precedence.md).
 | `.forge/statusbar.yaml` | Project statusbar overlay |
 | `.forge/hooks.yaml` | Project hook list replacement |
 | `.forge/codeintel.yaml` | Project language overlay |
-| `.forge/setup/managers.yaml` | Project setup managers |
-| `.forge/setup/recipes/*.{yaml,yml}` | Project setup recipes |
+| `.forge/setup/recipes/*.{yaml,yml}` | Additional discovery recipes only |
 | `packs/<id>/` | Stock pack source copied to the user pack directory |
 
 ## Pack Files
 
 Each installed pack may contain `pack.yaml`, `agents/`, `policies/`, `skills/`,
 `commands/`, `views/`, `workflows/`, `help/`, `statusbar.yaml`, and setup
-`managers.yaml`/`recipes/` content. Runtime pack loading is from
+content. Forge embeds setup managers and install recipes at build time. Runtime pack loading is from
 `~/.forge/packs`; workspace packs are source material for managed stock-pack
 replacement.
 

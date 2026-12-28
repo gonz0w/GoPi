@@ -29,9 +29,11 @@ func (c *Catalog) DiagnoseWithRunner(ctx context.Context, runner execution.Runne
 	if runner == nil {
 		return "", 1, fmt.Errorf("diagnose runner is not configured")
 	}
-	res, err := runner.Run(ctx, append([]string(nil), lang.Diagnose...), execution.Options{
-		WorkDir: c.workspace, MaxOutputBytes: subprocessMaxOutputBytes,
-	})
+	opts := execution.Options{WorkDir: c.workspace, MaxOutputBytes: subprocessMaxOutputBytes}
+	if lang.Diagnose[0] == "go" {
+		opts.Env = map[string]string{"GOPROXY": "off", "GONOPROXY": "none", "GOTOOLCHAIN": "local", "GOENV": "off", "GOFLAGS": ""}
+	}
+	res, err := runner.Run(ctx, append([]string(nil), lang.Diagnose...), opts)
 	code := res.ExitCode
 	if err != nil && code == 0 {
 		code = 1
