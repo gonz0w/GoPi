@@ -12,6 +12,7 @@ import (
 	"forge/internal/agent"
 	"forge/internal/authz"
 	"forge/internal/codeintel"
+	"forge/internal/event"
 	"forge/internal/graph"
 	"forge/internal/id"
 	"forge/internal/knowledge"
@@ -26,21 +27,22 @@ const repositoryContextPrefixVersion = 3
 const maxTokenCountCacheEntries = 256
 
 type frozenRepositoryContext struct {
-	Version          int      `json:"version"`
-	Text             string   `json:"text"`
-	IndexGeneration  string   `json:"index_generation,omitempty"`
-	Hash             string   `json:"hash"`
-	SelectedPaths    []string `json:"selected_paths,omitempty"`
-	EstimatedTokens  int      `json:"estimated_tokens"`
-	ExactTokens      *int     `json:"exact_tokens,omitempty"`
-	ModelProfile     string   `json:"model_profile,omitempty"`
-	PrefixVersion    int      `json:"prefix_version"`
-	TokenCountMode   string   `json:"token_count_mode"`
-	CountCalls       int      `json:"count_calls,omitempty"`
-	CountCacheHits   int      `json:"count_cache_hits,omitempty"`
-	ConfiguredBudget int      `json:"configured_budget"`
-	Empty            bool     `json:"empty"`
-	Trimmed          bool     `json:"trimmed"`
+	Sources          *event.RepositorySources `json:"sources,omitempty"`
+	Version          int                      `json:"version"`
+	Text             string                   `json:"text"`
+	IndexGeneration  string                   `json:"index_generation,omitempty"`
+	Hash             string                   `json:"hash"`
+	SelectedPaths    []string                 `json:"selected_paths,omitempty"`
+	EstimatedTokens  int                      `json:"estimated_tokens"`
+	ExactTokens      *int                     `json:"exact_tokens,omitempty"`
+	ModelProfile     string                   `json:"model_profile,omitempty"`
+	PrefixVersion    int                      `json:"prefix_version"`
+	TokenCountMode   string                   `json:"token_count_mode"`
+	CountCalls       int                      `json:"count_calls,omitempty"`
+	CountCacheHits   int                      `json:"count_cache_hits,omitempty"`
+	ConfiguredBudget int                      `json:"configured_budget"`
+	Empty            bool                     `json:"empty"`
+	Trimmed          bool                     `json:"trimmed"`
 }
 
 func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.Session, ag agent.Agent, mdl model.Model, prompt string) {
@@ -54,8 +56,9 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 	if rt.Intel != nil && ag.Name != "interviewer" {
 		generation = rt.Intel.Generation(ctx)
 	}
+	sources := &event.RepositorySources{}
 	var snippets []codeintel.Card
-	if roleText, cards, handled := rt.roleContext(ctx, ag, budget); handled {
+	if roleText, cards, handled := rt.roleContext(ctx, ag, budget, &trimmed); handled {
 		text, snippets = roleText, cards
 		empty = text == ""
 	} else if store, err := rt.knowledgeStore(ctx); err == nil {
@@ -71,6 +74,24 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 				Hops:   2,
 			})
 			if err == nil {
+				sources.Graph = true
+				sources.Seeds = len(packed.Seeds)
+				for _, seed := range packed.Seeds {
+					kind, _, ok := strings.Cut(seed, ":")
+					if !ok {
+						continue
+					}
+					switch kind {
+					case "symbol":
+						sources.SymbolSeeds++
+					case "file", "package":
+					default:
+						if knowledge.AllowedType(kind) {
+							sources.LifecycleSeeds++
+						}
+					}
+				}
+				sources.Relationships = len(packed.TripleIDs)
 				text = packed.Text
 				empty = packed.Empty
 				trimmed = packed.Trimmed
@@ -110,6 +131,7 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 			if !strings.Contains(metadata.Text, card.Text()) {
 				continue
 			}
+			sources.Symbols++
 			if !seen[card.Symbol.File] {
 				metadata.SelectedPaths = append(metadata.SelectedPaths, card.Symbol.File)
 				seen[card.Symbol.File] = true
@@ -120,6 +142,11 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 		}
 		metadata.Empty = metadata.Text == ""
 	}
+	sources.Trimmed = metadata.Trimmed
+	if !sources.Graph && ag.Name != "interviewer" && metadata.Text != "" {
+		sources.Lifecycle = max(0, strings.Count(metadata.Text, "\n")+1-sources.Symbols)
+	}
+	metadata.Sources = sources
 	child.Metadata[repositoryContextKey] = metadata.Text
 	if raw, err := json.Marshal(metadata); err == nil {
 		child.Metadata[repositoryContextMetadataKey] = string(raw)

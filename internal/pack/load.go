@@ -139,6 +139,11 @@ func (r *Registry) Requires() []Require {
 }
 
 func (r *Registry) ApplySkills(base string, names []string) string {
+	text, _ := r.ApplySkillsWithCount(base, names)
+	return text
+}
+
+func (r *Registry) ApplySkillsWithCount(base string, names []string) (string, int) {
 	var parts []string
 	if strings.TrimSpace(base) != "" {
 		parts = append(parts, base)
@@ -167,7 +172,7 @@ func (r *Registry) ApplySkills(base string, names []string) string {
 			add(s)
 		}
 	}
-	return strings.Join(parts, "\n\n")
+	return strings.Join(parts, "\n\n"), len(added)
 }
 
 func (r *Registry) ApplySkillTools(base []string, names []string) []string {

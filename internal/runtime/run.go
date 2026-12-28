@@ -183,7 +183,7 @@ func (rt *Runtime) runAgent(ctx context.Context, sess *session.Session, agentNam
 	if version, ok := ctx.Value(followupKey{}).(uint64); ok && rt.Models.Revision() != version {
 		return fmt.Errorf("model changed before follow-up")
 	}
-	if _, ok := ctx.Value(turnContextKey{}).(string); ok {
+	if _, ok := ctx.Value(turnContextKey{}).(turnSelection); ok {
 		mdl = localContextModel(mdl)
 		if mdl == nil {
 			return fmt.Errorf("attachments require a local model")
@@ -319,14 +319,18 @@ func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, 
 			ag.SystemPrompt += "\nAnswer the question in chat. Do not call tools or claim execution."
 		}
 	}
-	selected, _ := ctx.Value(turnContextKey{}).(string)
-	if selected != "" {
+	selected, _ := ctx.Value(turnContextKey{}).(turnSelection)
+	if m, ok := repositoryContextMetadata(sess); ok {
+		selected.summary.Repository = m.Sources
+	}
+	if selected.data != "" {
 		// Neither tools nor child runs inherit the user's selection.
 		ctx = context.WithValue(ctx, turnContextKey{}, struct{}{})
 	}
 	err = agent.Run(ctx, agent.Params{
 		ModelRevision:         rt.Models.Revision(),
-		TurnContext:           selected,
+		TurnContext:           selected.data,
+		Summary:               selected.summary,
 		SingleFill:            ag.Name == "executor" && specloop.ExecutionFill(ctx) != nil,
 		Agent:                 ag,
 		Session:               sess,

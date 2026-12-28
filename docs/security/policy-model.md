@@ -287,6 +287,10 @@ new content in place. Forge reports uncertainty and never retries
 automatically. The replacement preserves ordinary permission bits.
 It does not restore extended attributes or timestamps.
 
+## Request context
+
+The budget event carries source counts and flags. Activity groups them by session, run and request within the active conversation. The request view uses typed fields and discards unknown payload fields, prompts, file paths and retry error text. It adds no prompt archive and grants no access to source content.
+
 ## Queued chat
 
 A queued message carries no permissions. Forge binds it to the active run, session, mode, model registry revision and agent. After success, Forge resolves the agent and checks policy, context limits and project decisions again. Each tool still requires authorization at dispatch. Replacing a model under the same profile also changes the registry revision.

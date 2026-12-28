@@ -48,10 +48,12 @@ func (rt *Runtime) applySkills(ag *agent.Agent) {
 		if len(menu) == 0 {
 			return
 		}
+		ag.SkillMenu = len(menu)
 		ag.SystemPrompt += "\n\nRole skills\n" + strings.Join(menu, "\n")
 		if primary == "" {
 			return
 		}
+		ag.SkillBodies++
 		ag.SystemPrompt += "\n\n" + primary
 		for _, id := range ag.Skills {
 			if !seen[id] || id == role.Skills[0] {
@@ -60,12 +62,13 @@ func (rt *Runtime) applySkills(ag *agent.Agent) {
 			body := p.Skills[id].Prompt
 			key := rt.candidateKey(*ag, id, body)
 			if eval.SkillAttach(rt.skillEvidence[key]).Attach {
+				ag.SkillBodies++
 				ag.SystemPrompt += "\n\n" + body
 				break
 			}
 		}
 		return
 	}
-	ag.SystemPrompt = rt.Packs.ApplySkills(ag.SystemPrompt, ag.Skills)
+	ag.SystemPrompt, ag.SkillBodies = rt.Packs.ApplySkillsWithCount(ag.SystemPrompt, ag.Skills)
 	ag.Tools = rt.Packs.ApplySkillTools(ag.Tools, ag.Skills)
 }
