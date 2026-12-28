@@ -2,6 +2,7 @@
 # Testing
 
 Use the [Gio comparison baseline](gio-baseline.md) before and after each UI phase.
+See the [paired Gio measurements](gio-comparison.md) for startup and frame timing across revisions.
 
 See the [local Go edit pilot](local-model-pilot.md) for checkpoint results, scoring limits and replay instructions.
 
