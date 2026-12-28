@@ -177,6 +177,23 @@ func (a *App) picked(it pickItem) {
 		a.finishModel(it.ID)
 	case pickTheme:
 		a.applyTheme(it.ID)
+	case pickSettings:
+		switch it.ID {
+		case "theme":
+			a.startThemePick()
+		case "layout":
+			a.startLayoutPick()
+		case "reset":
+			a.panels = panelPrefs{}
+			a.savePanels()
+			a.closeOverlay()
+		}
+	case pickSwitchProject:
+		a.closeOverlay()
+		if it.ID == "open" && !a.busy && a.editor.Text() == "" {
+			a.nextWorkspace = it.Desc
+			a.quit()
+		}
 	case pickLayout:
 		a.applyLayout(it.ID)
 	case pickAgent:

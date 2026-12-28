@@ -18,6 +18,10 @@ Global options include `--config`, `--model`, `--agent`, `--workspace`,
 | `forge config effective` | Print recursively redacted pre-runtime YAML |
 | `forge version` or `forge --version` | Print version, commit, and build date |
 
+The app bundle accepts `forge-app --workspace /absolute/path` when the
+[project selector](../user-interface.md) restarts the GUI. This opens a new
+session and leaves the previous one in the session list.
+
 CLI logging flags override `log.level`. Configuration commands operate on the
 loaded config before runtime initialization and do not open SQLite. They include
 loader-provided built-ins but omit agents and policies contributed when the

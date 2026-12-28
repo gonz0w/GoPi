@@ -85,9 +85,27 @@ operation timeline, and remaining structured fields without repeating output or
 metadata. Complete JSON uses the active theme's code surface, monospace
 indentation, syntax colors, and a dedicated Copy JSON action.
 
-At widths below `responsive.compact_breakpoint`, sidebar and inspector panes
-are omitted so the conversation and composer retain usable space. Bundled
-themes use short opacity and offset transitions for newly opened overlays and
+The Codex layout uses drawers for Sessions and Inspector below 760 dp.
+At 760 dp Sessions docks beside the conversation. At 1180 dp Inspector can
+dock too. Other layouts use their own `responsive.compact_breakpoint` and
+`responsive.wide_breakpoint`. A panel without a layout node opens as a drawer.
+
+Use Sessions (Cmd-B) or Inspector (Cmd-I) to toggle a panel. Esc closes a
+drawer and returns focus to the composer. Use Ctrl on Linux. Drag a divider
+to change the panel width. Forge remembers dock visibility and preferred
+widths in `~/.forge/ui.yaml` under `ui.panels`. Narrower windows can limit
+the displayed width without changing the preference. Settings (Cmd-comma
+or `/settings`) offers Reset panels, Theme and Layout. The command palette
+also includes `/theme` and `/layout`.
+
+The header shows the workspace folder and the branch read at launch from
+a local `.git/HEAD` when available. Click the folder or press Cmd-O, enter
+an absolute directory and confirm to restart Forge there. Finish the current
+run and clear any draft first. Forge opens a new session with default launch
+options. The folder selector does not start `/project`. Click Connect to
+set up a provider or click the active model to change it.
+
+Bundled themes use short opacity and offset transitions for newly opened overlays and
 new transcript sections. `motion.mode: reduced` and `motion.mode: none` bypass
 those transitions.
 
@@ -99,5 +117,3 @@ See `themes/README.txt`, `layouts/README.txt`, and the schemas under
 - The desktop interface is optimized for macOS keyboard conventions.
 - Tables, images, and executable HTML are not rich-rendered.
 - Per-section collapse state is not persisted between launches.
-- Compact mode hides sidebar and inspector panes rather than presenting them as
-  temporary drawers.

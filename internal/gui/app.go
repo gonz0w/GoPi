@@ -40,6 +40,7 @@ const (
 	overlayHelp
 	overlayDetail
 	overlayInspector
+	overlaySessions
 )
 
 type pickKind int
@@ -61,6 +62,8 @@ const (
 	pickSessionAction
 	pickAgent
 	pickCommand
+	pickSettings
+	pickSwitchProject
 )
 
 type focusOwner int
@@ -83,6 +86,7 @@ const (
 	inputSessionRename
 	inputSessionDelete
 	inputWorkspace
+	inputProjectPath
 )
 
 type flow struct {
@@ -199,8 +203,13 @@ type App struct {
 	helpList             widget.List
 	sessList             widget.List
 	sessionEd            widget.Editor
-	layoutBtn            widget.Clickable
-	themeBtn             widget.Clickable
+	settingsBtn          widget.Clickable
+	projectBtn           widget.Clickable
+	sessionsBtn          widget.Clickable
+	panels               panelPrefs
+	mode                 paneMode
+	nextWorkspace        string
+	branch               string
 	modelBtn             widget.Clickable
 	newBtn               widget.Clickable
 	searchBtn            widget.Clickable
@@ -305,6 +314,8 @@ func newApp(parent context.Context, rt *runtime.Runtime, sess *session.Session, 
 	a.helpList.Axis = layout.Vertical
 	a.sessList.Axis = layout.Vertical
 	a.inspectorList.Axis = layout.Vertical
+	a.panels = loadPanels()
+	a.branch = readBranch(rt.Cfg.Runtime.Workspace)
 	a.ui = a.readUISnapshot()
 	a.hydrate()
 	a.subscribe()
@@ -567,6 +578,10 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	if a.overlay == overlaySessions {
+		a.sessionSearch = false
+		a.sessionEd.SetText("")
+	}
 	if a.overlay == overlayInput && a.inputKind == inputWorkspace {
 		a.secretEd = widget.Editor{SingleLine: true, Submit: true}
 	}
@@ -590,6 +605,9 @@ func (a *App) ensureClicks(dst *[]widget.Clickable, n int) {
 }
 
 func (a *App) filteredPicks() []pickItem {
+	if a.pickKind == pickSwitchProject {
+		return a.pickItems
+	}
 	if a.pickKind == pickCommand {
 		matches := rankCommands(a.commandCatalog(), a.pickFilter)
 		out := make([]pickItem, 0, len(matches))

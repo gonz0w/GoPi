@@ -37,73 +37,50 @@ func (a *App) layoutHeader(gtx layout.Context, n uilayout.Node) layout.Dimension
 		gtx.Constraints.Max.Y = h
 	}
 	a.fill(gtx, a.pal.Header)
-	st := a.rt.ConnectionStatus()
-	modelName := "no model"
-	modelCol := a.pal.Danger
-	if st.Model != "" {
-		modelName = st.Model
-		modelCol = a.pal.Accent
-	} else if a.sess != nil && a.sess.Model != "" && a.sess.Model != "default" {
-		modelName = a.sess.Model
-		modelCol = a.pal.Accent
-	}
-	if a.busy {
-		modelName = a.activityFrame() + "  " + a.status
-		modelCol = a.pal.Accent
-	}
-	if a.layoutBtn.Clicked(gtx) {
-		a.startLayoutPick()
-	}
-	if a.themeBtn.Clicked(gtx) {
-		a.startThemePick()
+	model := a.rt.ConnectionStatus().Model
+	connection, col := model, a.pal.Accent
+	if model == "" {
+		connection, col = "Connect", a.pal.Danger
 	}
 	if a.modelBtn.Clicked(gtx) {
-		a.command("/model")
-	}
-	if a.inspectBtn.Clicked(gtx) {
-		a.openInspector(inspectorActivity)
-		if a.compact(gtx) {
-			a.showInspectorOverlay()
+		if model == "" {
+			a.command("/connect")
+		} else {
+			a.command("/model")
 		}
 	}
-	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			return layout.Inset{Left: unit.Dp(16), Right: unit.Dp(14)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return layout.Flex{Axis: layout.Horizontal, Alignment: layout.Middle}.Layout(gtx,
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.label(gtx, 15, a.pal.Fg, "FORGE", font.Bold, 1)
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(12)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						if gtx.Constraints.Max.X < gtx.Dp(420) {
-							return layout.Dimensions{}
-						}
-						return a.label(gtx, 12, a.pal.Muted, "local agents · you stay in the loop", font.Normal, 1)
-					}),
-					layout.Flexed(1, layout.Spacer{}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.button(gtx, &a.inspectBtn, btnGhost, "Inspect", a.pal.Header, a.pal.Accent)
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.button(gtx, &a.layoutBtn, btnGhost, "Layout · "+a.lay.Title(), a.pal.Header, color.NRGBA{})
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						name := a.theme.Name
-						if name == "" {
-							name = a.theme.ID
-						}
-						return a.button(gtx, &a.themeBtn, btnGhost, "Theme · "+name, a.pal.Header, color.NRGBA{})
-					}),
-					layout.Rigid(layout.Spacer{Width: unit.Dp(10)}.Layout),
-					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-						return a.button(gtx, &a.modelBtn, btnGhost, modelName, a.pal.Header, modelCol)
-					}),
-				)
+	if a.settingsBtn.Clicked(gtx) {
+		a.startSettings()
+	}
+	if a.projectBtn.Clicked(gtx) {
+		a.chooseProject()
+	}
+	if a.sessionsBtn.Clicked(gtx) {
+		a.toggleSessions()
+	}
+	if a.inspectBtn.Clicked(gtx) {
+		a.toggleInspector()
+	}
+	project := filepath.Base(a.rt.Cfg.Runtime.Workspace)
+	if a.branch != "" {
+		project += " · " + a.branch
+	}
+	control := func(btn *widget.Clickable, name string, c color.NRGBA) layout.Widget {
+		return func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: 4, Right: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return a.button(gtx, btn, btnGhost, name, a.pal.Header, c) })
+		}
+	}
+	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Left: 14, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.W.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return a.label(gtx, 14, a.pal.Fg, "FORGE", font.Bold, 1) })
 			})
 		}),
-		layout.Rigid(a.hLine),
+		layout.Rigid(control(&a.sessionsBtn, "Sessions", a.pal.Fg)),
+		layout.Flexed(1, control(&a.projectBtn, project, a.pal.Fg)),
+		layout.Flexed(0.85, control(&a.modelBtn, connection, col)),
+		layout.Rigid(control(&a.inspectBtn, "Inspector", a.pal.Accent)),
+		layout.Rigid(control(&a.settingsBtn, "Settings", a.pal.Fg)),
 	)
 }
 
@@ -118,7 +95,11 @@ func (a *App) layoutSidebar(gtx layout.Context, n uilayout.Node) layout.Dimensio
 			a.requestFocus(focusSessionSearch)
 		} else {
 			a.sessionEd.SetText("")
-			a.requestFocus(focusComposer)
+			if a.overlay == overlaySessions {
+				a.requestFocus(focusOverlay)
+			} else {
+				a.requestFocus(focusComposer)
+			}
 		}
 	}
 	visible := a.visibleSessions()
@@ -362,10 +343,12 @@ func (a *App) layoutActivityRow(gtx layout.Context) layout.Dimensions {
 
 func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimensions {
 	progress := a.motionProgress(gtx, bl.AppearedAt, false)
-	offset := op.Offset(image.Pt(0, int(float32(gtx.Dp(4))*(1-progress)))).Push(gtx.Ops)
-	defer offset.Pop()
-	opacity := paint.PushOpacity(gtx.Ops, progress)
-	defer opacity.Pop()
+	if progress < 1 {
+		offset := op.Offset(image.Pt(0, int(float32(gtx.Dp(4))*(1-progress)))).Push(gtx.Ops)
+		defer offset.Pop()
+		opacity := paint.PushOpacity(gtx.Ops, progress)
+		defer opacity.Pop()
+	}
 	visual := a.visualFor(bl.Kind)
 	fg := visual.FG
 	bot := unit.Dp(a.lay.Conversation.MessageGap)
@@ -399,8 +382,10 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 						return layout.Dimensions{}
 					}
 					return layout.Inset{Top: unit.Dp(4)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-						contentOpacity := paint.PushOpacity(gtx.Ops, a.motionProgress(gtx, bl.ChangedAt, false))
-						defer contentOpacity.Pop()
+						if p := a.motionProgress(gtx, bl.ChangedAt, false); p < 1 {
+							contentOpacity := paint.PushOpacity(gtx.Ops, p)
+							defer contentOpacity.Pop()
+						}
 						if bl.Collapsed {
 							return a.plainTranscriptText(gtx, bl.ID+":preview", previewText(bl.Text, a.lay.Conversation.PreviewLines), fg, bl.Kind == "thinking")
 						}
@@ -595,10 +580,7 @@ func (a *App) layoutWelcome(gtx layout.Context) layout.Dimensions {
 		steps = append(steps, step{false, l.Slash, hint})
 	}
 	return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		gtx.Constraints.Max.X = gtx.Dp(520)
-		if gtx.Constraints.Max.X > gtx.Constraints.Min.X && gtx.Constraints.Min.X > 0 {
-			// keep
-		}
+		gtx.Constraints.Max.X = min(gtx.Constraints.Max.X, gtx.Dp(520))
 		macro := op.Record(gtx.Ops)
 		dims := layout.Inset{Top: unit.Dp(22), Bottom: unit.Dp(22), Left: unit.Dp(24), Right: unit.Dp(24)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			var children []layout.FlexChild
@@ -839,7 +821,7 @@ func (a *App) layoutStatusBar(gtx layout.Context, n uilayout.Node) layout.Dimens
 		gtx.Constraints.Max.Y = h
 	}
 	a.fill(gtx, a.pal.Status)
-	view := resolveStatusBar(a.bar, a.vars(), a.compact(gtx))
+	view := resolveStatusBar(a.bar, a.vars(), a.mode == narrow)
 	render := func(gtx layout.Context, items []statusText, fallback color.NRGBA) layout.Dimensions {
 		children := make([]layout.FlexChild, 0, len(items)*2)
 		for i, item := range items {

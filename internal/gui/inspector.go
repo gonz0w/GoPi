@@ -410,10 +410,8 @@ func (a *App) openInspector(tab inspectorTab) {
 	if tab == inspectorProject && !a.projectLoaded {
 		a.refreshProjectAsync()
 	}
-	if !layoutHasNode(a.lay.Root, "inspector") {
-		a.overlay = overlayInspector
-		a.overlayAt = time.Now()
-		a.requestFocus(focusOverlay)
+	if !a.docked("inspector") || a.panels.HideInspector {
+		a.showInspectorOverlay()
 	}
 }
 
@@ -456,9 +454,6 @@ func (a *App) layoutTurnActivityLink(gtx layout.Context, bl *block) layout.Dimen
 	click := a.blockControl(a.turnActivity, bl.ID)
 	if click.Clicked(gtx) {
 		a.openInspectorForRun(bl.RunID)
-		if a.compact(gtx) {
-			a.showInspectorOverlay()
-		}
 	}
 	parts := []string{fmt.Sprintf("%d steps", count)}
 	if tools > 0 {
@@ -471,7 +466,11 @@ func (a *App) layoutTurnActivityLink(gtx layout.Context, bl *block) layout.Dimen
 		parts = append(parts, status)
 	}
 	return layout.Inset{Top: unit.Dp(7)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		return a.button(gtx, click, btnGhost, strings.Join(parts, " · ")+"  >", a.pal.Bg, activityStatusColor(a, status))
+		return click.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+			return layout.Inset{Top: 6, Bottom: 6}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return a.label(gtx, 12, activityStatusColor(a, status), strings.Join(parts, " · ")+"  >", font.Medium, 1)
+			})
+		})
 	})
 }
 

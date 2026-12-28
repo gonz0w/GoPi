@@ -21,13 +21,22 @@ func main() {
 	os.Exit(run())
 }
 
-func run() int {
-	ws, _ := os.Getwd()
-	if home, err := os.UserHomeDir(); err == nil {
-		if docs := filepath.Join(home, "Documents"); dirExists(docs) && ws == "/" {
-			ws = docs
+func launchWorkspace(ws, home string, args []string) string {
+	if len(args) == 2 && args[0] == "--workspace" && filepath.IsAbs(args[1]) {
+		return args[1]
+	}
+	if home != "" && ws == "/" {
+		if docs := filepath.Join(home, "Documents"); dirExists(docs) {
+			return docs
 		}
 	}
+	return ws
+}
+
+func run() int {
+	cwd, _ := os.Getwd()
+	home, _ := os.UserHomeDir()
+	ws := launchWorkspace(cwd, home, os.Args[1:])
 	cfg, err := config.Load(config.LoadOptions{Workspace: ws})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -56,6 +65,10 @@ func run() int {
 	gui.Run(ctx, rt, sess, "default", func(result gui.ExitResult) {
 		stop()
 		code := finishApplication(result.Err, closeRuntime, closeLogging)
+		if code == 0 && result.Restart() != nil {
+			fmt.Fprintln(os.Stderr, "Cannot reopen project")
+			code = 1
+		}
 		os.Exit(code)
 	})
 	return finishApplication(nil, closeRuntime, closeLogging)
