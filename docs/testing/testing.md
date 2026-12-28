@@ -1,6 +1,8 @@
 <!-- generated-by: gsd-doc-writer -->
 # Testing
 
+Use the [Gio comparison baseline](gio-baseline.md) before and after each UI phase.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
