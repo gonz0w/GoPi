@@ -406,6 +406,7 @@ func prettyEventData(raw json.RawMessage) string {
 }
 
 func (a *App) openInspector(tab inspectorTab) {
+	a.releasePreview()
 	a.inspectorTab = tab
 	if tab == inspectorProject && !a.projectLoaded {
 		a.refreshProjectAsync()
@@ -514,6 +515,9 @@ func (a *App) layoutInspectorSurface(gtx layout.Context) layout.Dimensions {
 }
 
 func (a *App) layoutInspectorPanel(gtx layout.Context) layout.Dimensions {
+	if a.preview != nil {
+		return a.layoutPreview(gtx, a.preview)
+	}
 	for i := 0; i < 2; i++ {
 		if a.inspectorTabs[i].Clicked(gtx) {
 			a.inspectorTab = inspectorTab(i)

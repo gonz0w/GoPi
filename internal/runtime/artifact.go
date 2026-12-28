@@ -232,7 +232,7 @@ func (rt *Runtime) ReadArtifact(ctx context.Context, viewer string, a Artifact) 
 	if err != nil || !os.SameFile(info, opened) || !opened.Mode().IsRegular() {
 		return nil, denied
 	}
-	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	data, err := io.ReadAll(io.LimitReader(artifactReader{ctx, f}, limit+1))
 	if err != nil || ctx.Err() != nil {
 		return nil, denied
 	}
@@ -247,4 +247,17 @@ func (rt *Runtime) ReadArtifact(ctx context.Context, viewer string, a Artifact) 
 		return nil, "changed"
 	}
 	return data, "matches recorded digest"
+}
+
+// Check cancellation between chunks, including reads superseded by a new preview.
+type artifactReader struct {
+	ctx  context.Context
+	file *os.File
+}
+
+func (r artifactReader) Read(buf []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.file.Read(buf[:min(len(buf), 64<<10)])
 }

@@ -515,38 +515,42 @@ func (a *App) plainTranscriptText(gtx layout.Context, key, text string, fg color
 
 func (a *App) layoutMarkdown(gtx layout.Context, bl *block, bodyFG color.NRGBA) layout.Dimensions {
 	parts := a.markdown.parts(bl.Text)
-	codeIndex := 0
 	children := make([]layout.FlexChild, 0, len(parts))
-	for partIndex, part := range parts {
-		partIndex := partIndex
-		part := part
+	codeIndex := 0
+	for i, part := range parts {
+		idx := codeIndex
+		if part.Kind == "code" {
+			codeIndex++
+		}
 		children = append(children, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			if part.Kind == "code" {
-				idx := codeIndex
-				codeIndex++
-				return a.layoutCodeBlock(gtx, bl.ID, idx, part)
-			}
-			size, weight := unit.Sp(14), font.Normal
-			inset := layout.Inset{Bottom: unit.Dp(7)}
-			if part.Kind == "heading" {
-				size, weight = unit.Sp(18), font.Medium
-				if part.Level > 2 {
-					size = 16
-				}
-				inset.Top = unit.Dp(5)
-			}
-			return inset.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				label := material.Body1(a.th, part.Text)
-				label.Color, label.TextSize, label.Font.Weight = bodyFG, size, weight
-				if part.Kind == "quote" {
-					label.Color = a.pal.Secondary
-					label.Font.Style = font.Italic
-				}
-				return a.markedLabel(gtx, fmt.Sprintf("%s:markdown:%d", bl.ID, partIndex), label, part.marks)
-			})
+			return a.layoutMarkdownPart(gtx, bl.ID, i, idx, part, bodyFG)
 		}))
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, children...)
+}
+
+func (a *App) layoutMarkdownPart(gtx layout.Context, id string, partIndex, codeIndex int, part markdownPart, bodyFG color.NRGBA) layout.Dimensions {
+	if part.Kind == "code" {
+		return a.layoutCodeBlock(gtx, id, codeIndex, part)
+	}
+	size, weight := unit.Sp(14), font.Normal
+	inset := layout.Inset{Bottom: unit.Dp(7)}
+	if part.Kind == "heading" {
+		size, weight = unit.Sp(18), font.Medium
+		if part.Level > 2 {
+			size = 16
+		}
+		inset.Top = unit.Dp(5)
+	}
+	return inset.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		label := material.Body1(a.th, part.Text)
+		label.Color, label.TextSize, label.Font.Weight = bodyFG, size, weight
+		if part.Kind == "quote" {
+			label.Color = a.pal.Secondary
+			label.Font.Style = font.Italic
+		}
+		return a.markedLabel(gtx, fmt.Sprintf("%s:markdown:%d", id, partIndex), label, part.marks)
+	})
 }
 
 func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, part markdownPart) layout.Dimensions {

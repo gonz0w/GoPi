@@ -56,6 +56,7 @@ func (a *App) docked(kind string) bool {
 
 func (a *App) updatePanes(gtx layout.Context) {
 	a.mode = a.paneMode(gtx)
+	a.syncPreview()
 	if a.overlay == overlayInspector && a.docked("inspector") && !a.panels.HideInspector ||
 		a.overlay == overlaySessions && a.docked("sidebar") && !a.panels.HideSessions {
 		a.closeOverlay()
@@ -88,6 +89,10 @@ func (a *App) toggleSessions() {
 }
 
 func (a *App) toggleInspector() {
+	if a.preview != nil {
+		a.closePreview()
+		return
+	}
 	if a.overlay == overlayInspector {
 		a.closeOverlay()
 		return

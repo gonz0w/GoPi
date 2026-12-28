@@ -464,6 +464,7 @@ func (a *App) runInit() {
 }
 
 func (a *App) hydrate() {
+	a.releasePreview()
 	a.cards = nil
 	a.checks = nil
 	a.markdown = markdownCache{}

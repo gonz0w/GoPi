@@ -264,6 +264,10 @@ func (a *App) onKey(ke key.Event) {
 		}
 		return
 	case ke.Name == key.NameEscape:
+		if a.preview != nil && (a.overlay == overlayInspector || a.overlay == overlayNone) {
+			a.closePreview()
+			return
+		}
 		if a.overlay != overlayNone {
 			if a.overlay == overlayPick && a.pickKind == pickView && a.pview.picking {
 				a.restoreHostView()

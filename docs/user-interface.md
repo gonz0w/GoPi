@@ -75,7 +75,7 @@ They remain static in reduced or disabled motion modes.
 ## Artifacts
 
 New runs can add output cards to Conversation. Each card names the source
-turn, kind and recorded status. Activity opens the run. Copy ref copies a
+turn, kind and recorded status. Activity opens the run. Copy copies a
 relative file path, planning ID or run ID. A pack result links to the run
 that returned it. Older sessions without receipts keep their original view.
 
@@ -94,6 +94,23 @@ bytes. Inaccessible includes policy denial, symlinks and nonregular files.
 Forge reports a different workspace or an oversized file separately.
 The read limit is the smaller of `tools.files.max_read_bytes` and 4 MiB.
 The card stores no file snapshot. Recheck after external edits.
+
+### Preview a file
+
+Click Open on a file card. Forge checks access and the digest again.
+The inspector shows the file as read at open. Drag its divider to resize.
+On compact layouts, the preview opens in a drawer. Close or Esc returns
+focus to the composer. Recheck refreshes an open preview.
+
+Forge renders Markdown and JSON with native views. Source and YAML use
+syntax colors. Unknown UTF-8 formats appear as plain text. Binary data,
+malformed images and changed files show an explanation. No preview runs
+scripts or loads remote content.
+
+Text previews show at most 32 KiB of input and 400 rows or Markdown parts.
+PNG and JPEG files must fit within 4096 pixels per side and four million
+pixels total. The file read limit still applies. Forge keeps one preview
+and drops it when you switch sessions or close it.
 
 ## Sessions
 

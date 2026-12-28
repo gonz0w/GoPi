@@ -14,6 +14,7 @@ import (
 )
 
 type artifactCard struct {
+	openBtn                        widget.Clickable
 	receipt                        runtime.Artifact
 	id, turn, title, state         string
 	copyBtn, activityBtn, checkBtn widget.Clickable
@@ -92,7 +93,8 @@ func (a *App) nextCheck() {
 		_, state := rt.ReadArtifact(ctx, viewer, receipt)
 		a.post(func() {
 			a.checking = false
-			if a.cards[card.id] == card {
+			// A later explicit Open owns its own access result.
+			if a.cards[card.id] == card && card.state == "checking" {
 				card.state = state
 			}
 			a.nextCheck()
@@ -102,6 +104,9 @@ func (a *App) nextCheck() {
 
 func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensions {
 	r := c.receipt
+	if c.openBtn.Clicked(gtx) {
+		a.openPreview(c)
+	}
 	if c.copyBtn.Clicked(gtx) {
 		a.copyText(r.Reference)
 	}
@@ -109,7 +114,11 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 		a.openInspectorForRun(c.turn)
 	}
 	if c.checkBtn.Clicked(gtx) {
-		a.checkCard(c)
+		if a.preview != nil && a.preview.card == c {
+			a.openPreview(c)
+		} else {
+			a.checkCard(c)
+		}
 	}
 	status := r.Status
 	col := a.statusColor(status)
@@ -144,7 +153,13 @@ func (a *App) layoutArtifact(gtx layout.Context, c *artifactCard) layout.Dimensi
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							return a.button(gtx, &c.copyBtn, btnGhost, "Copy ref", a.pal.Card, a.pal.Fg)
+							if r.Kind != "file" {
+								return layout.Dimensions{}
+							}
+							return a.button(gtx, &c.openBtn, btnSoft, "Open", a.pal.Card, a.pal.Accent)
+						}),
+						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							return a.button(gtx, &c.copyBtn, btnGhost, "Copy", a.pal.Card, a.pal.Fg)
 						}),
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 							return a.button(gtx, &c.activityBtn, btnGhost, "Activity", a.pal.Card, a.pal.Accent)

@@ -214,3 +214,9 @@ Only structured Go tool results supply receipt metadata. A positive
 task verdict does not establish a successful check run. The session store
 contains historical references and statuses. The planning database retains
 authority over the current state.
+
+Preview requests repeat the file checks. The viewer decodes local PNG
+and JPEG data only after it checks dimensions. It treats unknown text
+as inert and never resolves Markdown links. The preview has no model
+or provider path. Closing the preview releases its content and selection
+state. See [preview limits](../user-interface.md#preview-a-file).
