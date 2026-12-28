@@ -422,6 +422,8 @@ func (a *App) showInspectorOverlay() {
 }
 
 func (a *App) openInspectorForRun(runID string) {
+	delete(a.collapsedRuns, runID)
+	a.inspectorPick = ""
 	a.inspectorRun = runID
 	a.inspectorTab = inspectorActivity
 	rows := a.activityRows()
@@ -455,9 +457,16 @@ func (a *App) layoutTurnActivityLink(gtx layout.Context, bl *block) layout.Dimen
 	if click.Clicked(gtx) {
 		a.openInspectorForRun(bl.RunID)
 	}
-	parts := []string{fmt.Sprintf("%d steps", count)}
+	parts := []string{fmt.Sprintf("Activity · %d steps", count)}
+	if count == 1 {
+		parts[0] = "Activity · 1 step"
+	}
 	if tools > 0 {
-		parts = append(parts, fmt.Sprintf("%d tools", tools))
+		if tools == 1 {
+			parts = append(parts, "1 tool")
+		} else {
+			parts = append(parts, fmt.Sprintf("%d tools", tools))
+		}
 	}
 	if duration > 0 {
 		parts = append(parts, duration.Round(time.Millisecond).String())

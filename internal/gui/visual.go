@@ -82,3 +82,21 @@ func (a *App) statusColor(status string) color.NRGBA {
 		return a.pal.Muted
 	}
 }
+
+func (a *App) transcriptVisual(kind string) contentVisual {
+	v := a.visualFor(kind)
+	switch kind {
+	case "assistant", "thinking":
+		v.BG = color.NRGBA{}
+		v.Border = color.NRGBA{}
+		v.FG = a.pal.Fg
+		if kind == "thinking" {
+			v.FG = a.pal.Secondary
+		}
+	case "user":
+		v.FG = a.pal.Fg
+		v.BG = mix(a.pal.Bg, v.Accent, 0.09)
+		v.Border = color.NRGBA{}
+	}
+	return v
+}

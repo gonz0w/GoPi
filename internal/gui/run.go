@@ -111,6 +111,7 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "W", Required: key.ModShortcut},
 		key.Filter{Name: "N", Required: key.ModShortcut},
 		key.Filter{Name: "K", Required: key.ModShortcut},
+		key.Filter{Name: "C", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "J", Required: key.ModShortcut},
 		key.Filter{Name: "B", Required: key.ModShortcut},
 		key.Filter{Name: "O", Required: key.ModShortcut},
@@ -217,6 +218,11 @@ func (a *App) onKey(ke key.Event) {
 	switch {
 	case ke.Name == "Q" && mod.Contain(key.ModShortcut), ke.Name == "W" && mod.Contain(key.ModShortcut):
 		a.quit()
+		return
+	case ke.Name == "C" && mod.Contain(key.ModShortcut|key.ModShift):
+		if a.overlay == overlayNone {
+			a.startCopyPick(a.blocks)
+		}
 		return
 	case ke.Name == "C" && mod.Contain(key.ModShortcut):
 		if a.cancelRun() {

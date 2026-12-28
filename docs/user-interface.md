@@ -43,6 +43,23 @@ paragraphs, lists, block quotes, links, inline code text, and fenced code
 blocks. Unsupported Markdown degrades to readable text. Code blocks and
 transcript sections expose copy controls.
 
+Use the Activity link on the last completed answer in a turn to expand
+the run in the inspector. It shows step and tool counts, status and elapsed
+time when available. Failures and denials remain visible in Conversation.
+
+Choose Copy parts on an expanded answer to copy a code block or a recognized
+file reference. Cmd-Shift-C (Ctrl-Shift-C on Linux) opens a searchable list
+of up to 64 copy choices from the last 32 transcript blocks. Select with
+the arrow keys and Enter. Esc returns to the composer. Copy code preserves
+indentation. References such as `internal/gui/app.go:42` are plain text.
+Forge does not open files or check whether the referenced paths exist.
+
+The renderer colors common keywords, strings and comments in code blocks.
+It recognizes up to 96 tokens or file references per part of up to 8 KiB.
+Larger parts keep normal text selection. Parsed Markdown stays in memory
+for up to 32 messages of at most 64 KiB each. Longer messages still render
+and support whole-message and code copy buttons.
+
 Assistant and reasoning sections stay expanded below their configured line
 thresholds and can collapse automatically when complete. Bundled layouts use
 35 lines for each section type and auto-collapse longer reasoning. `Show more`

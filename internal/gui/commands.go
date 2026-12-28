@@ -464,6 +464,12 @@ func (a *App) runInit() {
 }
 
 func (a *App) hydrate() {
+	a.markdown = markdownCache{}
+	a.textSelect = nil
+	a.selectionCopy = nil
+	if a.pickKind == pickCopy {
+		a.pickItems = nil
+	}
 	a.blocks = nil
 	a.activities = nil
 	a.failureNotified = map[string]bool{}

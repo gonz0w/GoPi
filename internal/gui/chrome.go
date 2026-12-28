@@ -304,7 +304,7 @@ func (a *App) layoutConversation(gtx layout.Context) layout.Dimensions {
 						if isBufferedModelBlock(*section) {
 							return layout.Dimensions{}
 						}
-						return a.layoutBlock(gtx, section, i == itemCount-1)
+						return a.layoutBlock(gtx, section, i == itemCount-1, a.turnSummaryAt(indices, i))
 					})
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -353,7 +353,7 @@ func (a *App) layoutActivityRow(gtx layout.Context) layout.Dimensions {
 	return layout.Inset{Bottom: unit.Dp(4)}.Layout(gtx, func(layout.Context) layout.Dimensions { return dims })
 }
 
-func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimensions {
+func (a *App) layoutBlock(gtx layout.Context, bl *block, last, showSummary bool) layout.Dimensions {
 	progress := a.motionProgress(gtx, bl.AppearedAt, false)
 	if progress < 1 {
 		offset := op.Offset(image.Pt(0, int(float32(gtx.Dp(4))*(1-progress)))).Push(gtx.Ops)
@@ -361,7 +361,7 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 		opacity := paint.PushOpacity(gtx.Ops, progress)
 		defer opacity.Pop()
 	}
-	visual := a.visualFor(bl.Kind)
+	visual := a.transcriptVisual(bl.Kind)
 	fg := visual.FG
 	bot := unit.Dp(a.lay.Conversation.MessageGap)
 	if bot <= 0 {
@@ -373,7 +373,7 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 	copyClick := a.blockControl(a.blockCopy, bl.ID)
 	toggleClick := a.blockControl(a.blockToggle, bl.ID)
 	if copyClick.Clicked(gtx) {
-		a.copyText(bl.Text)
+		a.copyTranscript(bl.Text)
 	}
 	if toggleClick.Clicked(gtx) {
 		bl.Collapsed = !bl.Collapsed
@@ -424,7 +424,7 @@ func (a *App) layoutBlock(gtx layout.Context, bl *block, last bool) layout.Dimen
 					})
 				}),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					if bl.Kind != "assistant" || bl.RunID == "" {
+					if !showSummary {
 						return layout.Dimensions{}
 					}
 					return a.layoutTurnActivityLink(gtx, bl)
@@ -464,8 +464,14 @@ func (a *App) layoutBlockHeader(gtx layout.Context, bl *block, visual contentVis
 		title = visual.Prefix
 	}
 	status := bl.Status
+	if status == "complete" {
+		status = ""
+	}
 	if bl.Duration > 0 {
-		status += " · " + bl.Duration.Round(time.Millisecond).String()
+		if status != "" {
+			status += " · "
+		}
+		status += bl.Duration.Round(time.Millisecond).String()
 	}
 	return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -474,6 +480,16 @@ func (a *App) layoutBlockHeader(gtx layout.Context, bl *block, visual contentVis
 		layout.Rigid(layout.Spacer{Width: unit.Dp(8)}.Layout),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return a.label(gtx, 10, a.pal.Muted, status, font.Normal, 1)
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			if !a.hasCopyParts(bl) {
+				return layout.Dimensions{}
+			}
+			button := a.blockControl(a.blockCopy, bl.ID+":parts")
+			if button.Clicked(gtx) {
+				a.startCopyPick([]block{*bl})
+			}
+			return a.button(gtx, button, btnGhost, "Copy parts", a.pal.Bg, a.pal.Accent)
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			if bl.Text == "" {
@@ -495,7 +511,7 @@ func (a *App) plainTranscriptText(gtx layout.Context, key, text string, fg color
 }
 
 func (a *App) layoutMarkdown(gtx layout.Context, bl *block, bodyFG color.NRGBA) layout.Dimensions {
-	parts := parseMarkdown(bl.Text)
+	parts := a.markdown.parts(bl.Text)
 	codeIndex := 0
 	children := make([]layout.FlexChild, 0, len(parts))
 	for partIndex, part := range parts {
@@ -523,7 +539,7 @@ func (a *App) layoutMarkdown(gtx layout.Context, bl *block, bodyFG color.NRGBA) 
 					label.Color = a.pal.Secondary
 					label.Font.Style = font.Italic
 				}
-				return a.layoutSelectableLabel(gtx, fmt.Sprintf("%s:markdown:%d", bl.ID, partIndex), label)
+				return a.markedLabel(gtx, fmt.Sprintf("%s:markdown:%d", bl.ID, partIndex), label, part.marks)
 			})
 		}))
 	}
@@ -538,7 +554,7 @@ func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, par
 	a.codeCopy[blockID] = controls
 	control := a.codeCopy[blockID][index]
 	if control.Clicked(gtx) {
-		a.copyText(part.Text)
+		a.copyTranscript(part.Text)
 	}
 	macro := op.Record(gtx.Ops)
 	dims := layout.Inset{Top: unit.Dp(8), Bottom: unit.Dp(9), Left: unit.Dp(10), Right: unit.Dp(8)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
@@ -557,7 +573,7 @@ func (a *App) layoutCodeBlock(gtx layout.Context, blockID string, index int, par
 				label := material.Body1(a.th, part.Text)
 				label.Color, label.TextSize = a.pal.CodeFG, 13
 				label.Font.Typeface = "Go Mono"
-				return a.layoutSelectableLabel(gtx, fmt.Sprintf("%s:code:%d", blockID, index), label)
+				return a.markedLabel(gtx, fmt.Sprintf("%s:code:%d", blockID, index), label, part.marks)
 			}),
 		)
 	})

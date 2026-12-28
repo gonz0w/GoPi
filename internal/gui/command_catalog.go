@@ -389,7 +389,7 @@ func (a *App) pickBlockedWhileBusy() bool {
 		return false
 	}
 	switch a.pickKind {
-	case pickHelp, pickCommand, pickView:
+	case pickHelp, pickCommand, pickView, pickCopy:
 		return false
 	default:
 		a.busyReject("selection")
