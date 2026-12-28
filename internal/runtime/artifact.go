@@ -200,7 +200,21 @@ func (rt *Runtime) ReadArtifact(ctx context.Context, viewer string, a Artifact) 
 	if !rt.artifactAccess(viewer, a.Reference) || !rt.artifactAccess(a.Producer, a.Reference) {
 		return nil, denied
 	}
-	path, err := fsx.AbsJoin(ws, a.Reference)
+	data, state := rt.readCurrent(ctx, a.Reference, 4<<20)
+	if state != "available" {
+		return nil, state
+	}
+	if tool.Written(a.Reference, data).Digest != a.Digest {
+		return nil, "changed"
+	}
+	return data, "matches recorded digest"
+}
+
+// readCurrent requires prior workspace and read authorization by the caller.
+func (rt *Runtime) readCurrent(ctx context.Context, ref string, capBytes int) ([]byte, string) {
+	const denied = "inaccessible"
+	ws := rt.Cfg.Runtime.Workspace
+	path, err := fsx.AbsJoin(ws, ref)
 	if err != nil {
 		return nil, denied
 	}
@@ -211,7 +225,7 @@ func (rt *Runtime) ReadArtifact(ctx context.Context, viewer string, a Artifact) 
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, denied
 	}
-	limit := int64(min(4<<20, rt.Cfg.Tools.Files.MaxReadBytes))
+	limit := int64(min(capBytes, rt.Cfg.Tools.Files.MaxReadBytes))
 	if limit <= 0 {
 		return nil, denied
 	}
@@ -223,7 +237,7 @@ func (rt *Runtime) ReadArtifact(ctx context.Context, viewer string, a Artifact) 
 		return nil, denied
 	}
 	defer root.Close()
-	f, err := root.OpenFile(a.Reference, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := root.OpenFile(ref, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil, denied
 	}
@@ -239,14 +253,11 @@ func (rt *Runtime) ReadArtifact(ctx context.Context, viewer string, a Artifact) 
 	if int64(len(data)) > limit {
 		return nil, "too large"
 	}
-	current, err := root.Lstat(a.Reference)
+	current, err := root.Lstat(ref)
 	if err != nil || !os.SameFile(opened, current) || !fsx.Within(ws, path) {
 		return nil, denied
 	}
-	if fmt.Sprintf("%x", sha256.Sum256(data)) != a.Digest {
-		return nil, "changed"
-	}
-	return data, "matches recorded digest"
+	return data, "available"
 }
 
 // Check cancellation between chunks, including reads superseded by a new preview.

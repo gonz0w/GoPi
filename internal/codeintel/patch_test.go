@@ -1,11 +1,12 @@
 package codeintel
 
 import (
-	"forge/internal/tool"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"forge/internal/tool"
 )
 
 func TestApplyPatchUpdatesTwoFiles(t *testing.T) {
@@ -149,5 +150,29 @@ func TestPatchReceiptsUseCommittedBytes(t *testing.T) {
 	}
 	if _, err := applyPatch(dir, diff, record); err == nil || len(got) != 1 {
 		t.Fatal("receipt for unsuccessful patch")
+	}
+}
+
+func TestPartialPatchKeepsCommittedReceipt(t *testing.T) {
+	dir := t.TempDir()
+	for _, p := range []string{"a", "b"} {
+		writeTestFile(t, filepath.Join(dir, p), "before\n")
+	}
+	var got []tool.FileReceipt
+	diff := "--- a/a\n+++ b/a\n@@ -1 +1 @@\n-before\n+after\n--- a/b\n+++ b/b\n@@ -1 +1 @@\n-before\n+after\n"
+	_, err := commitPatch(dir, diff, func(path string) {
+		if path != "b" {
+			return
+		}
+		file := filepath.Join(dir, path)
+		if err := os.Remove(file); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(file, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}, func(r tool.FileReceipt) { got = append(got, r) })
+	if err == nil || !strings.Contains(err.Error(), "indeterminate") || len(got) != 1 || got[0] != tool.Written("a", []byte("after\n")) {
+		t.Fatal(err, got)
 	}
 }

@@ -22,6 +22,13 @@ func Written(path string, data []byte) FileReceipt {
 	return FileReceipt{Path: path, Digest: fmt.Sprintf("%x", sha256.Sum256(data))}
 }
 
+// ObserveWrite lets the runtime check a baseline without granting tools read access.
+func ObserveWrite(ctx context.Context, rt Runtime, path string) {
+	if observer, ok := rt.(interface{ ObserveWrite(context.Context, string) }); ok {
+		observer.ObserveWrite(ctx, path)
+	}
+}
+
 type Result struct {
 	Written      []FileReceipt `json:"-"`
 	Content      string
