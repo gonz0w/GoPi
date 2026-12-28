@@ -671,6 +671,9 @@ func (a *App) layoutComposer(gtx layout.Context, n uilayout.Node) layout.Dimensi
 		}),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Left: unit.Dp(18), Right: unit.Dp(16), Bottom: unit.Dp(6)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				if a.feedback != nil {
+					return a.layoutFeedback(gtx)
+				}
 				return a.label(gtx, 11, a.pal.Muted, hint, font.Normal, 1)
 			})
 		}),

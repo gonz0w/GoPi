@@ -17,6 +17,10 @@ import (
 
 func (a *App) submitEditor() {
 	text := strings.TrimSpace(a.editor.Text())
+	if a.feedback != nil {
+		a.sendFeedback(text)
+		return
+	}
 	if text == "" {
 		return
 	}
@@ -465,6 +469,7 @@ func (a *App) runInit() {
 
 func (a *App) hydrate() {
 	a.releasePreview()
+	a.clearFeedback()
 	a.cards = nil
 	a.checks = nil
 	a.markdown = markdownCache{}

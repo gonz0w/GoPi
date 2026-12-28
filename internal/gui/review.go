@@ -23,6 +23,7 @@ type reviewFile struct {
 	choose      widget.Clickable
 }
 type turnReview struct {
+	lineButtons     map[diffPosition]*widget.Clickable
 	files           []*reviewFile
 	index           int
 	tree            widget.List
@@ -34,6 +35,7 @@ type turnReview struct {
 	rows            []reviewLine
 }
 type reviewLine struct {
+	pos    diffPosition
 	text   string
 	toggle int
 }
@@ -185,6 +187,7 @@ func changeNotice(state string) string {
 }
 
 func (r *turnReview) setDetail(d reviewDetail) {
+	r.lineButtons = make(map[diffPosition]*widget.Clickable)
 	r.detail = d
 	r.toggles = make([]widget.Clickable, len(d.hunks))
 	r.folded = make([]bool, len(d.hunks))
@@ -194,16 +197,14 @@ func (r *turnReview) rebuild() {
 	r.rows = nil
 	if r.source {
 		for _, s := range r.detail.source {
-			r.rows = append(r.rows, reviewLine{strings.TrimSuffix(s, "\n"), -1})
+			r.rows = append(r.rows, reviewLine{text: strings.TrimSuffix(s, "\n"), toggle: -1})
 		}
 		return
 	}
 	for i, h := range r.detail.hunks {
-		r.rows = append(r.rows, reviewLine{h.header, i})
+		r.rows = append(r.rows, reviewLine{text: h.header, toggle: i})
 		if !r.folded[i] {
-			for _, s := range h.lines {
-				r.rows = append(r.rows, reviewLine{s, -1})
-			}
+			r.rows = append(r.rows, h.reviewLines()...)
 		}
 	}
 }
@@ -296,6 +297,9 @@ func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimens
 				return a.label(gtx, 11, a.pal.Secondary, fmt.Sprintf("%s · Git [%s] → [%s]", kind, f.first.Prior, f.last.Current), font.Normal, 3)
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				if r.detail.patch != "" && !r.source {
+					return a.label(gtx, 11, a.pal.Secondary, "Select lines to attach feedback", font.Normal, 1)
+				}
 				if r.detail.notice == "" {
 					return layout.Dimensions{}
 				}
@@ -348,6 +352,9 @@ func (a *App) layoutReview(gtx layout.Context, p *artifactPreview) layout.Dimens
 					label := material.Body1(a.th, row.text)
 					label.Color, label.TextSize, label.Font.Typeface = col, 13, "Go Mono"
 					gtx.Constraints.Min.Y = gtx.Dp(18)
+					if row.pos.Line > 0 && r.detail.patch != "" {
+						return a.layoutDiffLine(gtx, p, row, label)
+					}
 					return label.Layout(gtx)
 				})
 			}))

@@ -130,8 +130,10 @@ type statusNotice struct {
 }
 
 type App struct {
-	preview        *artifactPreview
-	previewLoading bool
+	feedback                     *feedbackDraft
+	feedbackNext, feedbackRemove widget.Clickable
+	preview                      *artifactPreview
+	previewLoading               bool
 
 	rt     *runtime.Runtime
 	sess   *session.Session

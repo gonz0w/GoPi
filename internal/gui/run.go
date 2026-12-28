@@ -302,6 +302,11 @@ func (a *App) onKey(ke key.Event) {
 			a.slashDismissed = true
 			return
 		}
+		if a.feedback != nil {
+			a.clearFeedback()
+			a.announceInfo("Review references removed")
+			return
+		}
 		if a.editor.Text() != "" {
 			a.editor.SetText("")
 			return

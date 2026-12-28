@@ -255,3 +255,9 @@ file access and the final digest before it copies a patch. For repeated
 writes, each sample must match the previous receipt. A different session,
 run, graph owner, workspace, agent or path breaks the chain. The clipboard
 belongs to the operating system after a copy.
+
+[Review feedback](../user-interface.md#request-a-revision) checks the
+same permissions and reconstructs the selected lines before submission.
+The prompt includes file paths and digests. They enter session history
+and the configured model context. Normal provider rules still apply.
+The feedback action grants no new tool or publication permissions.
