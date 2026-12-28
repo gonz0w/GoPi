@@ -107,4 +107,4 @@ One pair required intervention. After restarting its disposable server,
 read-only recovery found the first proposal. The second publication receipt
 returned `unknown`. No submission was repeated. Only the two unstarted
 deployments ran after that stop. [Issue #87](https://github.com/gonz0w/GoPi/issues/87)
-tracks the unresolved outcome. Keep the original journals for investigation.
+records the [fresh controls and recovery decision](publication-controls.md). Keep the original journals for investigation.
