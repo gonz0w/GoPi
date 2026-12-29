@@ -174,7 +174,7 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 }
 
 func TestPublicationBoundary(t *testing.T) {
-	for _, mode := range []string{"unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "unknown publication", "wrong baseline", "symlink"} {
+	for _, mode := range []string{"invalid body", "unchanged body", "unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "unknown publication", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
 			state, base := t.TempDir(), t.TempDir()
 			write := func(path string, raw []byte, mode os.FileMode) {
@@ -267,9 +267,24 @@ func TestPublicationBoundary(t *testing.T) {
 			if mode == "advice" {
 				w.advice = &advisor{policy: approval{Task: s.Task.ID, Topic: "integer-boundaries", Endpoint: "https://example.invalid/v1", Model: "fixture", MaxTokens: 120, Expires: s.Task.Checkpoint.Grant.Deadline}, remote: &fixedModel{}}
 			}
+			body := map[string]string{"invalid body": "return private +", "unchanged body": "return n"}[mode]
+			if body != "" {
+				w.model = measuredModel{[]model.ModelEvent{
+					{Type: model.TextDelta, Text: body}, {Type: model.CompletedEvent},
+				}}
+			}
 			ctx, metrics := startReport(t.Context())
 			proposed, err := w.propose(ctx, a)
 			metrics.finish(ctx, err)
+			if body != "" {
+				var rejection rejectedBody
+				if !errors.As(err, &rejection) || len(metrics.Attempts) != 1 || metrics.Attempts[0].Stream != "complete" {
+					t.Fatal("expected a rejected body after one complete stream")
+				}
+				if raw, err := json.Marshal(metrics); err != nil || bytes.Contains(raw, []byte(body)) || bytes.Contains(raw, []byte(rejection.reason)) {
+					t.Fatal("private diagnostics in worker report")
+				}
+			}
 			if mode == "advice" && (len(mdl.requests) != 3 || !w.advice.used || len(w.advice.remote.(*fixedModel).requests) != 1) {
 				t.Fatal("unexpected local or remote budget")
 			}
@@ -279,7 +294,7 @@ func TestPublicationBoundary(t *testing.T) {
 			if got, readErr := os.ReadFile(filepath.Join(base, "x.go")); readErr != nil || !bytes.Equal(got, original) {
 				t.Fatal("baseline modified")
 			}
-			if checked != (mode != "public work" && mode != "large work" && mode != "link work" && mode != "alias" && mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
+			if checked != (mode != "invalid body" && mode != "unchanged body" && mode != "public work" && mode != "large work" && mode != "link work" && mode != "alias" && mode != "outside read" && mode != "wrong baseline" && mode != "symlink") {
 				t.Fatal("unexpected check dispatch")
 			}
 			if mode == "repair limit" {

@@ -327,6 +327,10 @@ func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, por
 		b, _ := json.Marshal(out.report)
 		t.Logf("%s worker=%d %s", mode, i, b)
 		if out.err != nil {
+			var rejection rejectedBody
+			if fixture.cold && errors.As(out.err, &rejection) {
+				t.Logf("cold body rejected slot=%d reason=%s", i, rejection.reason)
+			}
 			if os.WriteFile(filepath.Join(root, fmt.Sprintf("worker%d.log", i)), []byte(out.err.Error()), 0600) != nil {
 				t.Error("private worker evidence write failed")
 			}
