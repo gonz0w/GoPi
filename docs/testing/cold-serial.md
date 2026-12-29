@@ -32,8 +32,9 @@ The [trial](../../internal/codevium/cold_test.go) requires positive input tokens
 The worker checks each attempt before it can claim the task. This includes local corrections.
 Missing counts, estimates and cache hits fail the check. Model warmup alone says nothing about prompt reuse.
 
-Each worker gets its own function and goal. The isolated Go check adds three examples only to the sandbox copy.
-Codevium checks a fourth example per function through HTTP after it builds the combined service.
+Each worker gets its own function and goal. The isolated Go check adds examples only to the sandbox copy.
+The first batch used three local examples per task. The [follow-up](#edge-case-follow-up) uses four.
+Codevium checks a separate example per function through HTTP after it builds the combined service.
 The model does not see the expected outputs. Worker B waits for A's proposal.
 Only two committed receipts and a verified, signed composition earn credit for a pair.
 Stop all dispatch on any uncertain publication. Keep the deployment and original journals private.
@@ -104,6 +105,33 @@ The operator stopped on each failed pair and reviewed the journals before any fu
 Only independent, unstarted cases proceeded. The operator preserved each partial deployment.
 The lowest free memory sample was 26%. These seven deployments used about 498 MiB.
 After each run the operator stopped the trial services and restored Docker Desktop to its prior stopped state.
+
+## Edge case follow-up
+
+[GoPi #143](https://github.com/gonz0w/GoPi/issues/143) adds one local example to each of the 24 tasks.
+The weekday check now crosses a week boundary. The path check combines repeated slashes with a fragment.
+The HTTP checks retain their original inputs. The goals and import rules stay the same.
+
+Two synthetic implementations reproduced the earlier mistakes. One returned a negative weekday offset. The other kept extra slashes before a path.
+Both passed the three local examples at `fa84045`. Both failed the four local examples at `2a8fdd9`.
+
+The earlier reports show complete streams for two rejected edits. They cannot tell us what the model returned.
+The [body check](../../internal/codevium/source.go) compares formatted bodies and rejects unchanged edits.
+It also rejects invalid Go syntax, extra declarations and format errors.
+On a parse error, the cold trial distinguishes a Markdown fence or a `func ` prefix from other syntax errors.
+These prefixes are hints. The private diagnostic omits the response and parser text.
+The worker still stops before a claim. It does not strip wrappers or retry a rejected body.
+
+At `2a8fdd9`, Codevium accepted pagination. Both task receipts matched after restart.
+The verifier confirmed both members, source and signed composition. The request journal did not change.
+The first text worker passed the syntax check but failed the full local check. Its partner never started.
+All three prompts reported zero cached input tokens.
+
+The [worker report](../../internal/codevium/metrics.go) uses `unconfirmed` for any worker error without cancellation.
+That label alone cannot establish whether a worker attempted publication.
+The text project had two objective requests and one initial revision with no task ID.
+The objective referenced the assigned baseline. Neither task had a claim or publication request.
+Stop on uncertainty. Inspect the original journal before any further dispatch.
 
 ## Run one case
 
