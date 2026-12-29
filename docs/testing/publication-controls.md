@@ -5,6 +5,8 @@ The approved fresh experiment [stopped on a second unknown receipt](staggered-ve
 The [service review](receipt-disposition.md) found no commit for that request. Keep further live overlap trials suspended.
 Serial dispatch remains the default. This trial grants no authority to resume the original work.
 
+For fresh serial assignments with the updated client and server, see the [serial trial](serial-publication.md).
+
 ## What the evidence establishes
 
 In [#87](https://github.com/gonz0w/GoPi/issues/87), six new deployments produced six independently verified compositions.
