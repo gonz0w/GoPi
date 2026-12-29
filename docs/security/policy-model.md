@@ -194,6 +194,11 @@ This protects the proposed tree from test writes. Local test success cannot esta
 Keep client binaries, profiles, temporary directories and Docker access under operator control.
 A missing or failed check cannot authorize a proposal.
 
+The trusted builder can bind a [prepared image](../testing/offline-worker.md) to the worker at link time.
+Forge accepts only a full local SHA-256 image ID for this override. Docker cannot pull a replacement.
+The candidate cannot supply an image, module cache, build recipe or host credential through this option.
+Tests can read the image. Include only dependencies and build inputs safe to disclose to the candidate.
+
 Remote advice requires a private user approval and explicit invocation.
 The provider receives a fixed prompt and a topic from a closed list.
 The model cannot set the endpoint, spend limit or request scope.

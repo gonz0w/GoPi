@@ -201,7 +201,8 @@ forge codevium inspect --client "$BIN/codevium-client" --state "$STATE" --agent 
 
 The example assumes that the grant covers `quota.go`.
 The module must support offline Go 1.26.12 tests in Docker.
-Fetch the pinned image before the first run.
+For GoPi itself, [prepare the offline worker](../testing/offline-worker.md) before dispatch.
+For a standard worker, fetch the pinned Alpine image before the first run.
 
 ```sh
 docker pull golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe

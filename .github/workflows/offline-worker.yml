@@ -35,13 +35,16 @@ jobs:
           cp go.mod go.sum "$RUNNER_TEMP/inputs"
           docker build --iidfile "$RUNNER_TEMP/image" -f build/worker/Dockerfile "$RUNNER_TEMP/inputs"
       - name: Exercise the worker twice and reject a broken edit
+        shell: bash
         run: |
           image=$(docker image inspect --format '{{.Id}}' "$(cat "$RUNNER_TEMP/image")")
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
           echo "Worker image $image"
           mkdir "$RUNNER_TEMP/source"
           git -c tar.umask=0022 archive HEAD | tar -xf - -C "$RUNNER_TEMP/source"
           go test -c -o "$RUNNER_TEMP/check" -ldflags="-X forge/internal/codevium.offlineImageID=$image" ./internal/codevium
-          FORGE_TEST_OFFLINE_EXPORT="$RUNNER_TEMP/source" "$RUNNER_TEMP/check" -test.v -test.run '^TestOfflineWorker$' -test.timeout 6m
+          FORGE_TEST_OFFLINE_EXPORT="$RUNNER_TEMP/source" "$RUNNER_TEMP/check" -test.v -test.run '^TestOfflineWorker$' -test.timeout 6m | tee "$RUNNER_TEMP/check.log"
+          grep -q '^--- PASS: TestOfflineWorker ' "$RUNNER_TEMP/check.log"
       - name: Verify container cleanup
         if: always()
         run: |

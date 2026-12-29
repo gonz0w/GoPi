@@ -351,6 +351,8 @@ Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
 A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
+The default worker uses the pinned Alpine image. A dedicated build can bind a [local image ID](docs/testing/offline-worker.md).
+The same offline command, limits and evidence rules apply to either image.
 Forge claims once after checks. A missing or invalid claim reply stops publication and leaves ownership uncertain.
 An unresolved claim can identify its original request. Forge shows only a validated request ID from the recognized client diagnostic.
 An unknown receipt never permits an automatic retry.
