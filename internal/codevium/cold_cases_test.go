@@ -71,7 +71,7 @@ var coldCases = map[string][2]coldTask{
 		},
 		{
 			name: "NextWeekday", stub: `(today, target int) int { return target-today }`,
-			intent:   "Weekdays are 0 through 6. Return days until the next strictly future occurrence of target. Return -1 for either invalid weekday.",
+			intent:   "Return only Go statements for the function body. If today or target is outside 0 through 6, return -1. Otherwise return the number of days until target, from 1 through 7. Equal weekdays mean next week.",
 			examples: coldExamples{{`2, 2`, "7"}, {`-1, 1`, "-1"}, {`3, 7`, "-1"}, {`6, 2`, "3"}},
 		},
 	},
@@ -82,7 +82,7 @@ var coldCases = map[string][2]coldTask{
 			examples: coldExamples{{`""`, ""}, {`" a, ,A"`, "a"}, {`"B,a,b"`, "b,a"}, {`" Red,BLUE ,red, ,Teal"`, "red,blue,teal"}},
 		},
 		{
-			name: "ColumnIndex", stub: `(header []string, key string) int { return -1 }`,
+			name: "ColumnIndex", stub: `(header []string, key string) int { if strings.TrimSpace(key) == "" { return -1 }; return 0 }`,
 			intent:   "Find the first matching column after trimming spaces and ignoring ASCII case on both sides. Return -1 for blank or missing key. Use strings.",
 			examples: coldExamples{{`nil, "id"`, "-1"}, {`[]string{" "}, " "`, "-1"}, {`[]string{"ID","id"}, "id"`, "0"}, {`[]string{"foo"," Name ","name"}, "NAME "`, "1"}},
 		},

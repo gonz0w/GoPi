@@ -107,6 +107,9 @@ func TestColdFixtures(t *testing.T) {
 			names[task.name] = true
 			slot := []string{"a", "b"}[i]
 			src := f.source[slot+".go"]
+			if strings.Contains(task.intent, "strings") && !strings.Contains(src, `import "strings"`) {
+				t.Fatalf("%s requires an unavailable import", task.name)
+			}
 			ex := task.examples[3]
 			call := task.name + "(" + ex.args + ")"
 			if checks[i].Path != "/"+slot || checks[i].Body != ex.want || ex.want == "" ||
