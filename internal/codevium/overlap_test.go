@@ -114,13 +114,28 @@ func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16
 			edit := fixture.edits[i]
 			c := localClient{binary: bin, state: filepath.Join(root, "state"), work: filepath.Join(root, slot+".json"), agent: "agent-" + slot}
 			mdl := &pairedModel{Model: openai.NewLoopback(name, port)}
+			var cold *coldModel
+			if fixture.cold {
+				cold = &coldModel{Model: mdl.Model, port: port}
+				mdl.Model = cold
+				defer func() {
+					if err := cold.stop(); err != nil {
+						out.err = err
+					}
+				}()
+			}
 			if mode == "fills" {
 				mdl.sync = r
 			}
 			w := worker{client: c, model: mdl, check: func(ctx context.Context, dir string) error {
 				// Every attempt reaches this gate before the worker can claim.
-				if fixture.cold && !coldUsage(currentAttempt(ctx)) {
-					return errors.New("cold prompt usage unverified")
+				if cold != nil {
+					if err := cold.stop(); err != nil {
+						return err
+					}
+					if !coldUsage(currentAttempt(ctx)) {
+						return errors.New("cold prompt usage unverified")
+					}
 				}
 				if edit.test != "" {
 					// Only the sandbox copy gets the worker-specific edge cases.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/format"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -17,6 +18,13 @@ func TestColdSerial(t *testing.T) {
 	tasks, ok := coldCases[id]
 	if !ok || os.Getenv("FORGE_PAIR_ROOT") == "" {
 		t.Fatal("cold trial requires a known case and a private deployment root")
+	}
+	for _, key := range []string{"FORGE_COLD_MTPLX", "FORGE_COLD_MODEL_DIR"} {
+		path := os.Getenv(key)
+		info, err := os.Stat(path)
+		if !filepath.IsAbs(path) || err != nil || info.IsDir() != (key == "FORGE_COLD_MODEL_DIR") {
+			t.Fatal("expected installed local tool and model", key)
+		}
 	}
 	runPairs(t, coldFixture(tasks), []string{"serial"})
 }
@@ -40,8 +48,10 @@ func coldFixture(tasks [2]coldTask) pairFixture {
 	for i, task := range tasks {
 		slot := []string{"a", "b"}[i]
 		src := "package main\n"
+		constraint := " No imports are available. Use only Go built-ins and the parameters."
 		if strings.Contains(task.stub, "strings.") {
 			src += "import \"strings\"\n"
+			constraint = " The only import is strings. Use it in the function."
 		}
 		f.source[slot+".go"] = src + "func " + task.name + task.stub + "\n"
 		var test strings.Builder
@@ -49,7 +59,7 @@ func coldFixture(tasks [2]coldTask) pairFixture {
 		for _, ex := range task.examples[:3] {
 			fmt.Fprintf(&test, "if fmt.Sprint(%s(%s)) != %q { t.Fail() }\n", task.name, ex.args, ex.want)
 		}
-		f.edits[i] = pairEdit{task.name, task.intent, test.String() + "}\n"}
+		f.edits[i] = pairEdit{task.name, task.intent + constraint, test.String() + "}\n"}
 		http := task.examples[3]
 		calls[i] = task.name + "(" + http.args + ")"
 		checks = append(checks, map[string]any{"id": slot, "method": "GET", "path": "/" + slot, "status": 200, "body": http.want})
@@ -91,7 +101,7 @@ func TestColdFixtures(t *testing.T) {
 			t.Fatal(id)
 		}
 		for i, task := range tasks {
-			if names[task.name] || len(task.intent) > 512 || task.intent == "" {
+			if names[task.name] || len(f.edits[i].intent) > 512 || task.intent == "" {
 				t.Fatal(id, task.name)
 			}
 			names[task.name] = true
