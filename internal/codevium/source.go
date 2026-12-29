@@ -125,6 +125,12 @@ func copyTree(dir, dest string, files map[string]bool) (string, error) {
 
 var badEdit = errors.New("expected a changed body for one existing Go function")
 
+// Keep the cause available to the trial without retaining parser errors or source.
+type rejectedBody struct{ reason string }
+
+func (rejectedBody) Error() string { return badEdit.Error() }
+func (rejectedBody) Unwrap() error { return badEdit }
+
 func targetFunction(src []byte, name string) (*token.FileSet, *ast.FuncDecl, error) {
 	set := token.NewFileSet()
 	file, err := parser.ParseFile(set, "source.go", src, 0)
@@ -206,8 +212,18 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	fs := token.NewFileSet()
 	wrapper := "package p\nfunc f(){\n" + body + "\n}"
 	parsed, err := parser.ParseFile(fs, "body.go", wrapper, 0)
-	if err != nil || len(parsed.Decls) != 1 || fs.PositionFor(parsed.End(), false).Offset != len(wrapper) {
-		return nil, badEdit
+	if err != nil {
+		switch text := strings.TrimSpace(body); {
+		case strings.HasPrefix(text, "```"):
+			return nil, rejectedBody{"markdown"}
+		case strings.HasPrefix(text, "func "):
+			return nil, rejectedBody{"function_wrapper"}
+		default:
+			return nil, rejectedBody{"syntax"}
+		}
+	}
+	if len(parsed.Decls) != 1 || fs.PositionFor(parsed.End(), false).Offset != len(wrapper) {
+		return nil, rejectedBody{"extra_declaration"}
 	}
 	start := set.PositionFor(target.Body.Lbrace, false).Offset
 	end := set.PositionFor(target.Body.Rbrace, false).Offset + 1
@@ -220,8 +236,11 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	}
 	code, err := formatBody(body)
 	old, oldErr := formatBody(string(src[start+1 : end-1]))
-	if err != nil || oldErr != nil || bytes.Equal(old, code) {
-		return nil, badEdit
+	if err != nil || oldErr != nil {
+		return nil, rejectedBody{"format"}
+	}
+	if bytes.Equal(old, code) {
+		return nil, rejectedBody{"unchanged"}
 	}
 	return bytes.Join([][]byte{src[:start], code, src[end:]}, nil), nil
 }
