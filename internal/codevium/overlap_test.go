@@ -89,7 +89,18 @@ type pairResult struct {
 	dispatch, fill, check, end time.Time
 }
 
-func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16) ([2]pairResult, error) {
+type pairEdit struct {
+	name, intent, test string
+}
+
+type pairFixture struct {
+	source map[string]string
+	edits  [2]pairEdit
+	checks []byte
+	cold   bool
+}
+
+func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16, fixture pairFixture) ([2]pairResult, error) {
 	var pair [2]pairResult
 	r := newRendezvous()
 	checking := make(chan struct{}, 1)
@@ -100,12 +111,23 @@ func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16
 			out.dispatch = time.Now()
 			defer func() { finished <- i }()
 			slot := []string{"a", "b"}[i]
+			edit := fixture.edits[i]
 			c := localClient{binary: bin, state: filepath.Join(root, "state"), work: filepath.Join(root, slot+".json"), agent: "agent-" + slot}
 			mdl := &pairedModel{Model: openai.NewLoopback(name, port)}
 			if mode == "fills" {
 				mdl.sync = r
 			}
 			w := worker{client: c, model: mdl, check: func(ctx context.Context, dir string) error {
+				// Every attempt reaches this gate before the worker can claim.
+				if fixture.cold && !coldUsage(currentAttempt(ctx)) {
+					return errors.New("cold prompt usage unverified")
+				}
+				if edit.test != "" {
+					// Only the sandbox copy gets the worker-specific edge cases.
+					if err := os.WriteFile(filepath.Join(dir, "edge_test.go"), []byte(edit.test), 0644); err != nil {
+						return badSource
+					}
+				}
 				if out.check.IsZero() {
 					out.check = time.Now()
 					if mode == "pipeline" && i == 0 {
@@ -123,7 +145,7 @@ func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16
 				}
 				return err
 			}}
-			job := assignment{baseline: filepath.Join(root, slot), file: slot + ".go", name: strings.ToUpper(slot), intent: []string{"Return twice n.", "Return three times n."}[i]}
+			job := assignment{baseline: filepath.Join(root, slot), file: slot + ".go", name: edit.name, intent: edit.intent}
 			measured, report := startReport(ctx)
 			out.proposal, out.err = w.propose(measured, job)
 			report.finish(measured, out.err)
@@ -189,25 +211,29 @@ func completedPair(pair [2]pairResult) error {
 	return nil
 }
 
-var overlapSource = map[string]string{
-	"go.mod":       "module example.com/overlap\n\ngo 1.26\n",
-	"a.go":         "package main\nfunc A(n int) int { return n }\n",
-	"b.go":         "package main\nfunc B(n int) int { return n }\n",
-	"calc_test.go": "package main\nimport \"testing\"\nfunc TestZero(t *testing.T){if A(0)!=0||B(0)!=0{t.Fail()}}\n",
-	"main.go": `package main
+func pairService(a, b string) string {
+	return fmt.Sprintf(`package main
 import("fmt";"net";"net/http")
 func main(){
  l,err:=net.Listen("tcp","127.0.0.1:0")
  if err!=nil{panic(err)}
  fmt.Println(l.Addr().String())
- http.HandleFunc("/a",func(w http.ResponseWriter,r *http.Request){fmt.Fprint(w,A(6))})
- http.HandleFunc("/b",func(w http.ResponseWriter,r *http.Request){fmt.Fprint(w,B(6))})
+ http.HandleFunc("/a",func(w http.ResponseWriter,r *http.Request){fmt.Fprint(w,%s)})
+ http.HandleFunc("/b",func(w http.ResponseWriter,r *http.Request){fmt.Fprint(w,%s)})
  http.Serve(l,nil)
 }
-`,
+`, a, b)
 }
 
-func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, port uint16) {
+var overlapSource = map[string]string{
+	"go.mod":       "module example.com/overlap\n\ngo 1.26\n",
+	"a.go":         "package main\nfunc A(n int) int { return n }\n",
+	"b.go":         "package main\nfunc B(n int) int { return n }\n",
+	"calc_test.go": "package main\nimport \"testing\"\nfunc TestZero(t *testing.T){if A(0)!=0||B(0)!=0{t.Fail()}}\n",
+	"main.go":      pairService("A(6)", "B(6)"),
+}
+
+func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, port uint16, fixture pairFixture) {
 	t.Helper()
 	if err := os.Mkdir(root, 0700); err != nil {
 		t.Fatal("fresh private directory required")
@@ -249,7 +275,7 @@ func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, por
 		if os.Mkdir(dir, 0700) != nil {
 			t.Fatal("copy failed")
 		}
-		for p, data := range overlapSource {
+		for p, data := range fixture.source {
 			if os.WriteFile(filepath.Join(dir, p), []byte(data), 0644) != nil {
 				t.Fatal("copy failed")
 			}
@@ -272,7 +298,7 @@ func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, por
 			t.Logf("failed mode=%s elapsed_ms=%d", mode, time.Since(start).Milliseconds())
 		}
 	}()
-	pair, err := trialWorkers(ctx, mode, root, client, name, port)
+	pair, err := trialWorkers(ctx, mode, root, client, name, port, fixture)
 	t.Logf("worker stage mode=%s elapsed_ms=%d", mode, time.Since(start).Milliseconds())
 	for i, out := range pair {
 		// Both tasks are ready at start. Count the wait imposed by the
@@ -305,7 +331,7 @@ func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, por
 	}
 	members := pair[0].proposal.Revision + "," + pair[1].proposal.Revision
 	checks := filepath.Join(root, "checks.json")
-	if os.WriteFile(checks, []byte(`[{"id":"double","method":"GET","path":"/a","status":200,"body":"12"},{"id":"triple","method":"GET","path":"/b","status":200,"body":"18"}]`), 0600) != nil {
+	if os.WriteFile(checks, fixture.checks, 0600) != nil {
 		t.Fatal("checks")
 	}
 	vm := os.Getenv("FORGE_PAIR_VM")
@@ -359,6 +385,19 @@ func watchOverlap(ctx context.Context, cancel context.CancelFunc, done chan<- in
 }
 
 func TestWorkerOverlap(t *testing.T) {
+	if _, selected := os.LookupEnv("FORGE_COLD_CASE"); selected {
+		t.Skip("cold trials use TestColdSerial")
+	}
+	fixture := pairFixture{
+		source: overlapSource,
+		edits:  [2]pairEdit{{name: "A", intent: "Return twice n."}, {name: "B", intent: "Return three times n."}},
+		checks: []byte(`[{"id":"double","method":"GET","path":"/a","status":200,"body":"12"},{"id":"triple","method":"GET","path":"/b","status":200,"body":"18"}]`),
+	}
+	runPairs(t, fixture, []string{"serial", "pipeline", "fills", "fills", "pipeline", "serial"})
+}
+
+func runPairs(t *testing.T, fixture pairFixture, modes []string) {
+	t.Helper()
 	root := os.Getenv("FORGE_PAIR_ROOT")
 	if root == "" {
 		t.Skip("requires disposable Codevium deployment, loopback inference, Docker and VMs")
@@ -385,7 +424,7 @@ func TestWorkerOverlap(t *testing.T) {
 		}
 		t.Logf("minimum free percent=%d", low)
 	}()
-	for i, mode := range []string{"serial", "pipeline", "fills", "fills", "pipeline", "serial"} {
+	for i, mode := range modes {
 		raw, err := exec.CommandContext(ctx, "du", "-sk", root).Output()
 		if err != nil || len(strings.Fields(string(raw))) == 0 {
 			t.Fatal("storage check unavailable")
@@ -397,7 +436,7 @@ func TestWorkerOverlap(t *testing.T) {
 		// Subtests let an operator select only unstarted pairs after inspecting
 		// a failure. Mkdir refuses every previously used deployment directory.
 		if !t.Run(strconv.Itoa(i), func(t *testing.T) {
-			overlapPair(t, ctx, filepath.Join(root, strconv.Itoa(i)), mode, name, uint16(port))
+			overlapPair(t, ctx, filepath.Join(root, strconv.Itoa(i)), mode, name, uint16(port), fixture)
 		}) {
 			return
 		}
