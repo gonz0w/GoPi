@@ -5,6 +5,8 @@
 Keep dispatch serial. Leave all earlier assignments and journals untouched.
 The [earlier receipt](receipt-disposition.md) remains `unknown`.
 
+The [cold prompt trial](cold-serial.md) uses different tasks and checks cache use before each claim.
+
 ## Twelve-pair follow-up
 
 In [#139](https://github.com/gonz0w/GoPi/issues/139), Codevium accepted all 12 compositions.
