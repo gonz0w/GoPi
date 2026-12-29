@@ -2,7 +2,7 @@
 
 Keep the original [#44 outcome](codevium-overlap.md#results) unresolved.
 The approved fresh experiment [stopped on a second unknown receipt](staggered-verification.md).
-Suspend further live overlap trials pending [service review](https://github.com/gonz0w/GoPi/issues/121).
+The [service review](receipt-disposition.md) found no commit for that request. Keep further live overlap trials suspended.
 Serial dispatch remains the default. This trial grants no authority to resume the original work.
 
 ## What the evidence establishes
