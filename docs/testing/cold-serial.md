@@ -122,10 +122,28 @@ On a parse error, the cold trial distinguishes a Markdown fence or a `func ` pre
 These prefixes are hints. The private diagnostic omits the response and parser text.
 The worker still stops before a claim. It does not strip wrappers or retry a rejected body.
 
-At `2a8fdd9`, Codevium accepted pagination. Both task receipts matched after restart.
-The verifier confirmed both members, source and signed composition. The request journal did not change.
-The first text worker passed the syntax check but failed the full local check. Its partner never started.
-All three prompts reported zero cached input tokens.
+At `2a8fdd9`, Codevium accepted seven of 12 fresh pairs. All 21 prompts reported positive input counts and zero cached tokens.
+Each of the 24 assignments belonged to one of 12 distinct projects. Three second workers never started.
+The operator checked each stop before the next fresh pair. No task ran twice.
+
+| Scenario | Result |
+|---|---|
+| Pagination, inventory, logs, billing, importer, queue, storage | Codevium accepted both edits in each pair. |
+| Text | The local check stopped the first worker. Its whitespace test missed the Unicode space between words. |
+| Calendar | The local check stopped the second worker. Week rollover gave a negative difference. |
+| Telemetry | The first worker completed a 1,142-token output. The Go parser rejected the body as `syntax` before sandbox checks. |
+| Routing | The local check stopped the first worker. The edit left repeated leading slashes intact. |
+| Support | The local check stopped the second worker. The edit lowercased severity without a trim. |
+
+The operator confirmed all 16 task publications after restart. Each had one claim and one publication request.
+Calendar and support each had one committed proposal. The other three incomplete pairs had none.
+For all seven accepted pairs, the verifier confirmed both members, source and signed composition.
+The audits left the journals unchanged. No publication was uncertain or repeated.
+
+Both earlier HTTP failures now stopped locally. No pair reached a repair decision.
+This batch tests the local checks. It cannot establish a change in model quality or explain the old rejected bodies.
+The two exclusive windows used about 841 MiB for project state. The lowest free memory sample was 25%.
+The second window started on battery. The operator verified teardown and restored Docker Desktop after each window.
 
 The [worker report](../../internal/codevium/metrics.go) uses `unconfirmed` for any worker error without cancellation.
 That label alone cannot establish whether a worker attempted publication.
