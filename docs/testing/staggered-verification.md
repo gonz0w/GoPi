@@ -2,8 +2,8 @@
 
 **Keep serial dispatch.** The [#112 trial](https://github.com/gonz0w/GoPi/issues/112) stopped on pair seven of twelve.
 All three serial pairs verified. Three of four staggered pairs verified.
-Worker B's publication in the fourth staggered pair remains unresolved.
-Suspend further live overlap trials pending [service review](https://github.com/gonz0w/GoPi/issues/121).
+[Service evidence](receipt-disposition.md) showed no commit for worker B in the fourth staggered pair.
+Its signed receipt remains `unknown`. Further live overlap trials remain suspended.
 
 ## Why the run stopped
 

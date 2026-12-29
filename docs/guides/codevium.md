@@ -348,6 +348,8 @@ Use the original publication request ID as `PUBLISH_ID`. The claim receipt ident
 ```
 
 If the outcome remains unknown, report it as unresolved. Do not resubmit.
+Preserve the journals for [service-owner reconciliation](../testing/receipt-disposition.md#service-owner-review-procedure).
+An offline finding cannot authorize a retry.
 For a repair assignment, keep the same `--repair "$REPAIR_TASK"` across claim, proposal and recovery.
 Use the validation report and both original proposals for repair.
 
