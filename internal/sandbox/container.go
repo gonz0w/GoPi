@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -28,6 +29,14 @@ func NewContainer(name string, cfg config.Sandbox, workspace string) *Container 
 
 func (c *Container) Name() string { return c.name }
 
+func (c *Container) runArgs(name string) []string {
+	args := []string{"run", "--rm", "-i", "--name", name}
+	if strings.HasPrefix(c.cfg.Image, "sha256:") {
+		args = append(args, "--pull=never")
+	}
+	return args
+}
+
 func (c *Container) Start(ctx context.Context, spec ExecutionSpec) (Process, error) {
 	if _, err := exec.LookPath("docker"); err != nil {
 		return nil, ferr.Sandbox("docker", "docker not available")
@@ -40,7 +49,7 @@ func (c *Container) Start(ctx context.Context, spec ExecutionSpec) (Process, err
 		return nil, err
 	}
 	name := "forge-" + hex.EncodeToString(suffix[:])
-	args := []string{"run", "--rm", "-i", "--name", name}
+	args := c.runArgs(name)
 	net := containerNetworkEnabled(spec.Network, c.cfg.Network)
 	if !net {
 		args = append(args, "--network", "none")
@@ -130,7 +139,7 @@ func (c *Container) Execute(ctx context.Context, spec ExecutionSpec) (ExecutionR
 		return ExecutionResult{}, err
 	}
 	name := "forge-" + hex.EncodeToString(suffix[:])
-	args := []string{"run", "--rm", "-i", "--name", name}
+	args := c.runArgs(name)
 	net := containerNetworkEnabled(spec.Network, c.cfg.Network)
 	if !net {
 		args = append(args, "--network", "none")

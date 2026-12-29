@@ -36,7 +36,7 @@ func TestExecuteDeadlineCleanup(t *testing.T) {
 	}
 	t.Setenv("PATH", dir)
 	t.Setenv("FAKE_CONTAINER_DIR", dir)
-	box := NewContainer("fixture", config.Sandbox{Image: "fixture"}, dir)
+	box := NewContainer("fixture", config.Sandbox{Image: "sha256:" + strings.Repeat("a", 64)}, dir)
 	_, err = box.Execute(t.Context(), ExecutionSpec{Timeout: time.Second})
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestExecuteDeadlineCleanup(t *testing.T) {
 	run, _ := os.ReadFile(filepath.Join(dir, "run"))
 	rm, _ := os.ReadFile(filepath.Join(dir, "rm"))
 	name := strings.TrimPrefix(string(rm), "-f ")
-	if !strings.HasPrefix(name, "forge-") || !strings.Contains(string(run), "--name "+name+" ") {
+	if !strings.HasPrefix(name, "forge-") || !strings.Contains(string(run), "--name "+name+" --pull=never --network none ") {
 		t.Fatalf("run %s cleanup %s", run, rm)
 	}
 }

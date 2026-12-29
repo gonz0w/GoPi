@@ -1,0 +1,49 @@
+name: Offline worker
+on:
+  pull_request:
+    paths: &inputs
+      - .github/workflows/offline-worker.yml
+      - build/worker/**
+      - go.mod
+      - go.sum
+      - internal/codevium/offline_test.go
+      - internal/codevium/agent.go
+      - internal/sandbox/container.go
+  push:
+    branches: [main]
+    paths: *inputs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Prepare image from reviewed manifests
+        run: |
+          mkdir "$RUNNER_TEMP/inputs"
+          cp go.mod go.sum "$RUNNER_TEMP/inputs"
+          docker build --iidfile "$RUNNER_TEMP/image" -f build/worker/Dockerfile "$RUNNER_TEMP/inputs"
+      - name: Exercise the worker twice and reject a broken edit
+        run: |
+          image=$(docker image inspect --format '{{.Id}}' "$(cat "$RUNNER_TEMP/image")")
+          echo "Worker image $image"
+          mkdir "$RUNNER_TEMP/source"
+          git -c tar.umask=0022 archive HEAD | tar -xf - -C "$RUNNER_TEMP/source"
+          go test -c -o "$RUNNER_TEMP/check" -ldflags="-X forge/internal/codevium.offlineImageID=$image" ./internal/codevium
+          FORGE_TEST_OFFLINE_EXPORT="$RUNNER_TEMP/source" "$RUNNER_TEMP/check" -test.v -test.run '^TestOfflineWorker$' -test.timeout 6m
+      - name: Verify container cleanup
+        if: always()
+        run: |
+          left=$(docker ps -aq --filter 'name=^/forge-')
+          test -z "$left"
