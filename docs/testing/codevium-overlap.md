@@ -4,7 +4,8 @@
 [preregistered target](https://github.com/gonz0w/GoPi/issues/44#issuecomment-8135925202).
 Starting the second fill during the first worker's check was faster in both
 pairs. Simultaneous requests had one unresolved publication. The evidence
-cannot attribute it to concurrency.
+cannot attribute it to concurrency. The [staggered follow-up](staggered-verification.md)
+also stopped on an unknown receipt. Keep live overlap trials suspended.
 
 ## Replay an unknown publication locally
 

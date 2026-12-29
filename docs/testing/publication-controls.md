@@ -1,7 +1,8 @@
 # Publication controls after an unknown receipt
 
 Keep the original [#44 outcome](codevium-overlap.md#results) unresolved.
-A fresh experiment can proceed on disposable assignments with the stop rules below.
+The approved fresh experiment [stopped on a second unknown receipt](staggered-verification.md).
+Suspend further live overlap trials pending [service review](https://github.com/gonz0w/GoPi/issues/121).
 Serial dispatch remains the default. This trial grants no authority to resume the original work.
 
 ## What the evidence establishes
@@ -66,4 +67,4 @@ A matching committed publication identifies a proposal. Only independent signed 
 
 The earlier incident has no evidence here distinguishing an interruption, timeout or service rejection.
 The [offline replay](codevium-overlap.md#replay-an-unknown-publication-locally) covers the stop path absent from these six clean pairs.
-Use new assignments for [#112](https://github.com/gonz0w/GoPi/issues/112) and retain serial controls.
+[Issue #112](https://github.com/gonz0w/GoPi/issues/112) used new assignments and retained serial controls.

@@ -83,10 +83,10 @@ func TestOverlapStops(t *testing.T) {
 }
 
 type pairResult struct {
-	proposal         proposal
-	report           *report
-	err              error
-	fill, check, end time.Time
+	proposal                   proposal
+	report                     *report
+	err                        error
+	dispatch, fill, check, end time.Time
 }
 
 func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16) ([2]pairResult, error) {
@@ -97,6 +97,7 @@ func trialWorkers(ctx context.Context, mode, root, bin, name string, port uint16
 	launch := func(i int) {
 		go func() {
 			out := &pair[i]
+			out.dispatch = time.Now()
 			defer func() { finished <- i }()
 			slot := []string{"a", "b"}[i]
 			c := localClient{binary: bin, state: filepath.Join(root, "state"), work: filepath.Join(root, slot+".json"), agent: "agent-" + slot}
@@ -266,9 +267,19 @@ func overlapPair(t *testing.T, ctx context.Context, root, mode, name string, por
 		}
 	}
 	start := time.Now()
+	defer func() {
+		if t.Failed() {
+			t.Logf("failed mode=%s elapsed_ms=%d", mode, time.Since(start).Milliseconds())
+		}
+	}()
 	pair, err := trialWorkers(ctx, mode, root, client, name, port)
 	t.Logf("worker stage mode=%s elapsed_ms=%d", mode, time.Since(start).Milliseconds())
 	for i, out := range pair {
+		// Both tasks are ready at start. Count the wait imposed by the
+		// dispatch policy separately from the model's first-token time.
+		if !out.dispatch.IsZero() {
+			t.Logf("dispatch mode=%s slot=%d queue_us=%d", mode, i, out.dispatch.Sub(start).Microseconds())
+		}
 		if out.report == nil {
 			continue
 		}
