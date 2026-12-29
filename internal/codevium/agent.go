@@ -32,8 +32,27 @@ type worker struct {
 
 const goImage = "golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe"
 
+// Only the trusted builder can pin a prepared local image with -ldflags -X.
+// Neither the checkout nor a model request selects the test environment.
+var offlineImageID string
+
+func workerImage(pin string) (string, error) {
+	if pin == "" {
+		return goImage, nil
+	}
+	digest, ok := strings.CutPrefix(pin, "sha256:")
+	if !ok || !revision.MatchString(digest) {
+		return "", errors.New("invalid offline worker image ID")
+	}
+	return pin, nil
+}
+
 func checkGo(ctx context.Context, dir string) error {
-	box := sandbox.NewContainer("codevium", config.Sandbox{Image: goImage}, dir)
+	image, err := workerImage(offlineImageID)
+	if err != nil {
+		return err
+	}
+	box := sandbox.NewContainer("codevium", config.Sandbox{Image: image}, dir)
 	return runGo(ctx, box.Execute)
 }
 
