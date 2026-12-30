@@ -136,6 +136,14 @@ type workRecord struct {
 	B                                          string `json:"task_b"`
 }
 
+const singleGoWork = "codevium.local-go-work/v1"
+
+func (w workRecord) supported() bool {
+	return w.Schema == "codevium.local-work/v1" ||
+		w.Schema == singleGoWork && w.B == "" && id.MatchString(w.A) &&
+			id.MatchString(w.Objective) && revision.MatchString(w.Baseline) && revision.MatchString(w.Tree)
+}
+
 func (p Selection) assignment() ([]byte, workRecord, string, error) {
 	var w workRecord
 	invalid := errors.New("invalid Codevium work selection")
@@ -147,7 +155,10 @@ func (p Selection) assignment() ([]byte, workRecord, string, error) {
 	}
 	raw, err := readWork(p.Work)
 
-	if err != nil || json.Unmarshal(raw, &w) != nil || w.Schema != "codevium.local-work/v1" || w.Project != p.Project || !revision.MatchString(w.Tree) {
+	if err != nil || json.Unmarshal(raw, &w) != nil || !w.supported() || w.Project != p.Project || !revision.MatchString(w.Tree) {
+		return nil, w, "", invalid
+	}
+	if w.Schema == singleGoWork && p.role() != "agent-a" {
 		return nil, w, "", invalid
 	}
 	task := w.A

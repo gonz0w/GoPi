@@ -6,6 +6,24 @@ Produce a scoped proposal against the assigned baseline.
 Codevium owns the task, lease, revision and acceptance.
 Forge edits existing Go function bodies. Use the manual client procedure for an existing lease.
 
+## Use a single reviewed Go assignment
+
+Use a qualified Codevium client and server that support `codevium.local-go-work/v1`.
+The controller selects `local onboard --single-go` with a clean export and one allowed edit path.
+Keep the original export for `forge codevium propose`. Use agent A only.
+This assignment has no Git import commit, second task or repair task.
+
+Use the [offline worker procedure](../testing/offline-worker.md) for this repository.
+Keep the controller test outside the worker checkout and model context.
+Stop on any uncertain claim or publication. Resolve the original receipt before further work.
+
+Review the exact published source with `local checkout`.
+Use Codevium's independent Go suite with the reviewed image ID and a private `TestCodeviumContract` test.
+The controller must validate one proposal and the full suite on a fresh copy.
+If a check fails, preserve the held composition. Do not replay it.
+After acceptance, [verify the receipt](#verify-acceptance-after-reconnect) against the reviewed source and sole proposal.
+The signed artifact records digests. It grants no release authority.
+
 ## Prepare a verified workspace
 
 Use a ready assignment from [Codevium Git import](https://github.com/gonz0w/codevium/blob/8308f38d8e5ff2a64dee6cc0ecdfbb5b4917bc42/docs/implementation/git-snapshot.md).

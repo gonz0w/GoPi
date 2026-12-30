@@ -347,6 +347,9 @@ Forge checks the claim and resumes publication with the latest verified checkpoi
 The `codevium lookup` command verifies a publication receipt without a new submission.
 
 The single-function `propose` command uses the installed local state.
+For `codevium.local-go-work/v1`, only agent A can propose against the original task.
+Verification requires one exact member and the controller check `TestCodeviumContract`.
+The controller must verify the proposed tree with the independent Codevium Go suite.
 Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
