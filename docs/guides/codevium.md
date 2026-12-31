@@ -178,6 +178,15 @@ With `--metrics`, the attempt that reaches candidate preparation includes
   `missing` means no Go location appeared. `malformed` means an unsafe path, an invalid line or multiple markers on one line.
   `conflict` means distinct valid source locations. Malformed evidence takes precedence.
   All three stop repair and publication. Never infer a line from a nearby message.
+- For failed or incomplete gate results, inspect the optional `failure_summary`.
+  Forge counts events across the captured stream even after the gate rejects a result.
+  `tests` includes `subtests` with slash-separated names. Parent tests can also fail.
+  `multi_test_packages` counts packages with at least two test failures.
+  `packages` counts package failures. `builds` counts distinct failed build keys.
+  `build_references` counts package failures that cite builds.
+  `shared_references` counts repeated references to the same observed failed build after its first reference.
+  Each count stops at 32. Overflow, truncation or detected gaps set `partial`.
+  Treat these as event counts. They cannot establish independent causes or authorize repair.
 - Several packages can fail because one dependency fails to compile.
   Forge can use one location only if all package failures cite the same exact build.
   The corrected candidate must pass a fresh full check before claim.

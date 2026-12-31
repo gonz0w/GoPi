@@ -38,6 +38,7 @@
     }
   },
   "$defs": {
+    "failureCount": { "type": "integer", "minimum": 0, "maximum": 32 },
     "counter": {
       "oneOf": [
         {
@@ -174,6 +175,21 @@
             },
             "extra_analyzer": {
               "const": "skipped"
+            },
+            "failure_summary": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["tests", "subtests", "multi_test_packages", "packages", "builds", "build_references", "shared_references", "partial"],
+              "properties": {
+                "tests": { "$ref": "#/$defs/failureCount" },
+                "subtests": { "$ref": "#/$defs/failureCount" },
+                "multi_test_packages": { "$ref": "#/$defs/failureCount" },
+                "packages": { "$ref": "#/$defs/failureCount" },
+                "builds": { "$ref": "#/$defs/failureCount" },
+                "build_references": { "$ref": "#/$defs/failureCount" },
+                "shared_references": { "$ref": "#/$defs/failureCount" },
+                "partial": { "type": "boolean" }
+              }
             },
             "incomplete_reason": {
               "enum": [
