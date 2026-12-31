@@ -1,0 +1,34 @@
+{"ImportPath":"example.org/fixture/conflict","Action":"build-output","Output":"# example.org/fixture/conflict\n"}
+{"ImportPath":"example.org/fixture/conflict","Action":"build-output","Output":"conflict/x.go:2:9: undefined: unknown\n"}
+{"ImportPath":"example.org/fixture/conflict","Action":"build-output","Output":"conflict/x.go:3:9: undefined: other\n"}
+{"ImportPath":"example.org/fixture/conflict","Action":"build-fail"}
+{"ImportPath":"example.org/fixture/malformed","Action":"build-output","Output":"# example.org/fixture/malformed\n"}
+{"ImportPath":"example.org/fixture/malformed","Action":"build-output","Output":"../outside.go:4: undefined: unknown\n"}
+{"ImportPath":"example.org/fixture/malformed","Action":"build-fail"}
+{"ImportPath":"example.org/fixture/compiler","Action":"build-output","Output":"# example.org/fixture/compiler\n"}
+{"ImportPath":"example.org/fixture/compiler","Action":"build-output","Output":"compiler/x.go:2:9: undefined: unknown\n"}
+{"ImportPath":"example.org/fixture/compiler","Action":"build-fail"}
+{"Action":"start","Package":"example.org/fixture/compiler"}
+{"Action":"output","Package":"example.org/fixture/compiler","Output":"FAIL\texample.org/fixture/compiler [build failed]\n"}
+{"Action":"fail","Package":"example.org/fixture/compiler","FailedBuild":"example.org/fixture/compiler"}
+{"Action":"start","Package":"example.org/fixture/conflict"}
+{"Action":"output","Package":"example.org/fixture/conflict","Output":"FAIL\texample.org/fixture/conflict [build failed]\n"}
+{"Action":"fail","Package":"example.org/fixture/conflict","FailedBuild":"example.org/fixture/conflict"}
+{"Action":"start","Package":"example.org/fixture/malformed"}
+{"Action":"output","Package":"example.org/fixture/malformed","Output":"FAIL\texample.org/fixture/malformed [build failed]\n"}
+{"Action":"fail","Package":"example.org/fixture/malformed","FailedBuild":"example.org/fixture/malformed"}
+{"ImportPath":"example.org/fixture/repeated","Action":"build-output","Output":"# example.org/fixture/repeated\n"}
+{"ImportPath":"example.org/fixture/repeated","Action":"build-output","Output":"repeated/x.go:2:11: undefined: unknown\n"}
+{"ImportPath":"example.org/fixture/repeated","Action":"build-output","Output":"repeated/x.go:2:19: undefined: other\n"}
+{"ImportPath":"example.org/fixture/repeated","Action":"build-fail"}
+{"Action":"start","Package":"example.org/fixture/missing"}
+{"Action":"start","Package":"example.org/fixture/repeated"}
+{"Action":"output","Package":"example.org/fixture/repeated","Output":"FAIL\texample.org/fixture/repeated [build failed]\n"}
+{"Action":"fail","Package":"example.org/fixture/repeated","FailedBuild":"example.org/fixture/repeated"}
+{"Action":"run","Package":"example.org/fixture/missing","Test":"TestX"}
+{"Action":"output","Package":"example.org/fixture/missing","Test":"TestX","Output":"=== RUN   TestX\n"}
+{"Action":"output","Package":"example.org/fixture/missing","Test":"TestX","Output":"--- FAIL: TestX (0.00s)\n"}
+{"Action":"fail","Package":"example.org/fixture/missing","Test":"TestX"}
+{"Action":"output","Package":"example.org/fixture/missing","Output":"FAIL\n"}
+{"Action":"output","Package":"example.org/fixture/missing","Output":"FAIL\texample.org/fixture/missing\t0.205s\n"}
+{"Action":"fail","Package":"example.org/fixture/missing"}

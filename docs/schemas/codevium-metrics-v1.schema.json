@@ -183,6 +183,12 @@
                 "invalid_sequence",
                 "ambiguous_failure",
                 "unlocated_failure",
+                "build_location_missing",
+                "build_location_malformed",
+                "build_location_conflict",
+                "test_location_missing",
+                "test_location_malformed",
+                "test_location_conflict",
                 "unfinished",
                 "no_pass",
                 "exit_mismatch"
