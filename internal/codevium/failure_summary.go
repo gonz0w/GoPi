@@ -10,15 +10,16 @@ import (
 const failureLimit = 32
 
 type failureSummary struct {
-	Tests      int          `json:"tests"`
-	Subtests   int          `json:"subtests"`
-	Multi      int          `json:"multi_test_packages"`
-	Packages   int          `json:"packages"`
-	Builds     int          `json:"builds"`
-	References int          `json:"build_references"`
-	Shared     int          `json:"shared_references"`
-	Partial    bool         `json:"partial"`
-	Tree       *failureTree `json:"test_tree,omitempty"`
+	Tests       int          `json:"tests"`
+	Subtests    int          `json:"subtests"`
+	Multi       int          `json:"multi_test_packages"`
+	Packages    int          `json:"packages"`
+	Builds      int          `json:"builds"`
+	References  int          `json:"build_references"`
+	Shared      int          `json:"shared_references"`
+	Partial     bool         `json:"partial"`
+	Tree        *failureTree `json:"test_tree,omitempty"`
+	TreeOmitted string       `json:"test_tree_omitted,omitempty"`
 }
 
 type failureTree struct {
@@ -32,9 +33,10 @@ type testKey struct{ pkg, name string }
 // with a failed child. This describes event structure only. A parent
 // can fail silently in addition to its child's failure.
 type branchTracker struct {
-	open   map[testKey]bool
-	failed map[testKey]bool
-	counts failureTree
+	open    map[testKey]bool
+	failed  map[testKey]bool
+	counts  failureTree
+	limited bool
 }
 
 func (b *branchTracker) observe(action, pkg, name string) bool {
@@ -45,17 +47,34 @@ func (b *branchTracker) observe(action, pkg, name string) bool {
 	}
 	parent := testKey{pkg: pkg}
 	if i := strings.LastIndexByte(name, '/'); i >= 0 {
-		if i == 0 || i == len(name)-1 {
+		parent.name = name[:i]
+		// A single t.Run label can contain a path or URL. Track its
+		// lifetime under an active root, but never guess a failed edge.
+		root, _, _ := strings.Cut(name, "/")
+		if _, ok := b.open[testKey{pkg, root}]; root == "" || !ok {
 			return false
 		}
-		parent.name = name[:i]
-	}
-	if _, ok := b.open[parent]; name != "" && !ok {
+		if _, ok := b.open[parent]; action == "fail" && (!ok || i == len(name)-1) {
+			return false
+		}
+	} else if _, ok := b.open[parent]; name != "" && !ok {
 		return false
+	}
+	// A matching parent must already be open when its child starts
+	// and remain open until the child finishes.
+	prefix := name + "/"
+	for other := range b.open {
+		if other.pkg == pkg && other != k && (name == "" || strings.HasPrefix(other.name, prefix)) {
+			return false
+		}
 	}
 	switch action {
 	case "start", "run":
-		if active || (action == "start") != (name == "") || len(b.open) >= 2*failureLimit {
+		if len(b.open) >= 2*failureLimit {
+			b.limited = true
+			return false
+		}
+		if active || (action == "start") != (name == "") {
 			return false
 		}
 		b.open[k] = false
@@ -64,14 +83,9 @@ func (b *branchTracker) observe(action, pkg, name string) bool {
 			return false
 		}
 		delete(b.open, k)
-		prefix := name + "/"
-		for other := range b.open {
-			if other.pkg == pkg && (name == "" || strings.HasPrefix(other.name, prefix)) {
-				return false
-			}
-		}
 		if action == "fail" {
 			if len(b.failed) >= 2*failureLimit {
+				b.limited = true
 				return false
 			}
 			b.failed[k] = true
@@ -166,7 +180,17 @@ func summarizeFailures(result sandbox.ExecutionResult, reason incompleteCheck) *
 		}
 	}
 	s.Partial = s.Partial || open != 0 || len(builds) != len(references)
-	if valid && !s.Partial && s.Tests > 0 && len(branches.open) == 0 {
+	if s.Tests == 0 {
+		return s
+	}
+	switch {
+	case s.Partial:
+		s.TreeOmitted = "partial"
+	case branches.limited:
+		s.TreeOmitted = "limit"
+	case !valid || len(branches.open) != 0:
+		s.TreeOmitted = "sequence"
+	default:
 		counts := branches.counts
 		s.Tree = &counts
 	}

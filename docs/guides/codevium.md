@@ -188,8 +188,12 @@ With `--metrics`, the attempt that reaches candidate preparation includes
   When present, `test_tree.leaves` counts failed tests without a failed child.
   `test_tree.ancestors` counts failed tests with at least one failed child in the same package.
   The two counts add up to `tests`. A parent can also fail independently without producing another event.
-  Forge omits the tree for partial captures, missing or inconsistent nesting,
-  more than 64 open packages and tests combined, or no failed tests.
+  A passing or skipped subtest can contain a path or URL in its label.
+  Forge tracks it under the open top-level test. A failed subtest requires a matching open parent.
+  For named failures without a tree, `test_tree_omitted` gives a reason.
+  `partial` means the aggregate is incomplete. `limit` means more than 64 packages and tests
+  were open at once. `sequence` means the events could not establish consistent ancestry.
+  Older reports and summaries without named failures can omit both fields.
   `multi_test_packages` counts packages with at least two test failures.
   `packages` counts package failures. `builds` counts distinct failed build keys.
   `build_references` counts package failures that cite builds.

@@ -392,6 +392,8 @@ Location failures distinguish build and test events. Missing, malformed or confl
 Optional failure summaries count events across the bounded capture. Each count stops at 32.
 For complete, matched test events the optional test tree separates failed leaves
 from failed ancestors by package and slash-delimited name. It cannot identify causes.
+Slashes inside passing or skipped labels do not require intermediate tests.
+If named failures lack a tree, Forge reports a fixed omission reason without test names.
 These diagnostics cannot authorize repair, claim or publication.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.
