@@ -46,5 +46,5 @@ func formatTimings(contextUS int64, firstTokenUS, generationUS, sandboxUS *int64
 }
 
 func formatUsage(input, cached, output, peakBytes *int64) string {
-	return fmt.Sprintf("Input tokens  %s", displayValue(input))
+	return fmt.Sprintf("Input tokens  %s\nCached input tokens  %s\nOutput tokens  %s\nPeak memory (bytes)  %s", displayValue(input), displayValue(cached), displayValue(output), displayValue(peakBytes))
 }
