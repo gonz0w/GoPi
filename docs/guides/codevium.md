@@ -149,6 +149,12 @@ Keep error logs private. Check the exit status and original receipt before furth
   across all targets and repairs, including interrupted attempts. Each total can be zero.
   These times are already part of `proposal_us`. Do not add them to elapsed time or to
   the attempt values. Older reports can omit both totals. Treat missing totals as unknown.
+- `first_token_total_us`, `generation_total_us` and `sandbox_total_us` sum each stage
+  across all attempts. If any attempt lacks a measurement, that stage's total is
+  `null`. A measured zero counts as zero. For example, if only the last target ran
+  a sandbox check, the sandbox total is `null` and the last attempt still shows
+  its duration. The other two totals depend only on their own measurements.
+  These times also fall within `proposal_us`. Older reports can omit all three fields.
 - `outcome` is `proposal` for a confirmed proposal. A failed run that was not interrupted
   reports `stopped_before_claim` in two cases. The final attempt either has
   `required_full` set to `incomplete` or has an `incomplete` stream with no `checks` record.

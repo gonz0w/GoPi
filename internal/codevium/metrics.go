@@ -105,15 +105,36 @@ func measure(ctx context.Context, enabled bool, out io.Writer, run func(context.
 		}
 	}
 	var contextTotalUS, clientTotalUS int64
+	firstTokenTotalUS := new(int64)
+	generationTotalUS := new(int64)
+	sandboxTotalUS := new(int64)
 	for _, a := range r.Attempts {
 		contextTotalUS += a.ContextUS
 		clientTotalUS += a.ClientUS
+		if a.FirstTokenUS == nil {
+			firstTokenTotalUS = nil
+		} else if firstTokenTotalUS != nil {
+			*firstTokenTotalUS += *a.FirstTokenUS
+		}
+		if a.GenerationUS == nil {
+			generationTotalUS = nil
+		} else if generationTotalUS != nil {
+			*generationTotalUS += *a.GenerationUS
+		}
+		if a.SandboxUS == nil {
+			sandboxTotalUS = nil
+		} else if sandboxTotalUS != nil {
+			*sandboxTotalUS += *a.SandboxUS
+		}
 	}
 	_ = json.NewEncoder(out).Encode(struct {
 		*report
-		ContextTotalUS int64 `json:"context_total_us"`
-		ClientTotalUS  int64 `json:"client_total_us"`
-	}{r, contextTotalUS, clientTotalUS})
+		ContextTotalUS    int64  `json:"context_total_us"`
+		ClientTotalUS     int64  `json:"client_total_us"`
+		FirstTokenTotalUS *int64 `json:"first_token_total_us"`
+		GenerationTotalUS *int64 `json:"generation_total_us"`
+		SandboxTotalUS    *int64 `json:"sandbox_total_us"`
+	}{r, contextTotalUS, clientTotalUS, firstTokenTotalUS, generationTotalUS, sandboxTotalUS})
 	return p, err
 }
 
