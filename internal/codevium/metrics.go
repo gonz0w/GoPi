@@ -97,6 +97,9 @@ func measure(ctx context.Context, enabled bool, out io.Writer, run func(context.
 	r.finish(ctx, err)
 	if r.Outcome == "unconfirmed" {
 		a := currentAttempt(ctx)
+		if a != nil && a.Stream == "incomplete" && a.Checks == nil {
+			r.Outcome = "stopped_before_claim"
+		}
 		if a != nil && a.Checks != nil && a.Checks.Required == "incomplete" {
 			r.Outcome = "stopped_before_claim"
 		}
