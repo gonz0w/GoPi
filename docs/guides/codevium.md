@@ -151,11 +151,24 @@ First token  183000
 Generation  621000
 Sandbox  unknown
 Client  5200
+
+Attempt 1 (initial)
+Input tokens  282
+Cached input tokens  0
+Output tokens  52
+Peak memory (bytes)  39691079528
 ```
 
-Each row totals one stage across targets and repairs. A recorded zero shows
+Each timing row totals one stage across targets and repairs. A recorded zero shows
 as `0`. If any attempt lacks a reading for a stage, its total shows as
 `unknown`. Timings do not establish publication or acceptance.
+
+Each attempt shows its own reported usage. Cached input tokens tell you how
+much input the provider reused. Do not add them to the input count.
+Missing usage and memory readings show as `unknown` independently.
+Peak memory is the highest byte count the provider reported during that
+attempt. Its scope depends on the provider. Do not add peaks across attempts.
+
 Choose either `--timings` or `--metrics` for a run. Neither changes stdout.
 
 Add `--metrics` to `forge codevium submit` or `forge codevium propose`.
@@ -181,6 +194,8 @@ Keep error logs private. Check the exit status and original receipt before furth
   Other failures report `unconfirmed` or `interrupted`. Either can leave publication unresolved.
   Older workers can report `unconfirmed` for a stop before claim. Never infer permission to retry.
 - Each `initial` entry covers one target. A `repair` entry covers a local retry.
+- `peak_memory_bytes` is null without a valid reading. Older reports can omit it.
+  Forge accepts whole numbers from 0 through 9007199254740991 and discards unrelated provider fields.
 - `context_us` covers function context construction and prompt assembly. The first entry includes preflight checks of all target contexts.
 - `first_token_us` measures the wait for the first nonempty text or reasoning delta.
   `generation_us` measures the remaining stream time. Both stay null if no token arrives.

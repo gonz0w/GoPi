@@ -17,6 +17,9 @@ func TestTimingsCLI(t *testing.T) {
 		}
 		var out, diag bytes.Buffer
 		err := run(t.Context(), args, &out, &diag)
+		if !strings.HasSuffix(diag.String(), "Input tokens  unknown\nCached input tokens  unknown\nOutput tokens  unknown\nPeak memory (bytes)  unknown\n") {
+			t.Errorf("%s missing usage display", action)
+		}
 		if err == nil || out.Len() != 0 || !strings.HasPrefix(diag.String(), "Worker timings (microseconds)\nContext  ") || !strings.Contains(diag.String(), "\nFirst token  unknown\nGeneration  unknown\nSandbox  unknown\nClient  ") || strings.Contains(diag.String(), "private") {
 			t.Errorf("%s missing safe timing display", action)
 		}
