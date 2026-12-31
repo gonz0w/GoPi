@@ -8,7 +8,7 @@ Forge edits existing Go function bodies. Use the manual client procedure for an 
 
 ## Use a single reviewed Go assignment
 
-Use a qualified Codevium client and server that support `codevium.local-go-work/v1`.
+Use the [qualified client and server](../testing/single-go.md) for `codevium.local-go-work/v1`.
 The controller selects `local onboard --single-go` with a clean export and one allowed edit path.
 Keep the original export for `forge codevium propose`. Use agent A only.
 This assignment has no Git import commit, second task or repair task.
@@ -186,7 +186,9 @@ The agent profile alone cannot verify acceptance.
 Open a fresh console outside the checkout. Keep deployment state outside the workspace.
 Get the project, accepted revision, acceptance receipt and expected proposals from your review records.
 Use an untouched checkout of the accepted revision as `ACCEPTED_SOURCE`.
-For a conflict, expect only the repair revision. Otherwise specify both proposal IDs separated by a comma.
+For a single Go task, expect only the original proposal ID.
+For a conflict, expect only the repair revision.
+For a pair, specify both proposal IDs separated by a comma.
 
 ```sh
 forge codevium verify --client "$BIN/codevium-client" --state "$STATE" \
