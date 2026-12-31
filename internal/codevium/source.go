@@ -225,6 +225,15 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	if len(parsed.Decls) != 1 || fs.PositionFor(parsed.End(), false).Offset != len(wrapper) {
 		return nil, rejectedBody{"extra_declaration"}
 	}
+	statements := parsed.Decls[0].(*ast.FuncDecl).Body.List
+	if len(statements) == 0 {
+		return nil, rejectedBody{"empty"}
+	}
+	if len(statements) == 1 {
+		if _, block := statements[0].(*ast.BlockStmt); block {
+			return nil, rejectedBody{"outer_block"}
+		}
+	}
 	start := set.PositionFor(target.Body.Lbrace, false).Offset
 	end := set.PositionFor(target.Body.Rbrace, false).Offset + 1
 	formatBody := func(stmts string) ([]byte, error) {

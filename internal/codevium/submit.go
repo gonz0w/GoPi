@@ -81,7 +81,7 @@ func (w worker) editOthers(ctx context.Context, a assignment, s Status, files ma
 		if !w.stillReady(ctx, s, unchanged) {
 			return denied
 		}
-		body, err := fill(ctx, w.model, a.intent, fragment)
+		body, err := fill(ctx, w.model, editGoal(t.name, a.intent), fragment)
 		if err != nil {
 			return err
 		}

@@ -83,6 +83,9 @@
         "output_tokens"
       ],
       "properties": {
+        "body_rejection": {
+          "enum": ["empty", "too_large", "markdown", "function_wrapper", "outer_block", "syntax", "extra_declaration", "format", "unchanged"]
+        },
         "kind": {
           "enum": [
             "initial",
