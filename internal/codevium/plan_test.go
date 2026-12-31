@@ -65,6 +65,9 @@ func TestGoPlan(t *testing.T) {
 				t.Fatal(err, p)
 			}
 			raw, _ := json.Marshal(r)
+			if tc.name == "timeout" && p.Reason != "interrupted" || tc.gate != "incomplete" && strings.Contains(string(raw), "incomplete_reason") {
+				t.Fatal("unexpected incomplete reason")
+			}
 			if strings.Contains(string(raw), "example.com") || strings.Contains(string(raw), "private") || strings.Contains(string(raw), "value.go") {
 				t.Fatal("report leak")
 			}

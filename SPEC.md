@@ -381,6 +381,8 @@ required evidence on a copy of the exact candidate. Cached output cannot pass.
 Optional [check metrics](docs/guides/codevium.md#interpret-go-checks) separate
 advisory observations from that gate. No test result carries over to another edit.
 Forge matches compiler output to the failed build and test output to the failed test and package.
+Distinct packages may cite one exact failed build. They share its single repair location.
+Incomplete checks can report a fixed reason without compiler text or package names.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.
 By default Forge follows up to two same-file call edges within 16 KiB.
