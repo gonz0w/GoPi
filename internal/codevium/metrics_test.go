@@ -95,6 +95,58 @@ func TestWorkerMetrics(t *testing.T) {
 	}
 }
 
+func TestWorkerStageTotals(t *testing.T) {
+	for _, tc := range []struct {
+		name                string
+		stages              [][2]int64
+		contextUS, clientUS int64
+	}{
+		{"zero", [][2]int64{{0, 0}}, 0, 0},
+		{"single", [][2]int64{{3, 17}}, 3, 17},
+		{"interrupted repair", [][2]int64{{7, 11}, {13, 0}, {0, 23}}, 20, 34},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var out bytes.Buffer
+			_, err := measure(ctx, true, &out, func(inner context.Context) (proposal, error) {
+				for i, stage := range tc.stages {
+					if i == 1 {
+						nextAttempt(inner, "initial")
+					}
+					if i == 2 {
+						nextAttempt(inner, "repair")
+					}
+					a := currentAttempt(inner)
+					a.ContextUS, a.ClientUS = stage[0], stage[1]
+					sandboxUS := int64(99)
+					a.SandboxUS = &sandboxUS
+				}
+				if tc.name == "interrupted repair" {
+					cancel()
+				}
+				return proposal{}, inner.Err()
+			})
+			var r struct {
+				report
+				Context *int64 `json:"context_total_us"`
+				Client  *int64 `json:"client_total_us"`
+			}
+			if err != ctx.Err() || json.Unmarshal(out.Bytes(), &r) != nil || len(r.Attempts) != len(tc.stages) || r.AcceptanceUS != nil {
+				t.Fatal("changed worker result or report")
+			}
+			if r.Context == nil || *r.Context != tc.contextUS || r.Client == nil || *r.Client != tc.clientUS {
+				t.Fatal("missing or incorrect stage totals")
+			}
+			for i, a := range r.Attempts {
+				if a.ContextUS != tc.stages[i][0] || a.ClientUS != tc.stages[i][1] || a.FirstTokenUS != nil || a.GenerationUS != nil || a.SandboxUS == nil || *a.SandboxUS != 99 {
+					t.Fatal("changed attempt evidence")
+				}
+			}
+		})
+	}
+}
+
 func TestIncompleteStreamEvidence(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string
