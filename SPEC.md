@@ -397,6 +397,8 @@ If named failures lack a tree, Forge reports a fixed omission reason without tes
 These diagnostics cannot authorize repair, claim or publication.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.
+When the final required check is incomplete, proposal metrics refine an otherwise
+unconfirmed outcome to `stopped_before_claim`. Success and interruption retain precedence.
 By default Forge follows up to two same-file call edges within 16 KiB.
 For a single verified submit target, `--context-files` opts into
 [scoped Go context](docs/guides/codevium.md#select-cross-file-go-context).
