@@ -185,6 +185,11 @@ With `--metrics`, the attempt that reaches candidate preparation includes
 - For failed or incomplete gate results, inspect the optional `failure_summary`.
   Forge counts events across the captured stream even after the gate rejects a result.
   `tests` includes `subtests` with slash-separated names. Parent tests can also fail.
+  When present, `test_tree.leaves` counts failed tests without a failed child.
+  `test_tree.ancestors` counts failed tests with at least one failed child in the same package.
+  The two counts add up to `tests`. A parent can also fail independently without producing another event.
+  Forge omits the tree for partial captures, missing or inconsistent nesting,
+  more than 64 open packages and tests combined, or no failed tests.
   `multi_test_packages` counts packages with at least two test failures.
   `packages` counts package failures. `builds` counts distinct failed build keys.
   `build_references` counts package failures that cite builds.
