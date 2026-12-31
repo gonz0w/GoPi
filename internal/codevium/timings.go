@@ -13,10 +13,22 @@ type phaseTimes struct {
 }
 
 func phaseTimings(attempts []*attempt, verifiedSince time.Time) phaseTimes {
-	if len(attempts) == 1 {
-		return phaseTimes{QueueWaitTotalUS: attempts[0].QueueWaitUS}
+	var result phaseTimes
+	if !verifiedSince.IsZero() {
+		us := time.Since(verifiedSince).Microseconds()
+		result.AcceptanceUS = &us
 	}
-	return phaseTimes{}
+	if len(attempts) > 0 {
+		var sum int64
+		for _, a := range attempts {
+			if a == nil || a.QueueWaitUS == nil {
+				return result
+			}
+			sum += *a.QueueWaitUS
+		}
+		result.QueueWaitTotalUS = &sum
+	}
+	return result
 }
 
 func (p phaseTimes) display() string {
