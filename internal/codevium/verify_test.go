@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -76,8 +77,23 @@ func TestVerifyAcceptance(t *testing.T) {
 			}
 			write("work", record)
 			write("verified", response)
-			var out bytes.Buffer
-			err := Run(t.Context(), call, &out)
+			var out, diag bytes.Buffer
+			timed := mode == "single" || mode == "wrong contract"
+			if timed {
+				call = append(call, "--timings")
+			}
+			err := run(t.Context(), call, &out, &diag)
+			if timed {
+				const prefix = "Worker timings (microseconds)\nQueue wait  unknown\nIndependent verification  "
+				value, ok := strings.CutPrefix(diag.String(), prefix)
+				value = strings.TrimSuffix(value, "\n")
+				_, parseErr := strconv.ParseUint(value, 10, 64)
+				if !ok || (mode == "single" && parseErr != nil) || (mode == "wrong contract" && value != "unknown") {
+					t.Fatal("wrong verification timing or unsafe diagnostics")
+				}
+			} else if diag.Len() != 0 {
+				t.Fatal("unsolicited timing")
+			}
 			if mode == "success" || mode == "single" {
 				var a Acceptance
 				if err != nil || json.Unmarshal(out.Bytes(), &a) != nil || a.Project != project || a.Composition != hash || a.Evidence != hash || strings.Contains(out.String(), state) {

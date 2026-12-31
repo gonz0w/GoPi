@@ -117,7 +117,8 @@ func (a *App) workspaceInput(val string) {
 		var timings string
 		if verify {
 			request := codevium.Verification{Client: v[0], State: v[1], Work: v[2], Source: v[3], Project: v[4], Revision: v[5], Receipt: v[6], Members: v[7]}
-			result, failure := request.Verify(ctx)
+			result, display, failure := request.VerifyWithTimings(ctx)
+			timings = display
 			err = failure
 			body, _ := json.MarshalIndent(result, "", "  ")
 			topic = help.Topic{ID: "codevium", Title: "Verified Codevium acceptance", Body: string(body)}

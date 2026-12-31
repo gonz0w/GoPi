@@ -27,13 +27,22 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 		var v Verification
 		f := flag.NewFlagSet("verify", flag.ContinueOnError)
 		f.SetOutput(io.Discard)
+		f.BoolVar(&timings, "timings", false, "")
 		for key, value := range map[string]*string{"client": &v.Client, "state": &v.State, "work": &v.Work, "source": &v.Source, "project": &v.Project, "revision": &v.Revision, "receipt": &v.Receipt, "expect-members": &v.Members} {
 			f.StringVar(value, key, "", "")
 		}
 		if f.Parse(args[1:]) != nil || f.NArg() != 0 {
 			return errors.New("invalid verification arguments")
 		}
-		a, err := v.Verify(ctx)
+		var a Acceptance
+		var err error
+		if timings {
+			var display string
+			a, display, err = v.VerifyWithTimings(ctx)
+			_, _ = io.WriteString(diagnostics, display+"\n")
+		} else {
+			a, err = v.Verify(ctx)
+		}
 		if err != nil {
 			return err
 		}

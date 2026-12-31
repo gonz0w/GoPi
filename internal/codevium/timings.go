@@ -4,7 +4,47 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 )
+
+type phaseTimes struct {
+	QueueWaitTotalUS *int64 `json:"queue_wait_total_us"`
+	AcceptanceUS     *int64 `json:"acceptance_us"`
+}
+
+func phaseTimings(attempts []*attempt, verifiedSince time.Time) phaseTimes {
+	var result phaseTimes
+	if !verifiedSince.IsZero() {
+		us := time.Since(verifiedSince).Microseconds()
+		result.AcceptanceUS = &us
+	}
+	if len(attempts) > 0 {
+		var sum int64
+		for _, a := range attempts {
+			if a == nil || a.QueueWaitUS == nil {
+				return result
+			}
+			sum += *a.QueueWaitUS
+		}
+		result.QueueWaitTotalUS = &sum
+	}
+	return result
+}
+
+func (p phaseTimes) display() string {
+	return fmt.Sprintf("Queue wait  %s\nIndependent verification  %s", displayValue(p.QueueWaitTotalUS), displayValue(p.AcceptanceUS))
+}
+
+// VerifyWithTimings measures the signed acceptance check for this invocation.
+// Failed checks provide no verified duration.
+func (v Verification) VerifyWithTimings(ctx context.Context) (Acceptance, string, error) {
+	started := time.Now()
+	result, err := v.Verify(ctx)
+	if err != nil {
+		started = time.Time{}
+	}
+	return result, "Worker timings (microseconds)\n" + phaseTimings(nil, started).display(), err
+}
 
 // SubmitWithTimings returns the same submission result with a redacted display
 // for the native operator, including when the worker returns an error.
@@ -16,6 +56,7 @@ func timedWorker(ctx context.Context, run func(context.Context) (proposal, error
 	p, m, err := collectMetrics(ctx, run)
 	var display strings.Builder
 	display.WriteString(formatTimings(m.ContextTotalUS, m.FirstTokenTotalUS, m.GenerationTotalUS, m.SandboxTotalUS, m.ClientTotalUS))
+	display.WriteString("\n" + m.phaseTimes.display())
 	for i, a := range m.Attempts {
 		kind := "initial"
 		if a.Kind == "repair" {

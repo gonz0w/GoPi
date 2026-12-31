@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"time"
 
 	"forge/internal/model"
@@ -16,15 +17,16 @@ type report struct {
 	SchemaVersion int        `json:"schema_version"`
 	Attempts      []*attempt `json:"attempts"`
 	ProposalUS    int64      `json:"proposal_us"`
-	AcceptanceUS  *int64     `json:"acceptance_us"`
-	Outcome       string     `json:"outcome"`
-	start         time.Time
+	phaseTimes
+	Outcome string `json:"outcome"`
+	start   time.Time
 }
 type attempt struct {
 	BodyRejection   string       `json:"body_rejection,omitempty"`
 	Checks          *goChecks    `json:"checks,omitempty"`
 	Kind            string       `json:"kind"`
 	ContextUS       int64        `json:"context_us"`
+	QueueWaitUS     *int64       `json:"queue_wait_us"`
 	FirstTokenUS    *int64       `json:"first_token_us"`
 	GenerationUS    *int64       `json:"generation_us"`
 	SandboxUS       *int64       `json:"sandbox_us"`
@@ -111,6 +113,7 @@ func collectMetrics(ctx context.Context, run func(context.Context) (proposal, er
 	ctx, r := startReport(ctx)
 	p, err := run(ctx)
 	r.finish(ctx, err)
+	r.phaseTimes = phaseTimings(r.Attempts, time.Time{})
 	if r.Outcome == "unconfirmed" {
 		a := currentAttempt(ctx)
 		if a != nil && a.Stream == "incomplete" && a.Checks == nil {
@@ -167,6 +170,9 @@ func (a *attempt) usage(u *model.Usage) {
 	observe(&a.Input, u.InputTokens, u.InputSource)
 	observe(&a.Cached, u.CachedInputTokens, u.CachedSource)
 	observe(&a.Output, u.OutputTokens, u.OutputSource)
+	if wait := reportedQueue(u.ProviderStats); wait != nil {
+		a.QueueWaitUS = wait
+	}
 	// Extension numbers arrive as JSON float64 values. Only retain an
 	// exact, nonnegative byte count, never the provider map.
 	if n, ok := u.ProviderStats["peak_memory_bytes"].(float64); ok && n >= 0 && n < 1<<53 && float64(int64(n)) == n {
@@ -174,6 +180,22 @@ func (a *attempt) usage(u *model.Usage) {
 			a.PeakMemoryBytes = new(int64(n))
 		}
 	}
+}
+
+// Queue evidence can appear in several places in the same request.
+// Lock wait includes other work and cannot establish time in the queue.
+func reportedQueue(stats map[string]any) *int64 {
+	spans, _ := stats["ttft_spans"].(map[string]any)
+	details, _ := spans["details"].(map[string]any)
+	scheduler, _ := details["scheduler"].(map[string]any)
+	exclusive, _ := spans["exclusive_s"].(map[string]any)
+	for _, v := range []any{stats["queue_wait_s"], scheduler["queue_wait_s"], exclusive["scheduler_queue_s"]} {
+		// Worker invocations have a five-minute deadline.
+		if s, ok := v.(float64); ok && s >= 0 && s <= 300 {
+			return new(int64(math.Round(s * 1e6)))
+		}
+	}
+	return nil
 }
 
 func timedContext(ctx context.Context, src []byte, name, file string) (string, error) {
