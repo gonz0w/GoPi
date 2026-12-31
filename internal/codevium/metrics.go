@@ -87,11 +87,26 @@ func (r *report) finish(ctx context.Context, err error) {
 	}
 }
 
+type workerReport struct {
+	*report
+	ContextTotalUS    int64  `json:"context_total_us"`
+	ClientTotalUS     int64  `json:"client_total_us"`
+	FirstTokenTotalUS *int64 `json:"first_token_total_us"`
+	GenerationTotalUS *int64 `json:"generation_total_us"`
+	SandboxTotalUS    *int64 `json:"sandbox_total_us"`
+}
+
 // Metrics are best effort. A failed diagnostic write cannot change publication.
 func measure(ctx context.Context, enabled bool, out io.Writer, run func(context.Context) (proposal, error)) (proposal, error) {
 	if !enabled {
 		return run(ctx)
 	}
+	p, totals, err := collectMetrics(ctx, run)
+	_ = json.NewEncoder(out).Encode(totals)
+	return p, err
+}
+
+func collectMetrics(ctx context.Context, run func(context.Context) (proposal, error)) (proposal, workerReport, error) {
 	ctx, r := startReport(ctx)
 	p, err := run(ctx)
 	r.finish(ctx, err)
@@ -127,15 +142,7 @@ func measure(ctx context.Context, enabled bool, out io.Writer, run func(context.
 			*sandboxTotalUS += *a.SandboxUS
 		}
 	}
-	_ = json.NewEncoder(out).Encode(struct {
-		*report
-		ContextTotalUS    int64  `json:"context_total_us"`
-		ClientTotalUS     int64  `json:"client_total_us"`
-		FirstTokenTotalUS *int64 `json:"first_token_total_us"`
-		GenerationTotalUS *int64 `json:"generation_total_us"`
-		SandboxTotalUS    *int64 `json:"sandbox_total_us"`
-	}{r, contextTotalUS, clientTotalUS, firstTokenTotalUS, generationTotalUS, sandboxTotalUS})
-	return p, err
+	return p, workerReport{r, contextTotalUS, clientTotalUS, firstTokenTotalUS, generationTotalUS, sandboxTotalUS}, err
 }
 
 func observe(dst **observation, value int, source model.TokenSource) {

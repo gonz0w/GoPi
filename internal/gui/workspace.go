@@ -114,6 +114,7 @@ func (a *App) workspaceInput(val string) {
 		defer cancel()
 		var topic help.Topic
 		var err error
+		var timings string
 		if verify {
 			request := codevium.Verification{Client: v[0], State: v[1], Work: v[2], Source: v[3], Project: v[4], Revision: v[5], Receipt: v[6], Members: v[7]}
 			result, failure := request.Verify(ctx)
@@ -121,7 +122,8 @@ func (a *App) workspaceInput(val string) {
 			body, _ := json.MarshalIndent(result, "", "  ")
 			topic = help.Topic{ID: "codevium", Title: "Verified Codevium acceptance", Body: string(body)}
 		} else if submit {
-			result, failure := job.Submit(ctx)
+			result, display, failure := job.SubmitWithTimings(ctx)
+			timings = display
 			err = failure
 			topic = help.Topic{ID: "codevium", Title: "Codevium proposal awaiting verification", Body: fmt.Sprintf("Project %s\nTask %s\nProposal %s", p.Project, result.Task, result.Revision)}
 		} else {
@@ -135,11 +137,17 @@ func (a *App) workspaceInput(val string) {
 			a.cancelling = false
 			a.cancel = nil
 			a.status = ""
-			if err != nil {
-				a.showHelpTopic(help.Topic{ID: "codevium", Title: "Check Codevium status before retry", Body: err.Error()})
-				return
-			}
-			a.showHelpTopic(topic)
+			a.showHelpTopic(workspaceResult(topic, err, timings))
 		})
 	})
+}
+
+func workspaceResult(topic help.Topic, err error, timings string) help.Topic {
+	if err != nil {
+		topic = help.Topic{ID: "codevium", Title: "Check Codevium status before retry", Body: err.Error()}
+	}
+	if timings != "" {
+		topic.Body += "\n\n" + timings
+	}
+	return topic
 }

@@ -18,8 +18,8 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 	return run(ctx, args, out, os.Stderr)
 }
 func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
-	var metrics bool
-	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS] [--context-files PATHS] [--metrics]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics]]")
+	var metrics, timings bool
+	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS] [--context-files PATHS] [--metrics | --timings]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics | --timings]]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -50,6 +50,7 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 		}
 		if args[0] == "submit" {
 			f.BoolVar(&metrics, "metrics", false, "")
+			f.BoolVar(&timings, "timings", false, "")
 			f.StringVar(&job.Targets, "targets", "", "")
 			f.StringVar(&job.Intent, "intent", "", "")
 			f.StringVar(&job.ContextFiles, "context-files", "", "")
@@ -67,7 +68,7 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 		var err error
 		switch args[0] {
 		case "submit":
-			workspace, err = measure(ctx, metrics, diagnostics, job.Submit)
+			workspace, err = runWorker(ctx, metrics, timings, diagnostics, job.Submit)
 		case "lookup":
 			workspace, err = p.lookup(ctx, receipt)
 		default:
@@ -101,6 +102,7 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 		f.StringVar(&a.intent, "intent", "", "")
 		f.StringVar(&name, "model", "", "")
 		f.BoolVar(&metrics, "metrics", false, "")
+		f.BoolVar(&timings, "timings", false, "")
 		f.BoolVar(&advice, "advice", false, "")
 		f.IntVar(&port, "port", 0, "")
 	default:
@@ -135,10 +137,22 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 				return err
 			}
 		}
-		result, err = measure(ctx, metrics, diagnostics, func(ctx context.Context) (proposal, error) { return w.propose(ctx, a) })
+		result, err = runWorker(ctx, metrics, timings, diagnostics, func(ctx context.Context) (proposal, error) { return w.propose(ctx, a) })
 	}
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(out).Encode(result)
+}
+
+func runWorker(ctx context.Context, metrics, timings bool, out io.Writer, run func(context.Context) (proposal, error)) (proposal, error) {
+	if !timings {
+		return measure(ctx, metrics, out, run)
+	}
+	if metrics {
+		return proposal{}, errors.New("choose either --metrics or --timings")
+	}
+	p, display, err := timedWorker(ctx, run)
+	_, _ = io.WriteString(out, display+"\n")
+	return p, err
 }
