@@ -262,7 +262,12 @@ The model receives the target and cited helpers up to two direct calls away in t
 The source budget is 16 KiB. The model cannot invoke tools or edit helpers.
 Forge permits a new body only. Methods, test files, links and multi-file edits are outside the single-function `propose` command.
 The model must return all replacement statements for the named function.
-Forge rejects empty or comment-only bodies, replies above 32 KiB, Markdown fences, function wrappers and a single outer block.
+Use plain Go statements. Forge also accepts one block with a standalone opener of three backticks followed by lowercase `go`.
+Close it with exactly three backticks on their own line. Use LF or CRLF.
+Only whitespace can surround the block. Extra triple backticks anywhere inside the block cause rejection.
+The 32 KiB reply limit includes both delimiters.
+Forge checks the enclosed statements exactly as it checks plain Go.
+Forge rejects empty or comment-only bodies, function wrappers and a single outer block.
 It also rejects syntax errors, extra declarations, format failures and unchanged bodies.
 Forge does not extract a snippet or retry a rejected body.
 Forge checks the baseline tree before inference and the assignment again before publication.

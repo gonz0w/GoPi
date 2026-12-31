@@ -154,7 +154,9 @@ func TestColdBodyRejections(t *testing.T) {
 		{"return 1 }\nfunc Private(){", "extra_declaration"},
 		{"return private +", "syntax"},
 		{"func F() int { return 1 }", "function_wrapper"},
-		{"```go\nreturn 1\n```", "markdown"},
+		{"```go\nreturn 1\n```\nprivate", "markdown"},
+		{"```go\nreturn 0\n```", "unchanged"},
+		{"```go\nreturn private +\n```", "syntax"},
 	} {
 		code, err := replaceBody(src, "F", tc.body)
 		if code != nil || !errors.Is(err, badEdit) || err.Error() != badEdit.Error() {

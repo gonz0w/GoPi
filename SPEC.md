@@ -354,6 +354,8 @@ Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
 The worker names the selected function and requests its complete replacement statements.
+One complete triple-backtick block with the exact language tag `go` can wrap the statements.
+The worker accepts only whitespace outside the block. The same size and source checks apply.
 An empty reply or a single outer block stops the edit before isolated checks.
 Optional attempt metrics record only a fixed body rejection category.
 A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
