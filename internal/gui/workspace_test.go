@@ -11,7 +11,8 @@ import (
 )
 
 func TestWorkspaceTimingDisplay(t *testing.T) {
-	const display = "Worker timings (microseconds)\nContext  0\nFirst token  unknown\nGeneration  unknown\nSandbox  unknown\nClient  4"
+	const display = "Worker timings (microseconds)\nContext  0\nFirst token  unknown\nGeneration  unknown\nSandbox  unknown\nClient  4" +
+		"\n\nAttempt 1 (initial)\nInput tokens  20\nCached input tokens  0\nOutput tokens  8\nPeak memory (bytes)  unknown"
 	topic := help.Topic{ID: "codevium", Title: "Awaiting verification", Body: "Proposal pending"}
 	got := workspaceResult(topic, nil, display)
 	if got.Title != topic.Title || got.Body != topic.Body+"\n\n"+display {

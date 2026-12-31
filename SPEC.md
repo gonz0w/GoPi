@@ -407,6 +407,9 @@ All five totals describe time already included in the proposal duration.
 CLI `submit` and `propose` offer `--timings` on stderr as an alternative to
 `--metrics`. The Gio `/codevium-submit` result uses the same five rows on
 success or failure. Both show microseconds and preserve unknown readings.
+Both also show input, cached input and output token counts and reported peak
+memory in bytes for each attempt. Missing readings stay unknown independently.
+The worker records the highest valid provider peak per attempt and never sums peaks.
 By default Forge follows up to two same-file call edges within 16 KiB.
 For a single verified submit target, `--context-files` opts into
 [scoped Go context](docs/guides/codevium.md#select-cross-file-go-context).

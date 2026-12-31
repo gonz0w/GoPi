@@ -21,20 +21,21 @@ type report struct {
 	start         time.Time
 }
 type attempt struct {
-	BodyRejection string       `json:"body_rejection,omitempty"`
-	Checks        *goChecks    `json:"checks,omitempty"`
-	Kind          string       `json:"kind"`
-	ContextUS     int64        `json:"context_us"`
-	FirstTokenUS  *int64       `json:"first_token_us"`
-	GenerationUS  *int64       `json:"generation_us"`
-	SandboxUS     *int64       `json:"sandbox_us"`
-	ClientUS      int64        `json:"client_us"`
-	TotalUS       int64        `json:"total_us"`
-	Stream        string       `json:"stream"`
-	Input         *observation `json:"input_tokens"`
-	Cached        *observation `json:"cached_input_tokens"`
-	Output        *observation `json:"output_tokens"`
-	start         time.Time
+	BodyRejection   string       `json:"body_rejection,omitempty"`
+	Checks          *goChecks    `json:"checks,omitempty"`
+	Kind            string       `json:"kind"`
+	ContextUS       int64        `json:"context_us"`
+	FirstTokenUS    *int64       `json:"first_token_us"`
+	GenerationUS    *int64       `json:"generation_us"`
+	SandboxUS       *int64       `json:"sandbox_us"`
+	ClientUS        int64        `json:"client_us"`
+	TotalUS         int64        `json:"total_us"`
+	Stream          string       `json:"stream"`
+	Input           *observation `json:"input_tokens"`
+	Cached          *observation `json:"cached_input_tokens"`
+	Output          *observation `json:"output_tokens"`
+	PeakMemoryBytes *int64       `json:"peak_memory_bytes"`
+	start           time.Time
 }
 type observation struct {
 	Tokens int    `json:"tokens"`
@@ -166,6 +167,13 @@ func (a *attempt) usage(u *model.Usage) {
 	observe(&a.Input, u.InputTokens, u.InputSource)
 	observe(&a.Cached, u.CachedInputTokens, u.CachedSource)
 	observe(&a.Output, u.OutputTokens, u.OutputSource)
+	// Extension numbers arrive as JSON float64 values. Only retain an
+	// exact, nonnegative byte count, never the provider map.
+	if n, ok := u.ProviderStats["peak_memory_bytes"].(float64); ok && n >= 0 && n < 1<<53 && float64(int64(n)) == n {
+		if a.PeakMemoryBytes == nil || int64(n) > *a.PeakMemoryBytes {
+			a.PeakMemoryBytes = new(int64(n))
+		}
+	}
 }
 
 func timedContext(ctx context.Context, src []byte, name, file string) (string, error) {
