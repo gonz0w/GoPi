@@ -145,9 +145,10 @@ The normal proposal result stays on stdout. On failure, a separate error line ca
 Keep error logs private. Check the exit status and original receipt before further action.
 
 - `proposal_us` covers the worker invocation in microseconds. `acceptance_us` stays null because verification runs separately.
-- `outcome` is `proposal` for a confirmed proposal. A failed run reports
-  `stopped_before_claim` when the final attempt has `required_full` set to `incomplete`
-  and the run was not interrupted. Earlier attempts cannot establish this outcome.
+- `outcome` is `proposal` for a confirmed proposal. A failed run that was not interrupted
+  reports `stopped_before_claim` in two cases. The final attempt either has
+  `required_full` set to `incomplete` or has an `incomplete` stream with no `checks` record.
+  An empty `checks` object still counts as a record. Earlier attempts cannot establish this outcome.
   Other failures report `unconfirmed` or `interrupted`. Either can leave publication unresolved.
   Older workers can report `unconfirmed` for a stop before claim. Never infer permission to retry.
 - Each `initial` entry covers one target. A `repair` entry covers a local retry.
