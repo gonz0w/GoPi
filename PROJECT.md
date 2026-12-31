@@ -4,7 +4,7 @@
 
 Read the [Agent Temper core](.agent-temper/METHOD.md#start-here) and the selected work item.
 Use the [workflow](.agent-temper/docs/reference/workflow.md) for the next action.
-This checkout uses [revision 238c13ed](.agent-temper/SOURCE.md) with the [GitHub profile](.agent-temper/profiles/github.md).
+This checkout uses [revision e81d6eac](.agent-temper/SOURCE.md) with the [GitHub profile](.agent-temper/profiles/github.md).
 The repository owner controls policy changes. Record explicit changes in the affected policy and work item.
 The upstream copy stays unchanged until a reviewed update.
 
@@ -35,9 +35,19 @@ Require separate review, [CI](.github/workflows/ci.yml) and [owner approval](CON
 Only the release owner can release after the required decision and evidence.
 
 Use the [artifact rules](.agent-temper/docs/reference/artifact-lifecycle.md).
-Keep three completed cycles per suite, platform and architecture, plus holds and compact evidence.
+Keep at most two completed cycles of detailed logs per suite, platform and architecture.
+Keep compact results and distinct failure diagnostics.
+Protect active work, investigations, recovery inputs and shared dependencies.
 Before large runs, identify storage limits, owners and cleanup authority.
-This is a manual rule. Preserve active work and recovery inputs.
+
+The test and race targets stream output.
+The [deployment test](scripts/test-deploy.sh) and [smoke test](scripts/smoke.sh) remove their own temporary directories on shell exit.
+They do not rotate external captures.
+Record the command, source, inputs, result and useful diagnostics in the issue.
+Apply the two-cycle limit to authorized external captures.
+After a forced stop, verify ownership and dependencies before cleanup.
+Do not use the clean target to remove shared output.
+
 Adoption grants no cleanup, network, publication or release permissions.
 
 ## Work through Forge
