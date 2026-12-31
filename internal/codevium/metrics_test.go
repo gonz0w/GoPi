@@ -92,6 +92,25 @@ func TestWorkerMetrics(t *testing.T) {
 	}
 }
 
+func TestRejectionMetrics(t *testing.T) {
+	for _, tc := range []struct{ reason, want string }{
+		{"format", "format"}, {"syntax", "syntax"}, {"private diagnostic", ""},
+	} {
+		var out bytes.Buffer
+		rejection := rejectedBody{tc.reason}
+		_, err := measure(t.Context(), true, &out, func(ctx context.Context) (proposal, error) {
+			nextAttempt(ctx, "repair")
+			return proposal{}, rejection
+		})
+		var r report
+		if err != rejection || err.Error() != badEdit.Error() || json.Unmarshal(out.Bytes(), &r) != nil ||
+			len(r.Attempts) != 2 || r.Attempts[0].BodyRejection != "" ||
+			r.Attempts[1].BodyRejection != tc.want || strings.Contains(out.String(), "private") {
+			t.Fatal("wrong rejection attribution or disclosure")
+		}
+	}
+}
+
 func TestEmptyInterruptedMetrics(t *testing.T) {
 	ctx, r := startReport(t.Context())
 	_, err := fill(ctx, measuredModel{}, "private", "private")

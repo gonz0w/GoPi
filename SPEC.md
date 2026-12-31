@@ -353,6 +353,9 @@ The controller must verify the proposed tree with the independent Codevium Go su
 Only explicit local agent identities can inspect, propose and recover.
 Proposal scope intersects the current grant with the operator-selected Go function.
 Forge checks the work tree identity before inference. Only the function body can change.
+The worker names the selected function and requests its complete replacement statements.
+An empty reply or a single outer block stops the edit before isolated checks.
+Optional attempt metrics record only a fixed body rejection category.
 A failed or unavailable isolated check blocks submission. The client enforces the final ownership fence.
 The default worker uses the pinned Alpine image. A dedicated build can bind a [local image ID](docs/testing/offline-worker.md).
 The same offline command, limits and evidence rules apply to either image.

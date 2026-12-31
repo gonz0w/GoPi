@@ -200,7 +200,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		if (attempt > 0 || w.client.selection != nil) && !w.stillReady(ctx, s, unchanged) {
 			return empty, denied
 		}
-		body, err := fill(ctx, w.model, a.intent, fragment, repair...)
+		body, err := fill(ctx, w.model, editGoal(a.name, a.intent), fragment, repair...)
 		if err != nil {
 			return empty, err
 		}
@@ -238,7 +238,7 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		}
 		nextAttempt(ctx, "repair")
 		// Keep the original prefix and send no test-controlled diagnostic text.
-		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + location + ". Correct the body. Return only Go statements."}}
+		repair = []model.Message{{Role: "assistant", Content: body}, {Role: "user", Content: "The check failed at " + location + ". Correct the complete body of " + a.name + ". Return only Go statements."}}
 		if attempt == 1 {
 			current, err := w.client.inspect(ctx)
 			if err != nil || !reflect.DeepEqual(s, current) || !unchanged() || !current.allowed(w.client.role(), a.file) {
@@ -274,6 +274,14 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		return empty, unresolved
 	}
 	return proposal{Task: s.Task.ID, Revision: reply.Revision}, nil
+}
+
+// The fragment may contain several read-only helpers. Name the selected
+// function explicitly, without changing the intent sent to Codevium.
+func editGoal(name, intent string) string {
+	return "Replace the complete body of " + name + ". " + intent +
+		"\nKeep all unaffected statements and return paths. Use existing imports. " +
+		"Return the entire updated sequence of statements, without the function header or enclosing braces."
 }
 
 func fill(ctx context.Context, m model.Model, intent, fragment string, repair ...model.Message) (string, error) {
@@ -320,13 +328,16 @@ func fill(ctx context.Context, m model.Model, intent, fragment string, repair ..
 		switch ev.Type {
 		case model.TextDelta:
 			if b.Len()+len(ev.Text) > 32768 {
-				return "", badEdit
+				return "", rejectedBody{"too_large"}
 			}
 			b.WriteString(ev.Text)
 		case model.CompletedEvent:
 			body := strings.TrimSpace(b.String())
-			if body == "" || ctx.Err() != nil {
+			if ctx.Err() != nil {
 				return "", badEdit
+			}
+			if body == "" {
+				return "", rejectedBody{"empty"}
 			}
 			if metric != nil {
 				metric.Stream = "complete"

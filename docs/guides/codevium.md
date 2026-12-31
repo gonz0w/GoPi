@@ -153,6 +153,10 @@ Keep error logs private. Check the exit status and original receipt before furth
 - `client_us` sums installed client calls. `sandbox_us` stays null until the combined check runs.
   `total_us` also includes file work and other overhead.
 - `stream` distinguishes complete, incomplete, interrupted and unstarted streams.
+- `body_rejection` identifies a rejected edit on the affected attempt.
+  A complete stream can contain invalid Go. No category means the worker recorded no body rejection.
+  It does not prove that checks passed or a proposal exists.
+  The [schema](../schemas/codevium-metrics-v1.schema.json) lists the fixed categories. Forge omits model text and parser messages.
   Missing counters stay null. A reported zero remains zero.
   Standard usage takes precedence over provider statistics for each counter.
   Only reported cached input tokens indicate reuse.
@@ -257,6 +261,10 @@ Use a non-secret intent. It reaches both the local model and Codevium.
 The model receives the target and cited helpers up to two direct calls away in the same file.
 The source budget is 16 KiB. The model cannot invoke tools or edit helpers.
 Forge permits a new body only. Methods, test files, links and multi-file edits are outside the single-function `propose` command.
+The model must return all replacement statements for the named function.
+Forge rejects empty or comment-only bodies, replies above 32 KiB, Markdown fences, function wrappers and a single outer block.
+It also rejects syntax errors, extra declarations, format failures and unchanged bodies.
+Forge does not extract a snippet or retry a rejected body.
 Forge checks the baseline tree before inference and the assignment again before publication.
 Docker runs `go test -json -count=1 -timeout=45s ./...` on a separate copy with container networking disabled.
 At least one named test must pass. Empty or truncated test evidence blocks the proposal.

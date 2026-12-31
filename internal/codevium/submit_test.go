@@ -142,6 +142,11 @@ func TestRepairProposal(t *testing.T) {
 				if err != nil || result.Task != s.Task.ID || sent != nil || len(mdl.requests) != 2 {
 					t.Fatalf("repair failed: %v", err)
 				}
+				for i, name := range []string{"y", "x"} {
+					if !strings.Contains(mdl.requests[i].Messages[1].Content, "complete body of "+name+".") {
+						t.Fatal("wrong model target")
+					}
+				}
 			} else if err == nil || !os.IsNotExist(sent) || mode == "outside" && len(mdl.requests) != 0 {
 				t.Fatal("unsafe repair")
 			}
