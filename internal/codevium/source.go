@@ -203,8 +203,31 @@ func functionContext(src []byte, name, path string) (string, error) {
 	return b.String(), nil
 }
 
+// Accept one complete Go envelope. Never search for a usable snippet or
+// discard surrounding prose. The stream limit includes the delimiters.
+func unwrapGoBody(reply string) (string, error) {
+	text := strings.TrimSpace(reply)
+	const fence = "```"
+	if !strings.HasPrefix(text, fence) {
+		return text, nil
+	}
+	open, rest, ok := strings.Cut(text, "\n")
+	if !ok || strings.TrimSuffix(open, "\r") != fence+"go" {
+		return "", rejectedBody{"markdown"}
+	}
+	body, ok := strings.CutSuffix(rest, "\n"+fence)
+	if !ok || strings.Contains(body, fence) {
+		return "", rejectedBody{"markdown"}
+	}
+	return strings.TrimSpace(body), nil
+}
+
 func replaceBody(src []byte, name, body string) ([]byte, error) {
 	set, target, err := targetFunction(src, name)
+	if err != nil {
+		return nil, err
+	}
+	body, err = unwrapGoBody(body)
 	if err != nil {
 		return nil, err
 	}
@@ -213,14 +236,10 @@ func replaceBody(src []byte, name, body string) ([]byte, error) {
 	wrapper := "package p\nfunc f(){\n" + body + "\n}"
 	parsed, err := parser.ParseFile(fs, "body.go", wrapper, 0)
 	if err != nil {
-		switch text := strings.TrimSpace(body); {
-		case strings.HasPrefix(text, "```"):
-			return nil, rejectedBody{"markdown"}
-		case strings.HasPrefix(text, "func "):
+		if strings.HasPrefix(body, "func ") {
 			return nil, rejectedBody{"function_wrapper"}
-		default:
-			return nil, rejectedBody{"syntax"}
 		}
+		return nil, rejectedBody{"syntax"}
 	}
 	if len(parsed.Decls) != 1 || fs.PositionFor(parsed.End(), false).Offset != len(wrapper) {
 		return nil, rejectedBody{"extra_declaration"}

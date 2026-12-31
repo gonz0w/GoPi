@@ -173,6 +173,30 @@ func (m *fixedModel) Stream(_ context.Context, r model.Request) (<-chan model.Mo
 	return ch, nil
 }
 
+func TestFenceStreamLimit(t *testing.T) {
+	const start, end = "```go\nreturn 2", "\n```"
+	for _, size := range []int{32768, 32769} {
+		m := measuredModel{[]model.ModelEvent{
+			{Type: model.TextDelta, Text: start + strings.Repeat(" ", size-len(start)-len(end))},
+			{Type: model.TextDelta, Text: end},
+			{Type: model.CompletedEvent},
+		}}
+		body, err := fill(t.Context(), m, "double", "func F() int {return 1}")
+		if size > 32768 {
+			if err != (rejectedBody{"too_large"}) || body != "" {
+				t.Fatal("closing fence exceeded the stream limit")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := replaceBody([]byte("package p\nfunc F() int {return 1}"), "F", body); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestPublicationBoundary(t *testing.T) {
 	for _, mode := range []string{"invalid body", "unchanged body", "markdown", "wrapper", "extra", "empty", "oversize", "block", "comments", "unknown claim", "malformed claim", "claim epoch", "claim baseline", "claim version", "lost claim", "wrong claim", "expired claim", "invalid claim", "changed after claim", "missing receipt", "public work", "link work", "large work", "changed work", "alias", "advice", "outside read", "repair limit", "stale", "check failure", "lost reply", "unknown publication", "wrong baseline", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
@@ -226,10 +250,13 @@ func TestPublicationBoundary(t *testing.T) {
 			c := localClient{binary: bin, state: state, work: work, agent: "agent-a"}
 			checked := false
 			mdl := &fixedModel{}
+			if mode == "check failure" || mode == "lost reply" {
+				mdl.first = "```go\nreturn n * 2\n```"
+			}
 			w := worker{client: c, model: mdl, check: func(_ context.Context, dir string) error {
 				checked = true
 				data, err := os.ReadFile(filepath.Join(dir, "x.go"))
-				if err != nil || !bytes.Contains(data, []byte("n * 2")) {
+				if err != nil || !bytes.Contains(data, []byte("n * 2")) || bytes.Contains(data, []byte("```")) {
 					t.Fatal("wrong test input")
 				}
 				write(filepath.Join(dir, "injected"), []byte("test side effect"), 0644)
@@ -270,7 +297,7 @@ func TestPublicationBoundary(t *testing.T) {
 			rejected := map[string]struct{ body, reason string }{
 				"invalid body":   {"return private +", "syntax"},
 				"unchanged body": {"return n", "unchanged"},
-				"markdown":       {"```go\nreturn n+2\n```", "markdown"},
+				"markdown":       {"```go\nreturn n+2\n```\nprivate", "markdown"},
 				"wrapper":        {"func Double(n int) int {return n+2}", "function_wrapper"},
 				"extra":          {"return n+2 }\nfunc Private(){", "extra_declaration"},
 				"empty":          {"   ", "empty"},
