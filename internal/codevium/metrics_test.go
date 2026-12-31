@@ -92,6 +92,46 @@ func TestWorkerMetrics(t *testing.T) {
 	}
 }
 
+func TestMeasureOutcomePrecedence(t *testing.T) {
+	for _, tc := range []struct {
+		name, want              string
+		success, cancel, repair bool
+	}{
+		{"cancelled", "interrupted", false, true, false},
+		{"success", "proposal", true, false, false},
+		{"cancel after success", "proposal", true, true, false},
+		{"repair without evidence", "unconfirmed", false, false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var out bytes.Buffer
+			var wantErr error
+			if !tc.success {
+				wantErr = errors.New("private failure")
+			}
+			want := proposal{Revision: "private revision"}
+			got, err := measure(ctx, true, &out, func(inner context.Context) (proposal, error) {
+				currentAttempt(inner).Checks = &goChecks{Required: "incomplete"}
+				if tc.repair {
+					nextAttempt(inner, "repair")
+				}
+				if tc.cancel {
+					cancel()
+				}
+				return want, wantErr
+			})
+			if got != want || err != wantErr || strings.Contains(out.String(), "private") {
+				t.Fatal("changed result or disclosed private data")
+			}
+			var r report
+			if json.Unmarshal(out.Bytes(), &r) != nil || r.Outcome != tc.want {
+				t.Fatalf("got %q, want %q", r.Outcome, tc.want)
+			}
+		})
+	}
+}
+
 func TestRejectionMetrics(t *testing.T) {
 	for _, tc := range []struct{ reason, want string }{
 		{"format", "format"}, {"syntax", "syntax"}, {"private diagnostic", ""},

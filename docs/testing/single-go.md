@@ -25,6 +25,33 @@ These hashes identify the tested binaries, not every rebuild of that commit.
 Check the binaries with `shasum -a 256` and the image ID with `docker image inspect`.
 Stop on a mismatch. Qualify replacements before use.
 
+## Outcome contract for GoPi #145
+
+Use the private controller test with SHA-256 `3f436a56835f0318e589aa1c75f81d341b8c8eaa41db3f39bb791117de22f993` for this assignment.
+The earlier test in the table identifies the original qualification run. It missed regressions in interruption and success.
+Keep both tests outside the worker export and model context. Stop if the new file is absent or its digest differs.
+
+The controller runs one synchronous `TestCodeviumContract` with 17 cases.
+An incomplete final required check can refine only an otherwise unconfirmed error.
+Preserve interruption and success even with inconsistent check evidence.
+Ignore earlier attempts and stream completion when selecting the outcome.
+Preserve the original proposal, error, evidence, disabled behavior and privacy of the report.
+
+Before dispatch, use a temporary Go overlay to bind the private file to
+`internal/codevium/zz_codevium_contract_test.go` on each reviewed control.
+Run `go test -mod=readonly -count=1 -overlay="$OVERLAY" -run '^TestCodeviumContract$' ./internal/codevium`.
+Check the failed cases. A build error does not qualify a negative control.
+
+| Offline control | Required result |
+| --- | --- |
+| GoPi `4109829` | Reject three incomplete-check cases |
+| Prior unaccepted proposal on `4109829` | Reject four interruption or success cases |
+| Original corrected manual control on `5fc07f2` | Pass all cases |
+
+These controls qualify the test only. For live validation, supply the same private file to Codevium with `--go-check`.
+Require the signed result for the exact reviewed checkout and sole proposal.
+Never reuse a control receipt or replay a prior publication.
+
 ## Evidence and limits
 
 Two manual controls used separate installations and clean exports of GoPi `5fc07f2`.
