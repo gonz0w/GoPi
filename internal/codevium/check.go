@@ -30,8 +30,8 @@ func witness(output string) string {
 }
 
 type diagnostics struct {
-	location string
-	invalid  bool
+	location            string
+	malformed, conflict bool
 }
 
 func (d *diagnostics) add(output string) {
@@ -40,11 +40,33 @@ func (d *diagnostics) add(output string) {
 			continue
 		}
 		loc := witness(line)
-		if loc == "" || strings.Count(line, ".go:") != 1 || d.location != "" && loc != d.location {
-			d.invalid = true
+		if loc == "" || strings.Count(line, ".go:") != 1 {
+			d.malformed = true
+			continue
+		}
+		if d.location != "" && loc != d.location {
+			d.conflict = true
 		}
 		d.location = loc
 	}
+}
+
+// Report only the event source and a fixed reason. A later valid line
+// cannot erase an unsafe or conflicting earlier diagnostic.
+func (d diagnostics) problem(build bool) incompleteCheck {
+	prefix := "test_location_"
+	if build {
+		prefix = "build_location_"
+	}
+	switch {
+	case d.malformed:
+		return incompleteCheck(prefix + "malformed")
+	case d.conflict:
+		return incompleteCheck(prefix + "conflict")
+	case d.location == "":
+		return incompleteCheck(prefix + "missing")
+	}
+	return ""
 }
 
 type goEvent struct{ Action, Package, Test, Output, ImportPath, FailedBuild string }
@@ -160,8 +182,8 @@ func testResult(result sandbox.ExecutionResult) error {
 				delete(failures, e.Package)
 				failure.testPackage = e.Package
 			}
-			if d.invalid || d.location == "" {
-				return incompleteCheck("unlocated_failure")
+			if reason := d.problem(e.FailedBuild != ""); reason != "" {
+				return reason
 			}
 			failure.location = d.location
 		default:

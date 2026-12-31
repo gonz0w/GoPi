@@ -174,6 +174,10 @@ With `--metrics`, the attempt that reaches candidate preparation includes
 - For `incomplete`, check the optional `incomplete_reason` in the [metrics schema](../schemas/codevium-metrics-v1.schema.json).
   It identifies interruption, truncation, malformed events, ambiguous or missing locations, unfinished checks, absent passes or inconsistent exit status.
   It excludes paths and raw output. Older reports may omit it.
+- Older workers used `unlocated_failure`. New workers prefix the reason with `build_location_` for compiler output or `test_location_` for test failures.
+  `missing` means no Go location appeared. `malformed` means an unsafe path, an invalid line or multiple markers on one line.
+  `conflict` means distinct valid source locations. Malformed evidence takes precedence.
+  All three stop repair and publication. Never infer a line from a nearby message.
 - Several packages can fail because one dependency fails to compile.
   Forge can use one location only if all package failures cite the same exact build.
   The corrected candidate must pass a fresh full check before claim.

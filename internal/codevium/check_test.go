@@ -77,6 +77,46 @@ func TestGoEvents(t *testing.T) {
 	}
 }
 
+// Go 1.26.12, go test -json -count=1 ./... with two undefined names
+// on separate lines or the same line, a //line directive and a bare t.Fail.
+func TestFailureLocations(t *testing.T) {
+	raw, err := os.ReadFile("testdata/go-locations.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		pkg, location string
+		reason        incompleteCheck
+	}{
+		{"compiler", "compiler/x.go:2", ""},
+		{"repeated", "repeated/x.go:2", ""},
+		{"missing", "", "test_location_missing"},
+		{"malformed", "", "build_location_malformed"},
+		{"conflict", "", "build_location_conflict"},
+	} {
+		t.Run(tc.pkg, func(t *testing.T) {
+			var stream strings.Builder
+			for line := range strings.SplitSeq(string(raw), "\n") {
+				if strings.Contains(line, "example.org/fixture/"+tc.pkg) {
+					stream.WriteString(line + "\n")
+				}
+			}
+			res := sandbox.ExecutionResult{ExitCode: 1, Stdout: stream.String()}
+			err := testResult(res)
+			var f failedTest
+			var checks goChecks
+			checks.observe(res, err)
+			if tc.location != "" {
+				if !errors.As(err, &f) || f.location != tc.location || checks.Required != "failed" {
+					t.Fatal("missing verified line", err)
+				}
+			} else if err != tc.reason || checks.Reason != tc.reason || checks.Required != "incomplete" || errors.As(err, &f) {
+				t.Fatalf("want %s, got %v", tc.reason, err)
+			}
+		})
+	}
+}
+
 func TestIncompleteReasons(t *testing.T) {
 	pass := fixture(t, "ok")
 	build := sharedBuild(t)
@@ -89,7 +129,10 @@ func TestIncompleteReasons(t *testing.T) {
 		{"invalid_json", sandbox.ExecutionResult{Stdout: pass + "private"}},
 		{"invalid_sequence", sandbox.ExecutionResult{Stdout: pass + pass}},
 		{"ambiguous_failure", sandbox.ExecutionResult{Stdout: build + fixture(t, "wrong"), ExitCode: 1}},
-		{"unlocated_failure", sandbox.ExecutionResult{Stdout: strings.Replace(build, "broken/x.go", "/private/x.go", 1), ExitCode: 1}},
+		{"build_location_malformed", sandbox.ExecutionResult{Stdout: strings.Replace(build, "broken/x.go", "/private/x.go", 1), ExitCode: 1}},
+		{"build_location_missing", sandbox.ExecutionResult{Stdout: strings.Replace(build, "broken/x.go", "private", 1), ExitCode: 1}},
+		{"test_location_conflict", sandbox.ExecutionResult{Stdout: strings.Replace(fixture(t, "wrong"), "x_test.go:4:", "x_test.go:4: private\\nx_test.go:5:", 1), ExitCode: 1}},
+		{"test_location_malformed", sandbox.ExecutionResult{Stdout: strings.Replace(fixture(t, "wrong"), "x_test.go:4:", "x_test.go:4: private\\n../x.go:2: private\\nx_test.go:4:", 1), ExitCode: 1}},
 		{"unfinished", sandbox.ExecutionResult{Stdout: pass + `{"Action":"start","Package":"private"}`}},
 		{"no_pass", sandbox.ExecutionResult{Stdout: "{\"Action\":\"start\",\"Package\":\"private\"}\n{\"Action\":\"skip\",\"Package\":\"private\"}"}},
 		{"exit_mismatch", sandbox.ExecutionResult{Stdout: build}},
