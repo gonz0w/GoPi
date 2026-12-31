@@ -145,7 +145,11 @@ The normal proposal result stays on stdout. On failure, a separate error line ca
 Keep error logs private. Check the exit status and original receipt before further action.
 
 - `proposal_us` covers the worker invocation in microseconds. `acceptance_us` stays null because verification runs separately.
-- `outcome` distinguishes a confirmed proposal, an unconfirmed run and an interrupted run. An interruption can leave a publication unresolved.
+- `outcome` is `proposal` for a confirmed proposal. A failed run reports
+  `stopped_before_claim` when the final attempt has `required_full` set to `incomplete`
+  and the run was not interrupted. Earlier attempts cannot establish this outcome.
+  Other failures report `unconfirmed` or `interrupted`. Either can leave publication unresolved.
+  Older workers can report `unconfirmed` for a stop before claim. Never infer permission to retry.
 - Each `initial` entry covers one target. A `repair` entry covers a local retry.
 - `context_us` covers function context construction and prompt assembly. The first entry includes preflight checks of all target contexts.
 - `first_token_us` measures the wait for the first nonempty text or reasoning delta.

@@ -97,6 +97,7 @@ func TestMeasureOutcomePrecedence(t *testing.T) {
 		name, want              string
 		success, cancel, repair bool
 	}{
+		{"incomplete before claim", "stopped_before_claim", false, false, false},
 		{"cancelled", "interrupted", false, true, false},
 		{"success", "proposal", true, false, false},
 		{"cancel after success", "proposal", true, true, false},

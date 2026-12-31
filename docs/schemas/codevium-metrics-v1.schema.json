@@ -26,6 +26,7 @@
       "enum": [
         "proposal",
         "unconfirmed",
+        "stopped_before_claim",
         "interrupted"
       ]
     },
