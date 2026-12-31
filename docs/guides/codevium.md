@@ -145,6 +145,10 @@ The normal proposal result stays on stdout. On failure, a separate error line ca
 Keep error logs private. Check the exit status and original receipt before further action.
 
 - `proposal_us` covers the worker invocation in microseconds. `acceptance_us` stays null because verification runs separately.
+- `context_total_us` and `client_total_us` sum the recorded `context_us` and `client_us`
+  across all targets and repairs, including interrupted attempts. Each total can be zero.
+  These times are already part of `proposal_us`. Do not add them to elapsed time or to
+  the attempt values. Older reports can omit both totals. Treat missing totals as unknown.
 - `outcome` is `proposal` for a confirmed proposal. A failed run that was not interrupted
   reports `stopped_before_claim` in two cases. The final attempt either has
   `required_full` set to `incomplete` or has an `incomplete` stream with no `checks` record.

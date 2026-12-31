@@ -11,7 +11,13 @@
     "outcome",
     "attempts"
   ],
+  "dependentRequired": {
+    "context_total_us": ["client_total_us"],
+    "client_total_us": ["context_total_us"]
+  },
   "properties": {
+    "context_total_us": { "type": "integer", "minimum": 0 },
+    "client_total_us": { "type": "integer", "minimum": 0 },
     "schema_version": {
       "const": 1
     },
