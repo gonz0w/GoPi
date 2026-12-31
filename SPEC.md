@@ -384,6 +384,8 @@ Forge matches compiler output to the failed build and test output to the failed 
 Distinct packages may cite one exact failed build. They share its single repair location.
 Incomplete checks can report a fixed reason without compiler text or package names.
 Location failures distinguish build and test events. Missing, malformed or conflicting locations block repair.
+Optional failure summaries count events across the bounded capture. Each count stops at 32.
+These diagnostics cannot authorize repair, claim or publication.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.
 By default Forge follows up to two same-file call edges within 16 KiB.

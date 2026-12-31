@@ -14,7 +14,7 @@ import (
 	"forge/internal/sandbox"
 )
 
-// Only closed labels leave the worker. The package identity is local to
+// Only closed labels and bounded counts leave the worker. The package identity is local to
 // one candidate and never selects an executable or supplies an argument.
 type goChecks struct {
 	Syntax    string          `json:"parse_format"`
@@ -23,6 +23,7 @@ type goChecks struct {
 	Analyzer  string          `json:"extra_analyzer"`
 	Required  string          `json:"required_full"`
 	Reason    incompleteCheck `json:"incomplete_reason,omitempty"`
+	Summary   *failureSummary `json:"failure_summary,omitempty"`
 	pkg       string
 }
 
@@ -86,6 +87,7 @@ var cachedResult = errors.New("isolated Go check returned cached evidence")
 // results may supply advisory evidence, never the reverse.
 func (p *goChecks) observe(result sandbox.ExecutionResult, err error) {
 	p.Reason = ""
+	p.Summary = nil
 	var failure failedTest
 	switch {
 	case errors.Is(err, cachedResult):
@@ -97,6 +99,9 @@ func (p *goChecks) observe(result sandbox.ExecutionResult, err error) {
 	default:
 		p.Required = "incomplete"
 		p.Reason, _ = err.(incompleteCheck)
+	}
+	if p.Required == "failed" || p.Required == "incomplete" {
+		p.Summary = summarizeFailures(result, p.Reason)
 	}
 	if p.pkg == "" {
 		return

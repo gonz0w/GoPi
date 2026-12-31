@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,79 @@ import (
 
 	"forge/internal/sandbox"
 )
+
+func TestAmbiguousSummary(t *testing.T) {
+	// The parser stops on the second named failure. Later packages still
+	// matter for diagnostics, including two references to the same build.
+	wrong := fixture(t, "wrong")
+	wrong = strings.Replace(wrong, `"Action":"pass"`, `"Action":"fail"`, 1)
+	wrong = strings.ReplaceAll(wrong, "TestDouble", "TestPass/private")
+	other := strings.ReplaceAll(fixture(t, "broken"), "fixture/broken", "fixture/other")
+	res := sandbox.ExecutionResult{ExitCode: 1, Stdout: wrong + sharedBuild(t) + other}
+	err := testResult(res)
+	var p goChecks
+	p.observe(res, err)
+	if err != incompleteCheck("ambiguous_failure") || p.Required != "incomplete" || p.Reason != err {
+		t.Fatal("ambiguous evidence changed gate", err)
+	}
+	raw, _ := json.Marshal(p)
+	var report struct {
+		Summary map[string]any `json:"failure_summary"`
+	}
+	if json.Unmarshal(raw, &report) != nil || report.Summary == nil {
+		t.Fatal("no summary after ambiguity")
+	}
+	for key, want := range map[string]float64{
+		"tests": 2, "subtests": 1, "multi_test_packages": 1, "packages": 4,
+		"builds": 2, "build_references": 3, "shared_references": 1,
+	} {
+		if report.Summary[key] != want {
+			t.Fatalf("%s got %v, want %v", key, report.Summary[key], want)
+		}
+	}
+	if report.Summary["partial"] != false || len(report.Summary) != 8 || strings.ContainsAny(string(raw), "/.") || strings.Contains(string(raw), "private") {
+		t.Fatal("unexpected data in report")
+	}
+}
+
+func TestFailureSummaryLimits(t *testing.T) {
+	var input strings.Builder
+	for i := range failureLimit + 2 {
+		fmt.Fprintf(&input, `{"Action":"start","Package":"private%d"}
+{"Action":"run","Package":"private%d","Test":"private"}
+{"Action":"fail","Package":"private%d","Test":"private"}
+{"Action":"fail","Package":"private%d"}
+`, i, i, i, i)
+	}
+	res := sandbox.ExecutionResult{ExitCode: 1, Stdout: input.String()}
+	s := summarizeFailures(res, "")
+	raw, _ := json.Marshal(s)
+	if !s.Partial || s.Tests != failureLimit || s.Packages != failureLimit || len(raw) > 180 || strings.Contains(string(raw), "private") {
+		t.Fatal("unbounded failure summary")
+	}
+	wrong := fixture(t, "wrong")
+	for _, result := range []sandbox.ExecutionResult{
+		{Stdout: wrong, StdoutTruncated: true},
+		{Stdout: wrong, StderrTruncated: true},
+		{Stdout: "private\n" + wrong},
+		{Stdout: wrong + `{"Action":"start","Package":"private"}`},
+	} {
+		s := summarizeFailures(result, "ambiguous_failure")
+		if !s.Partial || s.Tests != 1 || s.Packages != 1 {
+			t.Fatal("partial stream reported as complete or lost later events")
+		}
+	}
+	var p goChecks
+	res.Stdout = sharedBuild(t)
+	p.observe(res, testResult(res))
+	if p.Required != "failed" || p.Summary == nil || p.Summary.Shared != 1 || p.Summary.Partial {
+		t.Fatal("shared build lost")
+	}
+	p.observe(sandbox.ExecutionResult{}, nil)
+	if p.Summary != nil {
+		t.Fatal("stale summary")
+	}
+}
 
 func TestGoPlan(t *testing.T) {
 	dir := t.TempDir()
