@@ -88,6 +88,57 @@ func TestWorkerMetrics(t *testing.T) {
 			if mode == "incomplete" && a.Stream != "incomplete" || mode == "cancel" && a.Stream != "interrupted" || !failed && a.Stream != "complete" {
 				t.Fatal("wrong stream state")
 			}
+			if mode == "incomplete" && r.Outcome != "stopped_before_claim" || mode == "cancel" && r.Outcome != "interrupted" {
+				t.Fatal("wrong stream outcome")
+			}
+		})
+	}
+}
+
+func TestIncompleteStreamEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		name, want string
+	}{
+		{"repair", "stopped_before_claim"},
+		{"earlier", "unconfirmed"},
+		{"passed checks", "unconfirmed"},
+		{"empty checks", "unconfirmed"},
+		{"cancelled", "interrupted"},
+		{"success", "proposal"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var out bytes.Buffer
+			failure := errors.New("private error")
+			_, err := measure(ctx, true, &out, func(inner context.Context) (proposal, error) {
+				if tc.name == "repair" {
+					currentAttempt(inner).Checks = &goChecks{Required: "failed"}
+					nextAttempt(inner, "repair")
+				}
+				a := currentAttempt(inner)
+				a.Stream = "incomplete"
+				switch tc.name {
+				case "earlier":
+					nextAttempt(inner, "repair")
+				case "passed checks":
+					a.Checks = &goChecks{Required: "passed"}
+				case "empty checks":
+					a.Checks = &goChecks{}
+				case "cancelled":
+					cancel()
+				case "success":
+					return proposal{}, nil
+				}
+				return proposal{}, failure
+			})
+			var r report
+			if tc.name == "success" && err != nil || tc.name != "success" && err != failure {
+				t.Fatal("changed invocation result")
+			}
+			if json.Unmarshal(out.Bytes(), &r) != nil || r.Outcome != tc.want || strings.Contains(out.String(), "private") {
+				t.Fatal("incorrect or unsafe outcome")
+			}
 		})
 	}
 }
