@@ -3,7 +3,6 @@ package codevium
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"os"
 	"path"
@@ -50,24 +49,33 @@ func (d *diagnostics) add(output string) {
 
 type goEvent struct{ Action, Package, Test, Output, ImportPath, FailedBuild string }
 
+// Only fixed categories may leave the parser. Never include event data.
+type incompleteCheck string
+
+func (reason incompleteCheck) Error() string {
+	return "isolated Go check incomplete: " + string(reason)
+}
+
 // Build events use ImportPath (including test variants). Package failures
 // link to that exact key through FailedBuild. Test names are package-local.
 func testResult(result sandbox.ExecutionResult) error {
-	incomplete := errors.New("isolated check failed, incomplete or no passing tests")
+	const incomplete = incompleteCheck("invalid_sequence")
 	if result.StdoutTruncated || result.StderrTruncated {
-		return incomplete
+		return incompleteCheck("truncated")
 	}
 	type key struct{ pkg, test string }
 	running := map[key]diagnostics{}
 	builds := map[string]diagnostics{}
 	failedBuilds := map[string]bool{}
 	failures := map[string]diagnostics{}
+	started := map[string]bool{}
+	var sharedBuild string
 	var failure failedTest
 	ran := false
 	for line := range strings.SplitSeq(strings.TrimSuffix(result.Stdout, "\n"), "\n") {
 		var e goEvent
 		if json.Unmarshal([]byte(line), &e) != nil {
-			return incomplete
+			return incompleteCheck("invalid_json")
 		}
 		if e.Action == "build-output" || e.Action == "build-fail" {
 			if e.ImportPath == "" || failedBuilds[e.ImportPath] {
@@ -95,6 +103,12 @@ func testResult(result sandbox.ExecutionResult) error {
 				return incomplete
 			}
 
+			if e.Action == "start" {
+				if started[e.Package] {
+					return incomplete
+				}
+				started[e.Package] = true
+			}
 			running[k] = diagnostics{}
 			continue
 		}
@@ -117,7 +131,7 @@ func testResult(result sandbox.ExecutionResult) error {
 				}
 				if e.Action == "fail" {
 					if _, dup := failures[e.Package]; dup {
-						return incomplete
+						return incompleteCheck("ambiguous_failure")
 					}
 					failures[e.Package] = d
 				}
@@ -126,8 +140,13 @@ func testResult(result sandbox.ExecutionResult) error {
 			if e.Action != "fail" {
 				continue
 			}
+			// Distinct packages may report the same failed dependency.
+			// Only the original build record can supply the repair line.
+			if sharedBuild != "" && e.FailedBuild == sharedBuild {
+				continue
+			}
 			if failure.location != "" {
-				return incomplete
+				return incompleteCheck("ambiguous_failure")
 			}
 			if e.FailedBuild != "" {
 				if !failedBuilds[e.FailedBuild] {
@@ -135,14 +154,14 @@ func testResult(result sandbox.ExecutionResult) error {
 				}
 				d = builds[e.FailedBuild]
 				delete(builds, e.FailedBuild)
-				delete(failedBuilds, e.FailedBuild)
+				sharedBuild = e.FailedBuild
 			} else {
 				d = failures[e.Package]
 				delete(failures, e.Package)
 				failure.testPackage = e.Package
 			}
 			if d.invalid || d.location == "" {
-				return incomplete
+				return incompleteCheck("unlocated_failure")
 			}
 			failure.location = d.location
 		default:
@@ -150,7 +169,7 @@ func testResult(result sandbox.ExecutionResult) error {
 		}
 	}
 	if len(running)+len(builds)+len(failures) != 0 {
-		return incomplete
+		return incompleteCheck("unfinished")
 	}
 	if result.ExitCode == 0 && ran && failure.location == "" {
 		return nil
@@ -158,7 +177,10 @@ func testResult(result sandbox.ExecutionResult) error {
 	if result.ExitCode == 1 && failure.location != "" {
 		return failure
 	}
-	return incomplete
+	if result.ExitCode == 0 && !ran && failure.location == "" {
+		return incompleteCheck("no_pass")
+	}
+	return incompleteCheck("exit_mismatch")
 }
 
 // Go tests print package-relative filenames. Resolve them only in the

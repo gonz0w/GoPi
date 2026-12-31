@@ -175,6 +175,19 @@
             "extra_analyzer": {
               "const": "skipped"
             },
+            "incomplete_reason": {
+              "enum": [
+                "interrupted",
+                "truncated",
+                "invalid_json",
+                "invalid_sequence",
+                "ambiguous_failure",
+                "unlocated_failure",
+                "unfinished",
+                "no_pass",
+                "exit_mismatch"
+              ]
+            },
             "required_full": {
               "enum": [
                 "passed",

@@ -76,6 +76,7 @@ func runGo(ctx context.Context, execute func(context.Context, sandbox.ExecutionS
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			if checks != nil {
 				checks.Required = "incomplete"
+				checks.Reason = "interrupted"
 			}
 			return errors.New("isolated Go check interrupted, verify Docker cleanup before retrying")
 		}

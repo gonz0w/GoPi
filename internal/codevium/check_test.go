@@ -31,12 +31,26 @@ func fixture(t *testing.T, packages ...string) string {
 	return b.String()
 }
 
+// Go emits one compiler record and one package failure per dependent.
+func sharedBuild(t *testing.T) string {
+	build := fixture(t, "broken")
+	_, events, ok := strings.Cut(build, `{"Action":"start"`)
+	if !ok {
+		t.Fatal("missing package events")
+	}
+	return build + strings.ReplaceAll(`{"Action":"start"`+events, `"Package":"example.com/fixture/broken"`, `"Package":"example.com/fixture/app"`)
+}
+
 func TestGoEvents(t *testing.T) {
 	build := fixture(t, "broken")
 	test := fixture(t, "wrong")
 	pass := fixture(t, "ok")
 	for _, tc := range []struct{ input, location string }{
 		{build, "broken/x.go:2"}, {test, "x_test.go:4"}, {pass + build, "broken/x.go:2"},
+		{sharedBuild(t), "broken/x.go:2"},
+		{strings.ReplaceAll(sharedBuild(t), "fixture/app", "fixture/broken"), ""},
+		{sharedBuild(t) + test, ""},
+		{sharedBuild(t) + strings.ReplaceAll(build, "fixture/broken", "fixture/other"), ""},
 		{fixture(t, "wrong", "ok"), "x_test.go:4"},
 		{fixture(t, "ok", "broken", "wrong"), ""},
 		{strings.Replace(build, "build-fail", "build-output", 1), ""},
@@ -59,6 +73,36 @@ func TestGoEvents(t *testing.T) {
 	for _, s := range []string{pass + test, pass + "{", pass + build, pass[:strings.LastIndex(strings.TrimSpace(pass), "\n")]} {
 		if testResult(sandbox.ExecutionResult{Stdout: s}) == nil {
 			t.Fatal("inconsistent pass")
+		}
+	}
+}
+
+func TestIncompleteReasons(t *testing.T) {
+	pass := fixture(t, "ok")
+	build := sharedBuild(t)
+	for _, tc := range []struct {
+		reason incompleteCheck
+		result sandbox.ExecutionResult
+	}{
+		{"truncated", sandbox.ExecutionResult{Stdout: pass, StderrTruncated: true}},
+		{"truncated", sandbox.ExecutionResult{Stdout: build, StdoutTruncated: true, ExitCode: 1}},
+		{"invalid_json", sandbox.ExecutionResult{Stdout: pass + "private"}},
+		{"invalid_sequence", sandbox.ExecutionResult{Stdout: pass + pass}},
+		{"ambiguous_failure", sandbox.ExecutionResult{Stdout: build + fixture(t, "wrong"), ExitCode: 1}},
+		{"unlocated_failure", sandbox.ExecutionResult{Stdout: strings.Replace(build, "broken/x.go", "/private/x.go", 1), ExitCode: 1}},
+		{"unfinished", sandbox.ExecutionResult{Stdout: pass + `{"Action":"start","Package":"private"}`}},
+		{"no_pass", sandbox.ExecutionResult{Stdout: "{\"Action\":\"start\",\"Package\":\"private\"}\n{\"Action\":\"skip\",\"Package\":\"private\"}"}},
+		{"exit_mismatch", sandbox.ExecutionResult{Stdout: build}},
+	} {
+		err := testResult(tc.result)
+		var checks goChecks
+		checks.observe(tc.result, err)
+		if err != tc.reason || checks.Required != "incomplete" || checks.Reason != tc.reason {
+			t.Fatalf("want %s, got %v and %+v", tc.reason, err, checks)
+		}
+		raw, _ := json.Marshal(checks)
+		if strings.Contains(string(raw)+err.Error(), "private") || !strings.Contains(string(raw), `"incomplete_reason":"`+string(tc.reason)+`"`) {
+			t.Fatal("unsafe or absent reason")
 		}
 	}
 }
@@ -147,7 +191,7 @@ func TestCompilerRepair(t *testing.T) {
 				if mode == "pass" && checks == 2 {
 					return testResult(sandbox.ExecutionResult{Stdout: fixture(t, "ok")})
 				}
-				return testResult(sandbox.ExecutionResult{Stdout: fixture(t, "broken"), ExitCode: 1})
+				return testResult(sandbox.ExecutionResult{Stdout: sharedBuild(t), ExitCode: 1})
 			}}
 			ctx, metrics := startReport(ctx)
 			_, err = w.propose(ctx, assignment{baseline: base, file: "broken/x.go", name: "Double", intent: "double"})

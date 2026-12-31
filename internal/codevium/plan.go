@@ -17,11 +17,12 @@ import (
 // Only closed labels leave the worker. The package identity is local to
 // one candidate and never selects an executable or supplies an argument.
 type goChecks struct {
-	Syntax    string `json:"parse_format"`
-	Selection string `json:"selection"`
-	Package   string `json:"advisory_package"`
-	Analyzer  string `json:"extra_analyzer"`
-	Required  string `json:"required_full"`
+	Syntax    string          `json:"parse_format"`
+	Selection string          `json:"selection"`
+	Package   string          `json:"advisory_package"`
+	Analyzer  string          `json:"extra_analyzer"`
+	Required  string          `json:"required_full"`
+	Reason    incompleteCheck `json:"incomplete_reason,omitempty"`
 	pkg       string
 }
 
@@ -84,6 +85,7 @@ var cachedResult = errors.New("isolated Go check returned cached evidence")
 // Extract package observations from the same fresh gate. Only validated
 // results may supply advisory evidence, never the reverse.
 func (p *goChecks) observe(result sandbox.ExecutionResult, err error) {
+	p.Reason = ""
 	var failure failedTest
 	switch {
 	case errors.Is(err, cachedResult):
@@ -94,6 +96,7 @@ func (p *goChecks) observe(result sandbox.ExecutionResult, err error) {
 		p.Required = "failed"
 	default:
 		p.Required = "incomplete"
+		p.Reason, _ = err.(incompleteCheck)
 	}
 	if p.pkg == "" {
 		return

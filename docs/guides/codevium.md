@@ -171,6 +171,12 @@ With `--metrics`, the attempt that reaches candidate preparation includes
 - `advisory_package` reports the selected package from the same run. A skipped observation can mean no package selection or no passing test in that package. A package pass cannot override a dependent failure.
 - `extra_analyzer` stays skipped. The pinned Go test command already includes standard vet checks. Forge adds no host analyzer or package download.
 - `required_full` must pass. Failed tests and compiler errors can supply a verified repair location. A skipped run, unavailable runner, incomplete evidence, timeout or cached result cannot authorize publication. Interruptions and ambiguous failures count as incomplete.
+- For `incomplete`, check the optional `incomplete_reason` in the [metrics schema](../schemas/codevium-metrics-v1.schema.json).
+  It identifies interruption, truncation, malformed events, ambiguous or missing locations, unfinished checks, absent passes or inconsistent exit status.
+  It excludes paths and raw output. Older reports may omit it.
+- Several packages can fail because one dependency fails to compile.
+  Forge can use one location only if all package failures cite the same exact build.
+  The corrected candidate must pass a fresh full check before claim.
 
 No stage reuses prior evidence. Each attempt takes a new copy of the exact
 candidate and runs the same pinned toolchain, offline settings and flags.
