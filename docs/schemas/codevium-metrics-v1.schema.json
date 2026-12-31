@@ -156,6 +156,11 @@
         "output_tokens": {
           "$ref": "#/$defs/counter"
         },
+        "peak_memory_bytes": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
         "checks": {
           "type": "object",
           "additionalProperties": false,

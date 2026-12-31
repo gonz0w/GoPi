@@ -39,7 +39,7 @@ func TestTimedWorkerDisplay(t *testing.T) {
 		return result, nil
 	})
 	const want = "Worker timings (microseconds)\nContext  14\nFirst token  0\nGeneration  105\nSandbox  902\nClient  23"
-	if calls != 1 || err != nil || got != result || display != want {
+	if calls != 1 || err != nil || got != result || !strings.HasPrefix(display, want+"\n\nAttempt 1 (initial)\nInput tokens  unknown") {
 		t.Fatal("unexpected timing display or changed submission")
 	}
 }
