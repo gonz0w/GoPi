@@ -151,6 +151,8 @@ First token  183000
 Generation  621000
 Sandbox  unknown
 Client  5200
+Queue wait  1200
+Independent verification  unknown
 
 Attempt 1 (initial)
 Input tokens  282
@@ -177,6 +179,14 @@ The normal proposal result stays on stdout. On failure, a separate error line ca
 Keep error logs private. Check the exit status and original receipt before further action.
 
 - `proposal_us` covers the worker invocation in microseconds. `acceptance_us` stays null because verification runs separately.
+- `queue_wait_us` records model scheduler wait for one attempt. Forge uses the
+  last valid request reading, rounded to microseconds. Within each update it
+  prefers `queue_wait_s`, then `ttft_spans.details.scheduler.queue_wait_s`,
+  then `ttft_spans.exclusive_s.scheduler_queue_s`. It ignores lock time and
+  readings outside the worker's zero to 300 second range.
+  `queue_wait_total_us` is unknown if any attempt lacks a reading.
+  Queue wait can overlap first-token wait. Never add the two.
+  Older reports can omit both queue fields.
 - `context_total_us` and `client_total_us` sum the recorded `context_us` and `client_us`
   across all targets and repairs, including interrupted attempts. Each total can be zero.
   These times are already part of `proposal_us`. Do not add them to elapsed time or to
@@ -278,6 +288,12 @@ forge codevium verify --client "$BIN/codevium-client" --state "$STATE" \
 ```
 
 In the GUI, enter `/codevium-verify` alone. Enter each value in command order.
+Add `--timings` to the CLI verification command to show the same timing rows
+on stderr. A successful check reports elapsed microseconds for this local
+verification, including input validation and the installed client call.
+Server-side testing happens separately. A failed check shows `unknown` and
+returns no acceptance. Queue wait stays unknown during verification because
+this read makes no model request.
 The installed client checks signed evidence, artifact bytes, source and exact proposal membership.
 Compare the returned composition, evidence and receipt with the independent validation result.
 Treat any failure as unverified. This read does not accept work or restart a worker.

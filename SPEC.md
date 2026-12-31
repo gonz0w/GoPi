@@ -405,8 +405,12 @@ and sandbox time separately across serial attempts. Each of the last three total
 is null if any attempt lacks that measurement. A measured zero remains zero.
 All five totals describe time already included in the proposal duration.
 CLI `submit` and `propose` offer `--timings` on stderr as an alternative to
-`--metrics`. The Gio `/codevium-submit` result uses the same five rows on
+`--metrics`. The Gio `/codevium-submit` result uses the same rows on
 success or failure. Both show microseconds and preserve unknown readings.
+Reported model queue wait is summed only across fully observed attempts.
+It can overlap first-token wait. Verification remains unknown during submission.
+CLI `verify --timings` and Gio `/codevium-verify` show elapsed time for a successful
+local signed acceptance check. A failed check leaves that duration unknown.
 Both also show input, cached input and output token counts and reported peak
 memory in bytes for each attempt. Missing readings stay unknown independently.
 The worker records the highest valid provider peak per attempt and never sums peaks.
