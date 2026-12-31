@@ -139,6 +139,25 @@ retrieval cost and coverage only. It supplies no evidence of model accuracy.
 
 ## Measure the worker
 
+Add `--timings` to `forge codevium submit` or `forge codevium propose` for a
+readable summary on stderr. The GUI shows the same summary in the
+`/codevium-submit` result. A worker error keeps its original warning.
+For example, a run with an unmeasured sandbox stage can show
+
+```text
+Worker timings (microseconds)
+Context  240
+First token  183000
+Generation  621000
+Sandbox  unknown
+Client  5200
+```
+
+Each row totals one stage across targets and repairs. A recorded zero shows
+as `0`. If any attempt lacks a reading for a stage, its total shows as
+`unknown`. Timings do not establish publication or acceptance.
+Choose either `--timings` or `--metrics` for a run. Neither changes stdout.
+
 Add `--metrics` to `forge codevium submit` or `forge codevium propose`.
 The worker writes one [JSON report](../schemas/codevium-metrics-v1.schema.json) to stderr after the run.
 The normal proposal result stays on stdout. On failure, a separate error line can follow the report.

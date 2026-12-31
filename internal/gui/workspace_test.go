@@ -1,11 +1,30 @@
 package gui
 
 import (
-	"forge/internal/config"
-	forgeruntime "forge/internal/runtime"
+	"errors"
 	"path/filepath"
 	"testing"
+
+	"forge/internal/config"
+	"forge/internal/help"
+	forgeruntime "forge/internal/runtime"
 )
+
+func TestWorkspaceTimingDisplay(t *testing.T) {
+	const display = "Worker timings (microseconds)\nContext  0\nFirst token  unknown\nGeneration  unknown\nSandbox  unknown\nClient  4"
+	topic := help.Topic{ID: "codevium", Title: "Awaiting verification", Body: "Proposal pending"}
+	got := workspaceResult(topic, nil, display)
+	if got.Title != topic.Title || got.Body != topic.Body+"\n\n"+display {
+		t.Fatal("proposal details or timings lost")
+	}
+	got = workspaceResult(topic, errors.New("publication unresolved"), display)
+	if got.Title != "Check Codevium status before retry" || got.Body != "publication unresolved\n\n"+display {
+		t.Fatal("unresolved status or timings lost")
+	}
+	if workspaceResult(topic, nil, "").Body != topic.Body {
+		t.Fatal("invented timings outside submission")
+	}
+}
 
 func TestWorkspaceFormPrivateAndCancellable(t *testing.T) {
 	a := &App{}
