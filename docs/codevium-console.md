@@ -12,7 +12,9 @@ Git import and export a fresh workspace. Preparation makes no claim.
 
 Use `forge codevium submit` or `/codevium-submit` to propose changes to
 one to four existing Go function bodies in distinct files. The worker
-checks the combined edits in isolation. Use `forge codevium lookup` with
+checks the combined edits in isolation. The GUI result and CLI `--timings`
+option show [five timing totals](guides/codevium.md#measure-the-worker).
+Use `forge codevium lookup` with
 the original publication receipt if the reply is lost. A proposal still
 needs independent acceptance. The older `inspect`, `propose` and `recover`
 commands use local deployment state and support a single edit per proposal.

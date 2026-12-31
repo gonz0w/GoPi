@@ -2,6 +2,7 @@ package codevium
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 )
@@ -16,12 +17,29 @@ func TestTimingsCLI(t *testing.T) {
 		}
 		var out, diag bytes.Buffer
 		err := run(t.Context(), args, &out, &diag)
-		if err == nil || out.Len() != 0 || !strings.HasPrefix(diag.String(), "Worker timings (microseconds)\n") || strings.Contains(diag.String(), "private") {
+		if err == nil || out.Len() != 0 || !strings.HasPrefix(diag.String(), "Worker timings (microseconds)\nContext  ") || !strings.Contains(diag.String(), "\nFirst token  unknown\nGeneration  unknown\nSandbox  unknown\nClient  ") || strings.Contains(diag.String(), "private") {
 			t.Errorf("%s missing safe timing display", action)
 		}
 		diag.Reset()
 		if run(t.Context(), append(args, "--metrics"), &out, &diag) == nil || diag.Len() != 0 || out.Len() != 0 {
 			t.Fatal("mixed output modes dispatched")
 		}
+	}
+}
+
+func TestTimedWorkerDisplay(t *testing.T) {
+	calls := 0
+	result := proposal{Revision: "private revision"}
+	got, display, err := timedWorker(t.Context(), func(ctx context.Context) (proposal, error) {
+		calls++
+		first, generation, sandbox := int64(0), int64(105), int64(902)
+		a := currentAttempt(ctx)
+		a.ContextUS, a.ClientUS = 14, 23
+		a.FirstTokenUS, a.GenerationUS, a.SandboxUS = &first, &generation, &sandbox
+		return result, nil
+	})
+	const want = "Worker timings (microseconds)\nContext  14\nFirst token  0\nGeneration  105\nSandbox  902\nClient  23"
+	if calls != 1 || err != nil || got != result || display != want {
+		t.Fatal("unexpected timing display or changed submission")
 	}
 }
