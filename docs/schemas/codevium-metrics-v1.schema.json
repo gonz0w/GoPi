@@ -13,11 +13,17 @@
   ],
   "dependentRequired": {
     "context_total_us": ["client_total_us"],
-    "client_total_us": ["context_total_us"]
+    "client_total_us": ["context_total_us"],
+    "first_token_total_us": ["generation_total_us", "sandbox_total_us", "context_total_us"],
+    "generation_total_us": ["first_token_total_us"],
+    "sandbox_total_us": ["first_token_total_us"]
   },
   "properties": {
     "context_total_us": { "type": "integer", "minimum": 0 },
     "client_total_us": { "type": "integer", "minimum": 0 },
+    "first_token_total_us": { "$ref": "#/$defs/nullableDuration" },
+    "generation_total_us": { "$ref": "#/$defs/nullableDuration" },
+    "sandbox_total_us": { "$ref": "#/$defs/nullableDuration" },
     "schema_version": {
       "const": 1
     },
@@ -45,6 +51,7 @@
     }
   },
   "$defs": {
+    "nullableDuration": { "type": ["integer", "null"], "minimum": 0 },
     "failureCount": { "type": "integer", "minimum": 0, "maximum": 32 },
     "counter": {
       "oneOf": [

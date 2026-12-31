@@ -400,8 +400,10 @@ Incomplete or conflicting results block repair and publication.
 Proposal metrics refine an otherwise unconfirmed outcome to `stopped_before_claim`
 if the final attempt has an incomplete required check or an incomplete model stream
 with no check record. Success and interruption retain precedence.
-Worker metrics sum context preparation and client time separately across all serial
-attempts. Both totals describe time already included in the proposal duration.
+Worker metrics sum context preparation, client calls, first-token wait, generation
+and sandbox time separately across serial attempts. Each of the last three totals
+is null if any attempt lacks that measurement. A measured zero remains zero.
+All five totals describe time already included in the proposal duration.
 By default Forge follows up to two same-file call edges within 16 KiB.
 For a single verified submit target, `--context-files` opts into
 [scoped Go context](docs/guides/codevium.md#select-cross-file-go-context).

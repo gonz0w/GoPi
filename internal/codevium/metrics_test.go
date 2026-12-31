@@ -147,6 +147,48 @@ func TestWorkerStageTotals(t *testing.T) {
 	}
 }
 
+func TestNullableStageTotals(t *testing.T) {
+	type stages struct{ first, generation, sandbox *int64 }
+	known := func(first, generation, sandbox int64) stages {
+		return stages{&first, &generation, &sandbox}
+	}
+	for _, tc := range []struct {
+		name string
+		rows []stages
+		want [3]string
+	}{
+		{"unknown", []stages{{}}, [3]string{"null", "null", "null"}},
+		{"measured zero", []stages{known(0, 0, 0)}, [3]string{"0", "0", "0"}},
+		{"sum", []stages{known(2, 3, 5), known(7, 11, 13)}, [3]string{"9", "14", "18"}},
+		{"first missing", []stages{{nil, new(int64(3)), new(int64(5))}, known(7, 11, 13)}, [3]string{"null", "14", "18"}},
+		{"middle missing", []stages{known(1, 2, 3), {new(int64(0)), nil, new(int64(4))}, known(5, 6, 7)}, [3]string{"6", "null", "14"}},
+		{"last missing", []stages{known(1, 2, 3), {new(int64(0)), new(int64(4)), nil}}, [3]string{"1", "6", "null"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out bytes.Buffer
+			_, err := measure(t.Context(), true, &out, func(ctx context.Context) (proposal, error) {
+				for i, row := range tc.rows {
+					if i > 0 {
+						nextAttempt(ctx, "repair")
+					}
+					a := currentAttempt(ctx)
+					a.FirstTokenUS, a.GenerationUS, a.SandboxUS = row.first, row.generation, row.sandbox
+				}
+				return proposal{}, nil
+			})
+			var fields map[string]json.RawMessage
+			if err != nil || json.Unmarshal(out.Bytes(), &fields) != nil {
+				t.Fatal("invalid report")
+			}
+			for i, key := range []string{"first_token_total_us", "generation_total_us", "sandbox_total_us"} {
+				if got := string(fields[key]); got != tc.want[i] {
+					t.Errorf("%s = %q, want %s", key, got, tc.want[i])
+				}
+			}
+		})
+	}
+}
+
 func TestIncompleteStreamEvidence(t *testing.T) {
 	for _, tc := range []struct {
 		name, want string
