@@ -42,11 +42,11 @@ func (v Verification) Verify(ctx context.Context) (Acceptance, error) {
 	}
 	raw, err := readWork(v.Work)
 	var w workRecord
-	if err != nil || json.Unmarshal(raw, &w) != nil || w.Schema != "codevium.local-work/v1" || w.Project != v.Project || !id.MatchString(v.Project) || !revision.MatchString(v.Revision) || !id.MatchString(v.Receipt) {
+	if err != nil || json.Unmarshal(raw, &w) != nil || !w.supported() || w.Project != v.Project || !id.MatchString(v.Project) || !revision.MatchString(v.Revision) || !id.MatchString(v.Receipt) {
 		return empty, invalid
 	}
 	expected := strings.Split(v.Members, ",")
-	if len(expected) > 2 {
+	if len(expected) > 2 || w.Schema == singleGoWork && len(expected) != 1 {
 		return empty, invalid
 	}
 	slices.Sort(expected)
@@ -69,6 +69,9 @@ func (v Verification) Verify(ctx context.Context) (Acceptance, error) {
 	args := []string{"local", "verify-acceptance", "--state", v.State, "--work", pin, "--revision", v.Revision, "--receipt", v.Receipt, "--source", v.Source, "--expect-members", v.Members}
 	var a Acceptance
 	if executeClient(ctx, v.Client, v.State, "verify-acceptance", &a, args) != nil {
+		return empty, invalid
+	}
+	if w.Schema == singleGoWork && !slices.Equal(a.Required, []string{"TestCodeviumContract"}) {
 		return empty, invalid
 	}
 	current, err := readWork(v.Work)

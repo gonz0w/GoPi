@@ -135,8 +135,12 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			return empty, err
 		}
 	}
-	var work struct{ Baseline, Tree string }
+	var work workRecord
 	if json.Unmarshal(raw, &work) != nil || work.Baseline != s.Baseline || (w.client.selection != nil && work.Tree != w.client.prepared.Tree) {
+		return empty, badSource
+	}
+	if work.Schema == singleGoWork && (!work.supported() || w.client.role() != "agent-a" ||
+		work.Project != s.Project || work.A != s.Task.ID || work.Objective != s.Task.Objective) {
 		return empty, badSource
 	}
 	files := make(map[string]bool)

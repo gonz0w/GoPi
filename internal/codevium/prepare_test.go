@@ -9,6 +9,34 @@ import (
 	"testing"
 )
 
+func TestSingleGoAssignment(t *testing.T) {
+	w := workRecord{
+		Schema: singleGoWork, Project: strings.Repeat("a", 32), A: strings.Repeat("b", 32),
+		Objective: strings.Repeat("c", 32), Baseline: strings.Repeat("d", 64), Tree: strings.Repeat("e", 64),
+	}
+	path := filepath.Join(t.TempDir(), "work.json")
+	for _, tc := range []struct {
+		role, repair, second string
+		ok                   bool
+	}{
+		{"agent-a", "", "", true},
+		{"agent-b", "", "", false},
+		{"agent-a", w.Objective, "", false},
+		{"agent-a", "", w.Objective, false},
+	} {
+		w.B = tc.second
+		raw, err := json.Marshal(w)
+		if err != nil || os.WriteFile(path, raw, 0600) != nil {
+			t.Fatal("write work fixture")
+		}
+		p := Selection{Work: path, Project: w.Project, Incarnation: w.Tree, Agent: tc.role, Repair: tc.repair}
+		_, _, task, err := p.assignment()
+		if (err == nil) != tc.ok || tc.ok && task != w.A {
+			t.Fatalf("selection %+v returned %q, %v", tc, task, err)
+		}
+	}
+}
+
 func fakeCheckout(arg func(string) string) {
 	out := arg("--out")
 	if arg("--import-commit") != strings.Repeat("f", 40) || os.Mkdir(out, 0700) != nil {
