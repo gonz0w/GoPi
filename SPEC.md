@@ -390,6 +390,8 @@ Distinct packages may cite one exact failed build. They share its single repair 
 Incomplete checks can report a fixed reason without compiler text or package names.
 Location failures distinguish build and test events. Missing, malformed or conflicting locations block repair.
 Optional failure summaries count events across the bounded capture. Each count stops at 32.
+For complete, matched test events the optional test tree separates failed leaves
+from failed ancestors by package and slash-delimited name. It cannot identify causes.
 These diagnostics cannot authorize repair, claim or publication.
 The path must exist in the candidate, fall within the grant and identify a valid line.
 Incomplete or conflicting results block repair and publication.

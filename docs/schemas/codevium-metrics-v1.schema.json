@@ -186,6 +186,15 @@
               "properties": {
                 "tests": { "$ref": "#/$defs/failureCount" },
                 "subtests": { "$ref": "#/$defs/failureCount" },
+                "test_tree": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["leaves", "ancestors"],
+                  "properties": {
+                    "leaves": { "$ref": "#/$defs/failureCount" },
+                    "ancestors": { "$ref": "#/$defs/failureCount" }
+                  }
+                },
                 "multi_test_packages": { "$ref": "#/$defs/failureCount" },
                 "packages": { "$ref": "#/$defs/failureCount" },
                 "builds": { "$ref": "#/$defs/failureCount" },
