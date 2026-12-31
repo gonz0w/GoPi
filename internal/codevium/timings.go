@@ -18,5 +18,11 @@ func timedWorker(ctx context.Context, run func(context.Context) (proposal, error
 
 // Only stage totals cross the presentation boundary.
 func formatTimings(contextUS int64, firstTokenUS, generationUS, sandboxUS *int64, clientUS int64) string {
-	return fmt.Sprintf("Worker timings (microseconds)\nContext  %d\nClient  %d", contextUS, clientUS)
+	helper := func(v *int64) string {
+		if v == nil {
+			return "unknown"
+		}
+		return fmt.Sprint(*v)
+	}
+	return fmt.Sprintf("Worker timings (microseconds)\nContext  %d\nFirst token  %s\nGeneration  %s\nSandbox  %s\nClient  %d", contextUS, helper(firstTokenUS), helper(generationUS), helper(sandboxUS), clientUS)
 }
