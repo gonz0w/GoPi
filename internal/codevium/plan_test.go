@@ -42,7 +42,7 @@ func TestAmbiguousSummary(t *testing.T) {
 			t.Fatalf("%s got %v, want %v", key, report.Summary[key], want)
 		}
 	}
-	if report.Summary["partial"] != false || len(report.Summary) != 8 || strings.ContainsAny(string(raw), "/.") || strings.Contains(string(raw), "private") {
+	if report.Summary["partial"] != false || report.Summary["test_tree_omitted"] != "sequence" || len(report.Summary) != 9 || strings.ContainsAny(string(raw), "/.") || strings.Contains(string(raw), "private") {
 		t.Fatal("unexpected data in report")
 	}
 }
@@ -59,7 +59,7 @@ func TestFailureSummaryLimits(t *testing.T) {
 	res := sandbox.ExecutionResult{ExitCode: 1, Stdout: input.String()}
 	s := summarizeFailures(res, "")
 	raw, _ := json.Marshal(s)
-	if !s.Partial || s.Tests != failureLimit || s.Packages != failureLimit || len(raw) > 180 || strings.Contains(string(raw), "private") {
+	if !s.Partial || s.TreeOmitted != "partial" || s.Tests != failureLimit || s.Packages != failureLimit || len(raw) > 215 || strings.Contains(string(raw), "private") {
 		t.Fatal("unbounded failure summary")
 	}
 	wrong := fixture(t, "wrong")

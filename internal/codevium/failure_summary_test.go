@@ -2,6 +2,7 @@ package codevium
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -63,5 +64,40 @@ func TestFailedBranches(t *testing.T) {
 				t.Fatalf("tree %s, want %s", report.Tree, tc.want)
 			}
 		})
+	}
+}
+
+// Go preserves slashes within a single t.Run label. Passing path and URL
+// cases elsewhere in the suite must not hide a matched failure pair.
+func TestMixedFailureTree(t *testing.T) {
+	data, err := os.ReadFile("testdata/go-subtests.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(data), "\n")
+	pair := strings.Join(lines[:5], "\n") + "\n" + lines[len(lines)-2] + "\n"
+	for _, label := range []string{"../outside", "/private/tmp/dir", "https://example.org/path", "nested/"} {
+		passing := strings.ReplaceAll(pair, "TestOne/child", "TestOne/"+label)
+		passing = strings.ReplaceAll(passing, "fixture", "private")
+		input := strings.ReplaceAll(passing, `"fail"`, `"pass"`) + pair
+		s := summarizeFailures(sandbox.ExecutionResult{Stdout: input}, "ambiguous_failure")
+		if s.Partial || s.TreeOmitted != "" || s.Tree == nil || s.Tree.Leaves != 1 || s.Tree.Ancestors != 1 {
+			t.Error("passing label lost the failed pair")
+		}
+		s = summarizeFailures(sandbox.ExecutionResult{Stdout: passing}, "ambiguous_failure")
+		if s.Tree != nil || s.TreeOmitted != "sequence" {
+			t.Error("guessed failed ancestry")
+		}
+	}
+	var wide strings.Builder
+	for i := range 65 {
+		fmt.Fprintf(&wide, "{\"Action\":\"start\",\"Package\":\"p%d\"}\n", i)
+	}
+	for i := range 65 {
+		fmt.Fprintf(&wide, "{\"Action\":\"pass\",\"Package\":\"p%d\"}\n", i)
+	}
+	s := summarizeFailures(sandbox.ExecutionResult{Stdout: wide.String() + pair}, "ambiguous_failure")
+	if s.Partial || s.Tree != nil || s.TreeOmitted != "limit" {
+		t.Fatal("missing tracker limit")
 	}
 }
