@@ -104,7 +104,16 @@ func measure(ctx context.Context, enabled bool, out io.Writer, run func(context.
 			r.Outcome = "stopped_before_claim"
 		}
 	}
-	_ = json.NewEncoder(out).Encode(r)
+	var contextTotalUS, clientTotalUS int64
+	for _, a := range r.Attempts {
+		contextTotalUS += a.ContextUS
+		clientTotalUS += a.ClientUS
+	}
+	_ = json.NewEncoder(out).Encode(struct {
+		*report
+		ContextTotalUS int64 `json:"context_total_us"`
+		ClientTotalUS  int64 `json:"client_total_us"`
+	}{r, contextTotalUS, clientTotalUS})
 	return p, err
 }
 
