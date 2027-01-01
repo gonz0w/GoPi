@@ -24,6 +24,8 @@ The [Gemma implementation trial](gemma-implementation.md) checks 24 additional e
 
 The [paired Qwen comparison](qwen-comparison.md) uses the same 24 tasks and reports where the models disagree.
 
+The [single correction trial](one-repair.md) measures recovery and extra cost after a failed edit.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as

@@ -144,7 +144,11 @@ func (c roleCase) grade(role, label string) string {
 }
 
 func (c roleCase) replay(ctx context.Context, m *replayMeter, role string, run runCandidate) (result, label string, modelUS, checkUS int64) {
-	fragment, err := functionContext([]byte(solveSource), "Solve", "pkg/solve.go")
+	return c.replayFrom(ctx, m, role, run, []byte(solveSource))
+}
+
+func (c roleCase) replayFrom(ctx context.Context, m *replayMeter, role string, run runCandidate, source []byte) (result, label string, modelUS, checkUS int64) {
+	fragment, err := functionContext(source, "Solve", "pkg/solve.go")
 	if err != nil {
 		return "blocked", "", 0, 0
 	}
@@ -183,10 +187,11 @@ func TestPoolRoleTrial(t *testing.T) {
 		t.Skip("requires one offline MTPLX checkpoint and a pinned Go image")
 	}
 	cases := roleCases
+	repair := block == "QwenRepair" || block == "GemmaRepair"
 	switch block {
-	case "QwenExpanded":
+	case "QwenExpanded", "QwenRepair":
 		block, cases = "Aimplementation", gemmaCases()
-	case "GemmaExpanded":
+	case "GemmaExpanded", "GemmaRepair":
 		block, cases = "Bimplementation", gemmaCases()
 	}
 	for _, b := range roleBlocks {
@@ -198,8 +203,12 @@ func TestPoolRoleTrial(t *testing.T) {
 		dir, profile := poolHome(t)
 		profile.Target = "pkg/solve.go:Solve"
 		profile.Expires = time.Now().Add(10 * time.Minute).Unix()
-		for _, c := range cases {
-			t.Run(c.id, func(t *testing.T) {
+		queue := replayQueue(cases, repair)
+		for len(queue) > 0 {
+			job := queue[0]
+			queue = queue[1:]
+			c := job.roleCase
+			if !t.Run(c.id, func(t *testing.T) {
 				route := b.route(t, profile, dir)
 				if route.ID() != os.Getenv("FORGE_ROLE_MODEL") {
 					t.Fatal("wrong checkpoint")
@@ -207,9 +216,12 @@ func TestPoolRoleTrial(t *testing.T) {
 				request, stop := context.WithTimeout(ctx, time.Minute)
 				defer stop()
 				m := &replayMeter{Model: route}
-				result, label, modelUS, checkUS := c.replay(request, m, b.role, holdoutSandbox(t))
+				result, label, modelUS, checkUS, next := job.execute(request, m, b.role, holdoutSandbox(t))
 				if request.Err() != nil || !m.complete || result == "blocked" {
 					t.Fatal("blocked or interrupted")
+				}
+				if next != nil {
+					queue = append(queue, *next)
 				}
 				a := m.usage
 				peak := "unknown"
@@ -217,8 +229,7 @@ func TestPoolRoleTrial(t *testing.T) {
 					peak = fmt.Sprint(*a.PeakMemoryBytes)
 				}
 				t.Logf("role:%s,%s,%s,%s,%s,%s,%s,%s,%d,%d,%s", b.role, b.side, c.id, result, label, handoffTokens(a.Input), handoffTokens(a.Cached), handoffTokens(a.Output), modelUS, checkUS, peak)
-			})
-			if t.Failed() {
+			}) {
 				return
 			}
 		}
