@@ -200,7 +200,8 @@ func (a *App) refreshActiveSession(fresh *session.Session) {
 }
 
 func (a *App) openSessionActions(id string) {
-	if a.busyReject("session action") {
+	if a.busy {
+		a.openAttention(id, time.Now())
 		return
 	}
 	s := a.sessionByID(id)
@@ -212,7 +213,9 @@ func (a *App) openSessionActions(id string) {
 	if s.PinnedAt != nil {
 		pinID, pinTitle, pinDesc = "unpin", "Unpin", "Return this session to recent order"
 	}
+	a.attention.previous, a.attention.focus = a.overlay, a.focusOwner
 	a.openPick(pickSessionAction, sessionTitle(s), []pickItem{
+		{ID: "attention", Title: "Activity details", Desc: "View or snooze local activity"},
 		{ID: "rename", Title: "Rename", Desc: "Set a session title"},
 		{ID: pinID, Title: pinTitle, Desc: pinDesc},
 		{ID: "delete", Title: "Delete", Desc: "Permanently delete this session"},
@@ -365,6 +368,7 @@ func (a *App) submitSessionDelete(value string) {
 				a.busy, a.editor.ReadOnly, a.status = false, false, "ready"
 			}
 			if deleted && a.rt == rt {
+				delete(a.attention.rows, id)
 				for owner := range a.drafts {
 					if owner.id == id {
 						delete(a.drafts, owner)

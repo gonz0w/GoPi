@@ -66,6 +66,7 @@ const (
 	pickNeedItem
 	pickSession
 	pickSessionAction
+	pickAttention
 	pickAgent
 	pickCommand
 	pickSettings
@@ -137,6 +138,7 @@ type statusNotice struct {
 }
 
 type App struct {
+	attention                    attentionView
 	inference                    inferenceView
 	turn                         *turnTicket
 	queued                       *followup
@@ -357,6 +359,7 @@ func newApp(parent context.Context, rt *runtime.Runtime, sess *session.Session, 
 	a.hydrate()
 	a.subscribe()
 	a.reloadSessions()
+	a.watchActivity()
 	diagnostics := len(bar.Diagnostics)
 	commandDiagnostics := packCommandDiagnostics(rt.Packs)
 	diagnostics += len(commandDiagnostics)
@@ -638,7 +641,7 @@ func (a *App) closeOverlay() {
 		a.plan = nil
 		a.releasePreview()
 	}
-	if a.pickKind == pickCopy || a.pickKind == pickAttachment || a.pickKind == pickDraft || a.pickKind == pickDraftAction {
+	if a.pickKind == pickCopy || a.pickKind == pickAttachment || a.pickKind == pickDraft || a.pickKind == pickDraftAction || a.pickKind == pickAttention {
 		a.pickItems = nil
 		a.pickTitle = ""
 	}

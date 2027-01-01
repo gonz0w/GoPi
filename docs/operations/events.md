@@ -16,6 +16,20 @@ Runtime events contain:
 The bus assigns a sequence when the publisher leaves it zero. Sequence values
 are monotonic only within one `Bus` instance and are not a durable global order.
 
+## Session activity in Gio
+
+The sidebar subscribes to the local bus before reading up to 2,048 matching events across stored sessions.
+Replay follows insertion order and skips removed child sessions. It omits payloads larger than 4 KiB.
+Each source keeps its latest observation by timestamp, then sequence and event ID for ties.
+The same event cannot wake a snoozed session twice.
+An explicit graph completion clears child observations for that graph.
+Only explicit agent or graph results mark success. A model request ending does not complete the run.
+
+[Activity details](../user-interface.md#check-session-activity) show a snapshot with fixed reasons.
+A validation receipt must match the current workspace. The receipt records a request and grants no approval.
+The sidebar cannot discover other processes or verify whether a worker is still connected.
+Replay can miss older activity. No timer estimates a result.
+
 ## Event Types
 
 Current constants include:

@@ -115,6 +115,7 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "D", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "C", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "J", Required: key.ModShortcut},
+		key.Filter{Name: "J", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "B", Required: key.ModShortcut},
 		key.Filter{Name: "O", Required: key.ModShortcut},
 		key.Filter{Name: ",", Required: key.ModShortcut},
@@ -259,6 +260,11 @@ func (a *App) onKey(ke key.Event) {
 			a.toggleInspector()
 		}
 		return
+	case ke.Name == "J" && mod.Contain(key.ModShortcut|key.ModShift):
+		if a.overlay == overlayNone || a.overlay == overlaySessions || (a.overlay == overlayPick && a.pickKind == pickAttention) {
+			a.nextAttention(time.Now())
+		}
+		return
 	case ke.Name == "J" && mod.Contain(key.ModShortcut):
 		if a.overlay == overlayNone && !a.busy && !a.hasChat() {
 			a.startTaskPick()
@@ -293,6 +299,10 @@ func (a *App) onKey(ke key.Event) {
 			return
 		}
 		if a.overlay != overlayNone {
+			if a.overlay == overlayPick && a.pickKind == pickAttention {
+				a.attentionAction("back", time.Now())
+				return
+			}
 			if a.overlay == overlayPick && a.pickKind == pickDraftAction {
 				a.closeOverlay()
 				a.openDrafts()
@@ -585,6 +595,9 @@ func (a *App) finalize(loopErr error) error {
 	if a.unsub != nil {
 		a.unsub()
 		a.unsub = nil
+	}
+	if a.attention.unsubscribe != nil {
+		a.attention.unsubscribe()
 	}
 
 	workersDone := make(chan struct{})

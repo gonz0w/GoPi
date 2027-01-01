@@ -726,3 +726,41 @@ func TestSQLiteReturnsCorruptSessionJSON(t *testing.T) {
 		t.Fatal("LoadSession accepted corrupt metadata JSON")
 	}
 }
+
+func TestRecentSessionEvents(t *testing.T) {
+	ctx := t.Context()
+	db, err := Open(filepath.Join(t.TempDir(), "recent.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, st := range []Store{NewMemory(), db} {
+		root, child := session.New("default", "model"), session.New("worker", "model")
+		child.ParentSessionID = root.ID
+		for _, s := range []*session.Session{root, child} {
+			if err := st.SaveSession(ctx, s); err != nil {
+				t.Fatal(err)
+			}
+		}
+		start := event.New(event.AgentStarted, "agent/default", "run", root.ID, nil)
+		retry := event.New(event.ModelRetry, "agent/default", "run", root.ID, strings.Repeat("a", 4097))
+		denied := event.ToConversation(event.NewChild(event.PolicyDenied, "tool/test", "child", "run", child.ID, nil), root.ID)
+		for _, ev := range []event.Event{start, retry, denied, event.New(event.AgentCompleted, "agent/default", "run", root.ID, nil)} {
+			if err := st.SaveEvent(ctx, ev); err != nil {
+				t.Fatal(err)
+			}
+		}
+		types := []string{event.AgentStarted, event.ModelRetry, event.PolicyDenied}
+		got, err := st.RecentSessionEvents(ctx, types, 2)
+		if err != nil || len(got) != 2 || got[0].ID != retry.ID || len(got[0].Data) != 0 || got[1].ID != denied.ID {
+			t.Fatalf("%T replay %v %+v", st, err, got)
+		}
+		if err := st.DeleteSession(ctx, child.ID); err != nil {
+			t.Fatal(err)
+		}
+		got, err = st.RecentSessionEvents(ctx, types, 3)
+		if err != nil || len(got) != 2 || got[0].ID != start.ID || got[1].ID != retry.ID {
+			t.Fatalf("%T after removal %v %+v", st, err, got)
+		}
+	}
+}

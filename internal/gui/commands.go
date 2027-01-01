@@ -646,6 +646,7 @@ func (a *App) switchSession(sess *session.Session) {
 		a.queued.paused = "Session changed"
 	}
 	a.sess = sess
+	a.readCompletion(sess.ID)
 	if sess.Agent != "" {
 		a.agent = sess.Agent
 	}

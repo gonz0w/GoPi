@@ -98,14 +98,6 @@ func (a *App) layoutSidebar(gtx layout.Context, n uilayout.Node) layout.Dimensio
 	visible := a.visibleSessions()
 	a.ensureClicks(&a.sessClicks, len(visible))
 	a.ensureClicks(&a.sessActions, len(visible))
-	for i := range visible {
-		if i < len(a.sessClicks) && a.sessClicks[i].Clicked(gtx) {
-			a.loadSessionID(visible[i].ID)
-		}
-		if i < len(a.sessActions) && a.sessActions[i].Clicked(gtx) {
-			a.openSessionActions(visible[i].ID)
-		}
-	}
 	return layout.Flex{Axis: layout.Horizontal}.Layout(gtx,
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
@@ -190,11 +182,18 @@ func (a *App) sessionSearchBox(gtx layout.Context) layout.Dimensions {
 }
 
 func (a *App) sessionRow(gtx layout.Context, s *session.Session, i int) layout.Dimensions {
+	if a.sessClicks[i].Clicked(gtx) {
+		a.loadSessionID(s.ID)
+	}
+	if a.sessActions[i].Clicked(gtx) {
+		a.openSessionActions(s.ID)
+	}
 	title := clipRunes(sessionTitle(s), 42)
 	when := sessionTime(s).Format("15:04")
+	state := a.activityLabel(gtx, s.ID)
 	active := a.sess != nil && s.ID == a.sess.ID
 	if active {
-		when = "Active · " + when
+		when = "Current · " + when
 	}
 	return layout.Inset{Left: unit.Dp(8), Right: unit.Dp(8), Top: unit.Dp(2), Bottom: unit.Dp(2)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -231,7 +230,7 @@ func (a *App) sessionRow(gtx layout.Context, s *session.Session, i int) layout.D
 								if active {
 									col = mix(a.pal.OnSelected, a.pal.Selected, 0.4)
 								}
-								return a.label(gtx, 11, col, when+"  "+s.Agent, font.Normal, 1)
+								return a.label(gtx, 11, col, state+" · "+when+"  "+s.Agent, font.Normal, 1)
 							}),
 						)
 					})

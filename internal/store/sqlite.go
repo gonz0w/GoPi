@@ -500,6 +500,10 @@ FROM events WHERE session_id=? OR conversation_session_id=? ORDER BY timestamp, 
 		return nil, err
 	}
 	defer rows.Close()
+	return scanConversationEvents(rows)
+}
+
+func scanConversationEvents(rows *sql.Rows) ([]event.Event, error) {
 	var out []event.Event
 	for rows.Next() {
 		var ev event.Event
