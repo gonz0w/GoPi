@@ -3,6 +3,7 @@ package gui
 import (
 	"image"
 	"strings"
+	"time"
 
 	uilayout "forge/internal/layout"
 	"gioui.org/font"
@@ -184,7 +185,7 @@ func (a *App) pickRow(gtx layout.Context, it pickItem, i int) layout.Dimensions 
 					}
 					return layout.Inset{Top: unit.Dp(2)}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 						lines := 1
-						if a.pickKind == pickSwitchProject {
+						if a.pickKind == pickSwitchProject || a.pickKind == pickAttention {
 							lines = 0
 						}
 						return a.label(gtx, 12, sub, desc, font.Normal, lines)
@@ -293,6 +294,14 @@ func (a *App) activatePick() {
 		return
 	}
 	it := items[a.pickIdx]
+	if a.pickKind == pickAttention {
+		a.attentionAction(it.ID, time.Now())
+		return
+	}
+	if a.pickKind == pickSessionAction && it.ID == "attention" {
+		a.openAttention(a.sessionAction, time.Now())
+		return
+	}
 	if a.pickKind == pickDraft || a.pickKind == pickDraftAction {
 		a.pickDraftItem(it)
 		return

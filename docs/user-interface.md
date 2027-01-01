@@ -278,7 +278,7 @@ After a warning, check the file before you retry. See
 ## Sessions
 
 The sidebar lists root sessions with pinned sessions first, then most recently
-updated sessions grouped by local calendar day. The selected row says Active. Search matches session titles and conversation-derived
+updated sessions grouped by local calendar day. The selected row says Current. Search matches session titles and conversation-derived
 fallback titles. A session action menu supports rename, pin or unpin, and
 deletion. Deletion requires the exact displayed title and recursively removes
 child sessions and their persisted data.
@@ -286,6 +286,35 @@ child sessions and their persisted data.
 The same actions are available through `/rename`, `/pin`, `/unpin`, and
 `/delete`. If the active session is deleted, Forge selects the first remaining
 ordered session or creates a new one.
+
+### Check session activity
+
+Press Cmd-Shift-J (Ctrl-Shift-J on Linux) to inspect the next visible session that needs attention.
+Repeat to cycle through search results in sidebar order. Press Esc to return to your previous focus.
+You can also choose **Activity details** from a session’s menu.
+During a run, the menu button opens details directly.
+
+The row shows the highest priority observation. **Child** identifies a child agent’s status on its parent.
+Details show the reason, local time and run ID when available. Child drafts stay private.
+Use the existing approval flow to decide a request.
+
+| Label | What Forge observed |
+| --- | --- |
+| Decision | A local validation requested approval. |
+| Blocked | A tool was denied or a check, verification or validation failed. |
+| Failed | A run failed or reported an error, including interruption. |
+| Waiting | A model retry was scheduled. |
+| Unread | Another session finished while this window was open. Open its details or session to mark it read. |
+| Stale | History shows activity without a final result. |
+| Running | A run started or a model request ended without a run result. |
+| Complete | An agent or graph reported success. |
+| Unknown | No matching recent observation is available. |
+| Disconnected | Forge could not read local history or lost its local event feed. |
+
+The shortcut skips running, complete, unknown, disconnected and snoozed rows.
+Choose **Snooze for 15 minutes** to skip a session in this window.
+A new decision, block or failure ends the snooze early. You can also choose **End snooze**.
+Snoozing never pauses a worker or renews a lease. Closing the window clears unread and snooze markers.
 
 ## Themes, Layouts, and Motion
 

@@ -45,6 +45,7 @@ type Store interface {
 	SaveEvent(ctx context.Context, e event.Event) error
 	ListEvents(ctx context.Context, runID string) ([]event.Event, error)
 	ListConversationEvents(ctx context.Context, sessionID string) ([]event.Event, error)
+	RecentSessionEvents(ctx context.Context, types []string, limit int) ([]event.Event, error)
 
 	SaveCheckpoint(ctx context.Context, c Checkpoint) error
 	LatestCheckpoint(ctx context.Context, runID string) (*Checkpoint, error)
