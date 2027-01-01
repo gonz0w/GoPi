@@ -182,6 +182,10 @@ func TestPoolRoleTrial(t *testing.T) {
 	if block == "" {
 		t.Skip("requires one offline MTPLX checkpoint and a pinned Go image")
 	}
+	cases := roleCases
+	if block == "GemmaExpanded" {
+		block, cases = "Bimplementation", gemmaCases()
+	}
 	for _, b := range roleBlocks {
 		if b.side+b.role != block {
 			continue
@@ -191,7 +195,7 @@ func TestPoolRoleTrial(t *testing.T) {
 		dir, profile := poolHome(t)
 		profile.Target = "pkg/solve.go:Solve"
 		profile.Expires = time.Now().Add(10 * time.Minute).Unix()
-		for _, c := range roleCases {
+		for _, c := range cases {
 			t.Run(c.id, func(t *testing.T) {
 				route := b.route(t, profile, dir)
 				if route.ID() != os.Getenv("FORGE_ROLE_MODEL") {
