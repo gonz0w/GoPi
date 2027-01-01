@@ -293,6 +293,10 @@ func (a *App) activatePick() {
 		return
 	}
 	it := items[a.pickIdx]
+	if a.pickKind == pickDraft || a.pickKind == pickDraftAction {
+		a.pickDraftItem(it)
+		return
+	}
 	if a.pickKind == pickAttachment {
 		a.pickAttachment(it)
 		return

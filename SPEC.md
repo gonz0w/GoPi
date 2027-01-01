@@ -175,6 +175,8 @@ CLI / Gio GUI -> config.Load -> runtime.Runtime
 
 **Follow-up queue — Current:** During a chat or workflow, the GUI holds one editable plain message in memory. Only the owning completion callback can dispatch it. Failure, cancellation, approval waits or changed session or authorization pause delivery. Replayed events never dispatch a message. See [Queue a follow-up](docs/user-interface.md#queue-a-follow-up).
 
+**Session drafts — Current:** The GUI keeps up to eight drafts per session and 32 per window in memory. Restore swaps the selected draft with unfinished text and references. Only explicit submission can queue a plain follow-up. See [Save a draft](docs/user-interface.md#save-a-draft).
+
 **Explicit context — Current:** The composer offers bounded graph and task search, exact workspace paths and recent file artifacts. The composer and Ask also accept scoped answer quotes and diagnostic excerpts. A preview shows the source, revision, size, omissions and selected text. Submission rechecks selected revisions and permissions. Only a local model with a direct loopback transport can receive this data. Forge adds selections to a copy of the user message for that turn. See [Attach context](docs/user-interface.md#attach-context).
 
 **Composer modes — Current:** Execute uses the existing agent tool bridge. Ask and Plan send text prompts without an executor. Both reject pack and workspace slash commands before dispatch. Plan proposes steps in chat. The composer resolves the current agent profile and reuses connection and model commands. (`internal/gui/modes.go`, `internal/runtime/run.go`)

@@ -53,7 +53,7 @@ func (a *App) queuePrompt() {
 }
 
 func (a *App) editFollowup(q *followup) {
-	if q != a.queued || a.sess == nil || a.SessionID() != q.owner.sess.ID || a.rt != q.owner.rt {
+	if q != a.queued || a.sess == nil || ownerOf(a.sess) != ownerOf(q.owner.sess) || a.rt != q.owner.rt {
 		return
 	}
 	if a.editor.Text() != "" || a.feedback != nil || len(a.refs) > 0 {
@@ -126,7 +126,7 @@ func (a *App) layoutFollowup(gtx layout.Context) layout.Dimensions {
 	if q == nil {
 		return layout.Dimensions{}
 	}
-	same := q.owner.rt == a.rt && q.owner.sess.ID == a.SessionID()
+	same := q.owner.rt == a.rt && ownerOf(q.owner.sess) == ownerOf(a.sess)
 	if q.discard.Clicked(gtx) {
 		a.queued = nil
 		return layout.Dimensions{}

@@ -630,6 +630,18 @@ func (a *App) switchSession(sess *session.Session) {
 	if a.busyReject("session") {
 		return
 	}
+	if a.sess != nil && ownerOf(a.sess) != ownerOf(sess) {
+		if a.feedback != nil {
+			a.announceWarning("Finish or remove review feedback before switching sessions.")
+			return
+		}
+		if a.editor.Text() == "" && len(a.refs) == 0 {
+			a.setDraft(composerDraft{})
+		} else if !a.changeDraft("stash", 0) {
+			return
+		}
+	}
+	refs := a.refs
 	if a.queued != nil && a.queued.owner.sess != sess {
 		a.queued.paused = "Session changed"
 	}
@@ -638,6 +650,7 @@ func (a *App) switchSession(sess *session.Session) {
 		a.agent = sess.Agent
 	}
 	a.hydrate()
+	a.refs = refs
 	a.subscribe()
 	a.closeOverlay()
 	a.reloadSessionsAsync()
