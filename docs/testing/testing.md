@@ -22,6 +22,8 @@ See the [worker pool benchmark](worker-pool-benchmark.md) for isolated implement
 
 The [Gemma implementation trial](gemma-implementation.md) checks 24 additional edits against four examples each.
 
+The [paired Qwen comparison](qwen-comparison.md) uses the same 24 tasks and reports where the models disagree.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
