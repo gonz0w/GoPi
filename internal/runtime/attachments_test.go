@@ -75,6 +75,9 @@ func TestAttachmentAuthority(t *testing.T) {
 	}
 	rt.Models.Register("fake", m)
 	write("a.go", "func Selected() { return }")
+	if err := rt.PromptWithMode(attached, s, "reader", "review", Ask); err == nil || !strings.Contains(err.Error(), "changed") {
+		t.Fatal("accepted a file changed after expansion")
+	}
 	if _, err := rt.WithAttachments(ctx, "reader", "review", refs); err == nil || !strings.Contains(err.Error(), "changed") {
 		t.Fatal(err)
 	}

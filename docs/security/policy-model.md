@@ -310,6 +310,15 @@ The picker queries the existing graph without a rebuild. Files require agent acc
 
 Only numeric loopback endpoints with a direct transport can receive attachments. The transport disables proxies and redirects. Forge never adds the selected bytes to the stored user message. Model replies and normal tool results can still repeat source data. Review the conversation before switching providers.
 
+New sessions store a digest of the resolved workspace path, agent name, policy name, policy rules and tool list in session metadata.
+An agent run under a different scope clears that digest. Forge requires a current match for the destination and any quoted session.
+The quote picker accepts an exact session ID. It exposes no history in attachment search.
+Only assistant text without tool calls qualifies. Forge checks the entire answer revision again before it sends the selected lines.
+
+The dedicated paste field accepts up to 1 MiB. Forge strips terminal controls and redacts known credential patterns before it selects lines.
+Only the excerpt stays in the attachment. Redaction cannot identify every secret.
+Forge treats excerpts as untrusted data. The request summary records a count. It excludes source IDs and excerpt text.
+
 ## Composer modes
 
 Ask and Plan omit tool schemas and the executor for that prompt. Forge rejects unexpected tool calls before it adds an assistant message to history. The GUI also rejects pack and workspace commands in these modes. Execute adds no permission. It retains agent policy, sandbox and lifecycle checks. Mode changes never select a provider or initiate fallback.

@@ -92,6 +92,8 @@ const (
 	inputSessionRename
 	inputSessionDelete
 	inputWorkspace
+	inputQuote
+	inputDiagnostic
 	inputProjectPath
 )
 
@@ -631,15 +633,18 @@ func (a *App) closeOverlay() {
 		a.plan = nil
 		a.releasePreview()
 	}
-	if a.pickKind == pickCopy {
+	if a.pickKind == pickCopy || a.pickKind == pickAttachment {
 		a.pickItems = nil
 	}
 	if a.overlay == overlaySessions {
 		a.sessionSearch = false
 		a.sessionEd.SetText("")
 	}
-	if a.overlay == overlayInput && a.inputKind == inputWorkspace {
+	if a.overlay == overlayInput && (a.inputKind == inputWorkspace || a.inputKind == inputQuote || a.inputKind == inputDiagnostic) {
 		a.secretEd = widget.Editor{SingleLine: true, Submit: true}
+	}
+	if a.helpTopic.ID == "excerpt" {
+		a.helpTopic = help.Topic{}
 	}
 	a.selection = workspaceForm{}
 	a.overlay = overlayNone

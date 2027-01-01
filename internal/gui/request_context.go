@@ -66,6 +66,9 @@ func (r *requestContext) describe(status string) string {
 	if s.Files+s.Symbols+s.Tasks+s.Artifacts > 0 {
 		rows = append(rows, fmt.Sprintf("Attachments · files %d, symbol excerpts %d, tasks %d, artifacts %d", s.Files, s.Symbols, s.Tasks, s.Artifacts))
 	}
+	if s.Excerpts > 0 {
+		rows = append(rows, fmt.Sprintf("Selected excerpts · %d", s.Excerpts))
+	}
 	rows = append(rows, fmt.Sprintf("Excluded · session messages %d", s.Excluded))
 	if r.Compacted {
 		rows = append(rows, "Truncated · history compacted to fit the input budget")

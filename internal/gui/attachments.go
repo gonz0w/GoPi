@@ -9,7 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"forge/internal/help"
 	"forge/internal/runtime"
+	"gioui.org/widget"
 )
 
 type attachmentPicker struct {
@@ -67,6 +69,11 @@ func (a *App) searchAttachments() {
 			it.Desc += fmt.Sprintf(" · %d B", r.Bytes)
 			a.pickItems = append(a.pickItems, it)
 		}
+		if len(a.refs) < 4 {
+			a.pickItems = append(a.pickItems,
+				pickItem{ID: "quote", Title: "Quote an answer", Desc: "Current session or exact session ID"},
+				pickItem{ID: "paste", Title: "Preview diagnostic paste", Desc: "Group failures and locations privately"})
+		}
 	}
 	if len(q) > 128 {
 		a.pickTitle = "Search is limited to 128 bytes"
@@ -105,7 +112,20 @@ func (a *App) searchAttachments() {
 }
 
 func (a *App) pickAttachment(it pickItem) {
-	if a.busy || a.attach.query != a.pickFilter || it.attachment == nil {
+	if a.busy || a.attach.query != a.pickFilter {
+		return
+	}
+	if it.ID == "quote" || it.ID == "paste" {
+		a.attach.stop()
+		if it.ID == "paste" {
+			a.secretEd = widget.Editor{Submit: true}
+			a.openInput(inputDiagnostic, "Paste a log here. Enter previews the excerpt.", false)
+		} else {
+			a.openInput(inputQuote, "Session ID or .  ·  answer number  ·  optional first and last lines", false)
+		}
+		return
+	}
+	if it.attachment == nil {
 		return
 	}
 	if it.ID != "" {
@@ -185,6 +205,83 @@ func (a *App) sendAttachments(text string) {
 			a.recordInput(text)
 			a.editor.SetText("")
 			a.submitContext(prepared, cancel, text)
+		})
+	})
+}
+
+func quoteCoordinates(text, current string) (string, int, int, int, error) {
+	fields := strings.Fields(text)
+	invalid := fmt.Errorf("Enter a session ID or . and an answer number. For lines 3 to 6, use . 1 3 6")
+	if len(fields) != 2 && len(fields) != 4 {
+		return "", 0, 0, 0, invalid
+	}
+	source := fields[0]
+	if source == "." {
+		source = current
+	}
+	var nums [3]int
+	for i, v := range fields[1:] {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 {
+			return "", 0, 0, 0, invalid
+		}
+		nums[i] = n
+	}
+	return source, nums[0], nums[1], nums[2], nil
+}
+
+func (a *App) previewExcerpt(kind inputKind, raw string) {
+	a.closeOverlay()
+	if a.busy || a.feedback != nil || len(a.refs) >= 4 || a.SessionID() == "" {
+		return
+	}
+	rt, viewer, destination, epoch := a.rt, a.agent, a.SessionID(), a.attach.epoch
+	draft := a.editor.Text()
+	refs := slices.Clone(a.refs)
+	request := draft
+	if a.attach.mention {
+		request = strings.TrimSuffix(request, "@")
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+	a.attach.cancel = cancel
+	a.busy, a.cancel, a.status = true, cancel, "checking context"
+	a.worker(func(context.Context) {
+		defer cancel()
+		var ref runtime.Attachment
+		var preview string
+		var err error
+		if kind == inputQuote {
+			var source string
+			var answer, first, last int
+			source, answer, first, last, err = quoteCoordinates(raw, destination)
+			if err == nil {
+				ref, preview, err = rt.PreviewQuote(ctx, viewer, destination, source, answer, first, last)
+			}
+		} else {
+			ref, preview, err = rt.PreviewDiagnostic(ctx, viewer, destination, raw)
+		}
+		if err == nil {
+			_, err = rt.WithAttachments(ctx, viewer, strings.TrimSpace(request), append(refs, ref))
+		}
+		a.post(func() {
+			stopped := a.cancelling
+			a.busy, a.cancelling, a.cancel, a.status = false, false, nil, "ready"
+			if stopped || a.attach.epoch != epoch || a.rt != rt || a.agent != viewer || a.SessionID() != destination || a.overlay != overlayNone || a.editor.Text() != draft || !slices.Equal(a.refs, refs) {
+				return
+			}
+			if err != nil {
+				a.announceWarning(err.Error())
+				return
+			}
+			a.refs = append(a.refs, ref)
+			if a.attach.mention {
+				a.editor.SetText(request)
+				end := utf8.RuneCountInString(request)
+				a.editor.SetCaret(end, end)
+			}
+			a.helpList.Position.First = 0
+			a.helpList.Position.Offset = 0
+			a.showHelpTopic(help.Topic{ID: "excerpt", Title: "Attached excerpt · Esc to review your draft", Body: preview})
 		})
 	})
 }

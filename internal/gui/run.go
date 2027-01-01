@@ -297,7 +297,7 @@ func (a *App) onKey(ke key.Event) {
 				a.returnToPick()
 				return
 			}
-			if a.overlay == overlayHelp {
+			if a.overlay == overlayHelp && a.helpTopic.ID != "excerpt" {
 				a.startHelp("")
 				return
 			}

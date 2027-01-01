@@ -76,6 +76,31 @@ The composer shows the count and selected bytes. Open **+** again to inspect or 
 
 Select up to four references. Text files must fit 64 KiB and the configured read limit. A symbol includes up to 20 lines from its declaration. The encoded selection must fit 16 KiB and the prompt budget. Remove a reference if it exceeds either limit.
 
+#### Quote an answer
+
+Open **+ Attach** and choose **Quote an answer**. Enter `. 1` for the first answer in this session.
+Use `a1b2c3d4 2 3 6` for lines 3 through 6 of the second answer in session `a1b2c3d4`.
+Find the exact ID in the session picker. Count answers from one. Skip tool calls.
+Line numbers refer to the text after redaction.
+
+Use new sessions from the same workspace with the same agent and permissions.
+Older sessions lack the scope record that Forge checks. Child sessions cannot supply quotes.
+If an answer exceeds 4 KiB, select fewer lines.
+
+#### Preview a diagnostic paste
+
+Choose **+ Attach** and **Preview diagnostic paste**. Paste up to 1 MiB of log text in the separate field.
+Press Enter to attach the excerpt. A paste into the ordinary composer remains a normal prompt.
+
+Forge groups identical lines after redaction. It selects failure words and locations such as `main.go:42:3`.
+The excerpt contains complete rows up to 4 KiB. Other lines stay out.
+The preview counts repeated matches and matches that did not fit. Review the text for sensitive data.
+
+Both previews show the source, revision prefix, original and selected bytes, token estimates, omissions and exact excerpt.
+Press Esc to return to your draft. Open **+ Attach** to remove a selection.
+Choose **Ask** for a question without tools. Send the prompt when ready.
+Forge rejects an oversized request without shortening it. The preview does not send a message.
+
 ## Conversation
 
 The transcript groups model output into stable user, assistant, reasoning, and
