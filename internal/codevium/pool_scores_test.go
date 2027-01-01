@@ -152,3 +152,51 @@ func checkRoleScores(t *testing.T, file string, cases []roleCase, blocks []roleB
 	}
 	return rows[1:]
 }
+
+func TestPoolRepairScores(t *testing.T) {
+	for _, tc := range []struct {
+		name, side string
+		initial    map[string]int
+		repairs    map[string]string
+	}{
+		{"qwen", "A", map[string]int{"pass": 14, "failed": 2, "false-pass": 8}, map[string]string{
+			"signed-floor": "false-pass", "signed-ceil": "false-pass", "cost-seats": "invalid", "cost-bundle": "false-pass",
+			"time-shift": "failed", "time-bus": "failed", "time-rest": "failed",
+			"digit-alt": "pass", "digit-gray": "pass", "digit-flips": "pass",
+		}},
+		{"gemma", "B", map[string]int{"pass": 19, "failed": 3, "false-pass": 2}, map[string]string{
+			"signed-floor": "false-pass", "signed-ceil": "false-pass", "signed-even": "failed", "cost-seats": "false-pass", "digit-alt": "failed",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cases := gemmaCases()
+			blocks := []roleBlock{{"implementation", tc.side}}
+			base := checkRoleScores(t, tc.name+"-scores.csv", cases, blocks, []map[string]int{tc.initial})
+			// Match all initial grades before crediting a second attempt.
+			// Only nonpasses can add one row, in their original order.
+			var grades []string
+			counts := map[string]int{}
+			for _, row := range base {
+				grades = append(grades, row[3])
+				counts[row[3]]++
+				if row[3] != "pass" {
+					cases = append(cases, roleCase{id: row[2] + "-repair"})
+				}
+			}
+			if len(cases) != len(base)+len(tc.repairs) {
+				t.Fatal("wrong repair count")
+			}
+			for _, c := range cases[len(base):] {
+				grade := tc.repairs[strings.TrimSuffix(c.id, "-repair")]
+				grades = append(grades, grade)
+				counts[grade]++
+			}
+			rows := checkRoleScores(t, tc.name+"-repair.csv", cases, blocks, []map[string]int{counts})
+			for i, row := range rows {
+				if row[3] != grades[i] {
+					t.Fatal("grade mismatch", row[2])
+				}
+			}
+		})
+	}
+}
