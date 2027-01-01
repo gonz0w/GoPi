@@ -69,6 +69,9 @@ func (a *App) searchAttachments() {
 			it.Desc += fmt.Sprintf(" · %d B", r.Bytes)
 			a.pickItems = append(a.pickItems, it)
 		}
+		if !p.mention {
+			a.pickItems = append(a.pickItems, pickItem{ID: "side", Title: "Ask a side question", Desc: "Separate draft and local answer · Cmd/Ctrl-Shift-Y"})
+		}
 		if len(a.refs) < 4 {
 			a.pickItems = append(a.pickItems,
 				pickItem{ID: "quote", Title: "Quote an answer", Desc: "Current session or exact session ID"},
@@ -111,18 +114,28 @@ func (a *App) searchAttachments() {
 	})
 }
 
+func (a *App) openExcerptInput(id string) {
+	a.secretEd = widget.Editor{SingleLine: true, Submit: true}
+	a.attach.stop()
+	if id == "paste" {
+		a.secretEd = widget.Editor{Submit: true}
+		a.openInput(inputDiagnostic, "Paste a log here. Enter previews the excerpt.", false)
+	} else {
+		a.openInput(inputQuote, "Session ID or .  ·  answer number  ·  optional first and last lines", false)
+	}
+}
+
 func (a *App) pickAttachment(it pickItem) {
 	if a.busy || a.attach.query != a.pickFilter {
 		return
 	}
+	if it.ID == "side" {
+		a.closeOverlay()
+		a.sideAction()
+		return
+	}
 	if it.ID == "quote" || it.ID == "paste" {
-		a.attach.stop()
-		if it.ID == "paste" {
-			a.secretEd = widget.Editor{Submit: true}
-			a.openInput(inputDiagnostic, "Paste a log here. Enter previews the excerpt.", false)
-		} else {
-			a.openInput(inputQuote, "Session ID or .  ·  answer number  ·  optional first and last lines", false)
-		}
+		a.openExcerptInput(it.ID)
 		return
 	}
 	if it.attachment == nil {
@@ -230,6 +243,17 @@ func quoteCoordinates(text, current string) (string, int, int, int, error) {
 	return source, nums[0], nums[1], nums[2], nil
 }
 
+func previewSource(ctx context.Context, rt *runtime.Runtime, viewer, destination string, kind inputKind, raw string) (runtime.Attachment, string, error) {
+	if kind == inputQuote {
+		source, answer, first, last, err := quoteCoordinates(raw, destination)
+		if err != nil {
+			return runtime.Attachment{}, "", err
+		}
+		return rt.PreviewQuote(ctx, viewer, destination, source, answer, first, last)
+	}
+	return rt.PreviewDiagnostic(ctx, viewer, destination, raw)
+}
+
 func (a *App) previewExcerpt(kind inputKind, raw string) {
 	a.closeOverlay()
 	if a.busy || a.feedback != nil || len(a.refs) >= 4 || a.SessionID() == "" {
@@ -247,19 +271,7 @@ func (a *App) previewExcerpt(kind inputKind, raw string) {
 	a.busy, a.cancel, a.status = true, cancel, "checking context"
 	a.worker(func(context.Context) {
 		defer cancel()
-		var ref runtime.Attachment
-		var preview string
-		var err error
-		if kind == inputQuote {
-			var source string
-			var answer, first, last int
-			source, answer, first, last, err = quoteCoordinates(raw, destination)
-			if err == nil {
-				ref, preview, err = rt.PreviewQuote(ctx, viewer, destination, source, answer, first, last)
-			}
-		} else {
-			ref, preview, err = rt.PreviewDiagnostic(ctx, viewer, destination, raw)
-		}
+		ref, preview, err := previewSource(ctx, rt, viewer, destination, kind, raw)
 		if err == nil {
 			_, err = rt.WithAttachments(ctx, viewer, strings.TrimSpace(request), append(refs, ref))
 		}

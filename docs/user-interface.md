@@ -130,6 +130,32 @@ Press Esc to return to your draft. Open **+ Attach** to remove a selection.
 Choose **Ask** for a question without tools. Send the prompt when ready.
 Forge rejects an oversized request without shortening it. The preview does not send a message.
 
+### Ask a side question
+
+Use a side question to inspect one passage or diagnostic without a new turn in the conversation.
+Forge keeps the parent draft, attachments and queued follow-up separate.
+
+1. Press Cmd-Shift-Y on macOS or Ctrl-Shift-Y on Linux. When idle, you can also choose **+ Attach** and **Ask a side question**.
+2. Select an [answer passage](#quote-an-answer) or [diagnostic](#preview-a-diagnostic-paste). Press Enter to preview the excerpt.
+3. Review the source and text. Select **Write question** or repeat the shortcut.
+4. Enter a question of up to 2 KiB. If the parent is busy, wait until it finishes. Press Enter to ask once.
+5. Review the answer. Select **Append to draft** or press Cmd-Shift-E on macOS or Ctrl-Shift-E on Linux.
+
+Esc discards the side dialog and cancels its request. The parent continues independently.
+A busy parent leaves your question in the field. Forge never sends it automatically.
+The request requires an authorized local loopback model. Check the model and source if Forge refuses the request.
+
+The model receives the question and one previewed excerpt with a fixed read-only instruction.
+It receives no parent transcript, goal, tools or approval. Forge allows one side request per runtime.
+The request has a 90-second timeout and a separate limit of 2,048 estimated input tokens with overhead.
+The configured context budget also applies. The answer limit is 512 output tokens and 4 KiB of text.
+Token estimates cannot guarantee that the model accepts the request.
+
+Append checks the original session, agent, model, source, draft references and budget again.
+A command or a draft that exceeds 16 KiB cannot accept the finding.
+The finding becomes editable text. Review it before you send the parent draft.
+Forge does not save a separate side conversation.
+
 ## Conversation
 
 The transcript groups model output into stable user, assistant, reasoning, and

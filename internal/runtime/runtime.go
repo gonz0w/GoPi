@@ -68,6 +68,7 @@ type Runtime struct {
 	Checks       *specloop.Catalog
 	Planning     *planning.Service
 	Knowledge    *knowledge.Store
+	sideMu       sync.Mutex
 	sessionMu    sync.Mutex
 	sessionLocks map[string]*sync.Mutex
 	planningMu   sync.Mutex
