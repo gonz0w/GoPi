@@ -39,6 +39,23 @@ Only Codevium can renew or replace that authority. Keep model credentials,
 client profiles and verifier keys out of model context. Local controls can
 restrict access further. Remote inference needs explicit data and cost authority.
 
+## Independent server-side model pools
+
+Headless workers must support separate [model pools](guides/codevium.md#use-worker-model-pools)
+for implementation, testing and review. Operators must be able to change one
+pool without changes to the desktop or other pools. While the grant remains
+valid, work must continue if the desktop changes models or disconnects.
+
+Codevium assigns work and limits disclosure and spend. Trusted worker
+configuration defines each role's approved models, endpoints, credential
+references and capacity limits. Forge selects a model from the assigned
+role's pool. If no approved model is available,
+Forge must report the blocked role and stop. It must never use the desktop
+or another pool as a fallback.
+
+Generated tests and reviews remain advisory. Codevium owns independent
+checks and acceptance.
+
 ## Prime Directive transition
 
 Preserve the interview and engineering methods. Reuse the shared client
