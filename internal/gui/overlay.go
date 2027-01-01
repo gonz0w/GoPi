@@ -221,6 +221,10 @@ func (a *App) layoutInputModal(gtx layout.Context) layout.Dimensions {
 	}
 	title := "Connect"
 	switch a.inputKind {
+	case inputQuote:
+		title = "Quote an answer · current session " + a.SessionID()
+	case inputDiagnostic:
+		title = "Private diagnostic paste · up to 1 MiB"
 	case inputProjectPath:
 		title = "Open project"
 	case inputViewField:
@@ -244,6 +248,9 @@ func (a *App) layoutInputModal(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return a.fieldBox(gtx, a.pal.Modal, a.pal.Modal, gtx.Focused(&a.secretEd), func(gtx layout.Context) layout.Dimensions {
+				if a.inputKind == inputDiagnostic {
+					gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(200))
+				}
 				return ed.Layout(gtx)
 			})
 		}),
@@ -314,6 +321,10 @@ func (a *App) activatePick() {
 }
 
 func (a *App) submitInput() {
+	if a.inputKind == inputQuote || a.inputKind == inputDiagnostic {
+		a.previewExcerpt(a.inputKind, a.secretEd.Text())
+		return
+	}
 	val := strings.TrimSpace(a.secretEd.Text())
 	if a.inputKind == inputViewField && a.busyReject("pack mutation") {
 		return

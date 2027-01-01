@@ -193,6 +193,7 @@ func Run(ctx context.Context, p Params) error {
 				}
 			}
 			if !retained {
+				summary.Excerpts = 0
 				summary.Symbols, summary.Tasks, summary.Files, summary.Artifacts = 0, 0, 0, 0
 			}
 		}

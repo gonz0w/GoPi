@@ -77,15 +77,29 @@ func SanitizeText(value string) string {
 	if truncated {
 		value = value[:maxSanitizedTextBytes]
 	}
+	value = sanitizeCredentials(value)
+	if truncated {
+		value += "\n[redacted: output exceeded sanitization limit]"
+	}
+	return value
+}
+
+// SanitizeDiagnostic scans a complete paste before line selection so multiline
+// credentials cannot straddle an excerpt boundary.
+func SanitizeDiagnostic(value string) string {
+	if len(value) > maxSanitizedDataBytes {
+		return ""
+	}
+	return assignmentRE.ReplaceAllString(sanitizeCredentials(value), "${1}***")
+}
+
+func sanitizeCredentials(value string) string {
 	value = StripTerminalControls(value)
 	value = privateKeyBlockRE.ReplaceAllString(value, "[REDACTED PRIVATE KEY]")
 	value = privateKeyRemainderRE.ReplaceAllString(value, "[REDACTED PRIVATE KEY]")
 	value = replaceAuthorization(value)
 	value = authSchemeRE.ReplaceAllString(value, `${1}***`)
 	value = assignmentRE.ReplaceAllStringFunc(value, redactAssignment)
-	if truncated {
-		value += "\n[redacted: output exceeded sanitization limit]"
-	}
 	return value
 }
 

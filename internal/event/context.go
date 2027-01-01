@@ -12,6 +12,7 @@ type ContextSummary struct {
 	Symbols     int                `json:"symbols"`
 	Tasks       int                `json:"tasks"`
 	Artifacts   int                `json:"artifacts"`
+	Excerpts    int                `json:"excerpts,omitempty"`
 	Repository  *RepositorySources `json:"repository,omitempty"`
 }
 

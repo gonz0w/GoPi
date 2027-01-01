@@ -84,3 +84,14 @@ func TestSanitizeTextFailsClosedAtBound(t *testing.T) {
 		t.Fatalf("oversized text was not handled safely: len=%d suffix=%q", len(clean), clean[len(clean)-64:])
 	}
 }
+
+func TestDiagnosticSanitizesBeforeLineSelection(t *testing.T) {
+	raw := strings.Repeat("note\n", 14000) + "-----BEGIN PRIVATE KEY-----\nerror: private material\n-----END PRIVATE KEY-----\n\x1b[31mfailed password=hunter2"
+	got := SanitizeDiagnostic(raw)
+	if strings.Contains(got, "private material") || strings.Contains(got, "hunter2") || strings.Contains(got, "\x1b") || !strings.HasSuffix(got, "failed password=***") {
+		t.Fatal("unsafe diagnostic text")
+	}
+	if SanitizeDiagnostic(strings.Repeat("x", maxSanitizedDataBytes+1)) != "" {
+		t.Fatal("oversize diagnostic accepted")
+	}
+}

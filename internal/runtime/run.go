@@ -106,8 +106,11 @@ func (rt *Runtime) NewSession(ctx context.Context, agentName string) (*session.S
 	if err != nil {
 		return nil, ferr.Config("agent", err.Error())
 	}
-	sess, err := rt.Sessions.Create(ctx, ag.Name, ag.Model)
-	if err != nil {
+	sess := session.New(ag.Name, ag.Model)
+	if scope := rt.excerptScope(ag.Name); scope != "" {
+		sess.Metadata[excerptScopeKey] = scope
+	}
+	if err := rt.Sessions.Save(ctx, sess); err != nil {
 		return nil, err
 	}
 	rt.Events.Publish(event.New(event.SessionCreated, "session", "", sess.ID, map[string]any{
@@ -164,6 +167,13 @@ func (rt *Runtime) PromptWithMode(ctx context.Context, sess *session.Session, ag
 }
 
 func (rt *Runtime) Prompt(ctx context.Context, sess *session.Session, agentName, text string) error {
+	// A save can recreate a deleted session or replace a newer source answer.
+	// Check the stored selection before writing any part of the request.
+	if selection, ok := ctx.Value(turnContextKey{}).(turnSelection); ok {
+		if _, err := rt.recheckSelection(ctx, sess, agentName, text, selection); err != nil {
+			return err
+		}
+	}
 	sess.Add(model.Message{Role: "user", Content: text})
 	if err := rt.Sessions.Save(ctx, sess); err != nil {
 		return err
@@ -183,7 +193,15 @@ func (rt *Runtime) runAgent(ctx context.Context, sess *session.Session, agentNam
 	if version, ok := ctx.Value(followupKey{}).(uint64); ok && rt.Models.Revision() != version {
 		return fmt.Errorf("model changed before follow-up")
 	}
-	if _, ok := ctx.Value(turnContextKey{}).(turnSelection); ok {
+	if selection, ok := ctx.Value(turnContextKey{}).(turnSelection); ok {
+		n := len(sess.Messages)
+		if n == 0 || sess.Messages[n-1].Role != "user" {
+			return fmt.Errorf("attachment request changed")
+		}
+		ctx, err = rt.recheckSelection(ctx, sess, ag.Name, sess.Messages[n-1].Content, selection)
+		if err != nil {
+			return err
+		}
 		mdl = localContextModel(mdl)
 		if mdl == nil {
 			return fmt.Errorf("attachments require a local model")
@@ -260,6 +278,9 @@ func (rt *Runtime) resolveAgentTools(ag *agent.Agent) error {
 func (rt *Runtime) runResolvedAgent(ctx context.Context, sess *session.Session, ag agent.Agent, mdl model.Model, parentRunID string) error {
 	started := time.Now()
 	var err error
+	if scope := sess.Metadata[excerptScopeKey]; scope != "" && scope != rt.excerptScope(ag.Name) {
+		delete(sess.Metadata, excerptScopeKey)
+	}
 	sess.Agent = ag.Name
 	sess.Model = ag.Model
 	runID := id.New()
