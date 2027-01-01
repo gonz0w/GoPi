@@ -13,15 +13,6 @@ import (
 // Check block completeness, role-specific labels, rubric grades and usage
 // before summing results. Missing telemetry must never look like a zero.
 func TestPoolRoleScores(t *testing.T) {
-	f, err := os.Open("../../docs/testing/pool-scores.csv")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	rows, err := csv.NewReader(f).ReadAll()
-	if err != nil || len(rows) != 1+len(roleCases)*len(roleBlocks) || strings.Join(rows[0], ",") != "role,side,id,result,label,input,cached,output,model_us,check_us,peak_bytes" {
-		t.Fatal("incomplete role comparison", err)
-	}
 	// Pin the published counts independently of the rubric.
 	want := []map[string]int{
 		{"pass": 5, "false-pass": 1},
@@ -31,11 +22,46 @@ func TestPoolRoleScores(t *testing.T) {
 		{"match": 1, "other": 2, "invalid": 3},
 		{"match": 2, "other": 4},
 	}
-	for i, b := range roleBlocks {
+	checkRoleScores(t, "pool-scores.csv", roleCases, roleBlocks, want)
+}
+
+func TestGemmaScores(t *testing.T) {
+	cases := gemmaCases()
+	rows := checkRoleScores(t, "gemma-scores.csv", cases, []roleBlock{{"implementation", "B"}}, []map[string]int{{"pass": 19, "false-pass": 2, "failed": 3}})
+	// Compare first-example and full acceptance within each family.
+	for i, want := range [][2]int{{5, 3}, {5, 5}, {6, 6}, {5, 5}} {
+		var got [2]int
+		for _, row := range rows[i*6 : i*6+6] {
+			switch row[3] {
+			case "pass":
+				got[1]++
+				fallthrough
+			case "false-pass":
+				got[0]++
+			}
+		}
+		if got != want {
+			t.Fatal("family scores changed", cases[i*6].id, got)
+		}
+	}
+}
+
+func checkRoleScores(t *testing.T, file string, cases []roleCase, blocks []roleBlock, want []map[string]int) [][]string {
+	t.Helper()
+	f, err := os.Open("../../docs/testing/" + file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil || len(rows) != 1+len(cases)*len(blocks) || strings.Join(rows[0], ",") != "role,side,id,result,label,input,cached,output,model_us,check_us,peak_bytes" {
+		t.Fatal("incomplete role comparison", err)
+	}
+	for i, b := range blocks {
 		var totals [6]int64
 		counts := map[string]int{}
-		for j, c := range roleCases {
-			n := 1 + i*len(roleCases) + j
+		for j, c := range cases {
+			n := 1 + i*len(cases) + j
 			row := rows[n]
 			if row[0] != b.role || row[1] != b.side || row[2] != c.id {
 				t.Fatal("block order", n)
@@ -85,4 +111,5 @@ func TestPoolRoleScores(t *testing.T) {
 		}
 		t.Log(b, counts, totals)
 	}
+	return rows[1:]
 }

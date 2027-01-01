@@ -20,6 +20,8 @@ The [incremental handoff study](incremental-handoff.md) compares transfer size a
 
 See the [worker pool benchmark](worker-pool-benchmark.md) for isolated implementation, testing and review results.
 
+The [Gemma implementation trial](gemma-implementation.md) checks 24 additional edits against four examples each.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
