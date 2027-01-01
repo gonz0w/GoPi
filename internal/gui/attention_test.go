@@ -207,3 +207,45 @@ func BenchmarkAttentionSidebar(b *testing.B) {
 		})
 	}
 }
+
+func TestAttentionPendingValidationReplay(t *testing.T) {
+	a, fixture := artifactFixture(t, "report.md", nil)
+	r, _ := runtime.ArtifactFromEvent(fixture)
+	r.Kind, r.Status, r.Digest = "validation", "awaiting approval", ""
+	for _, history := range []bool{false, true} {
+		for _, progress := range []string{event.ModelReqCompleted, event.ModelRetry} {
+			var row sessionActivity
+			for i, ev := range []event.Event{
+				event.New(event.ArtifactRecorded, "runtime/artifact", "turn", a.SessionID(), r),
+				event.New(progress, "model/local", "turn", a.SessionID(), nil),
+				event.New(event.AgentCompleted, "agent/reader", "turn", a.SessionID(), map[string]string{"status": "complete"}),
+				event.New(event.ErrorEvent, "agent/reader", "turn", a.SessionID(), nil),
+			} {
+				ev.Timestamp = fixture.Timestamp.Add(time.Duration(i) * time.Second)
+				_, o := observeActivity(a.rt, ev, history)
+				row.update(o, false)
+				want := decision
+				if ev.Type == event.ErrorEvent {
+					want = failure
+				}
+				if row.shown.state != want {
+					t.Errorf("history=%t progress=%s after %s got %s, want %s", history, progress, ev.Type, row.shown.state, want)
+				}
+			}
+		}
+	}
+}
+
+func TestAttentionGraphCleanupScope(t *testing.T) {
+	child := observation{id: "child", child: "worker", parent: "A", state: failure, seq: 1}
+	done := observation{id: "done", kind: event.GraphCompleted, run: "B", state: complete, seq: 2}
+	for _, events := range [][]observation{{child, done}, {done, child}} {
+		var row sessionActivity
+		for _, o := range events {
+			row.update(o, false)
+		}
+		if row.shown != child {
+			t.Errorf("graph B hid graph A failure after %v", events)
+		}
+	}
+}

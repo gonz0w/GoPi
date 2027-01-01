@@ -136,6 +136,7 @@ func (o observation) priority() int {
 
 type sessionActivity struct {
 	root, shown, closedGraph observation
+	finished                 map[string]bool
 	children                 map[string]observation
 	snoozed, until           time.Time
 }
@@ -155,18 +156,25 @@ func (s *sessionActivity) refresh() {
 func (s *sessionActivity) update(o observation, unseen bool) {
 	prev := s.root
 	if o.child != "" {
-		if s.closedGraph.id != "" && (!o.newer(s.closedGraph) || o.parent == s.closedGraph.run) {
-			return
-		}
 		prev = s.children[o.child]
 		if o.parent == "" && prev.run == o.run {
 			o.parent = prev.parent
 		}
+		if s.finished[o.parent] || (o.parent == "" && s.closedGraph.id != "" && !o.newer(s.closedGraph)) {
+			return
+		}
 	}
-	if o.child == "" && o.kind == event.GraphCompleted && o.newer(s.closedGraph) {
-		s.closedGraph = o
+	if o.child == "" && o.kind == event.GraphCompleted {
+		if s.finished == nil {
+			s.finished = make(map[string]bool)
+		}
+		s.finished[o.run] = true
+		if o.newer(s.closedGraph) {
+			s.closedGraph = o
+		}
+		// Only tool receipts without a known graph need the time fallback.
 		for id, c := range s.children {
-			if c.parent == o.run || !c.newer(o) {
+			if c.parent == o.run || (c.parent == "" && !c.newer(o)) {
 				delete(s.children, id)
 			}
 		}
@@ -175,8 +183,8 @@ func (s *sessionActivity) update(o observation, unseen bool) {
 	if !o.newer(prev) {
 		return
 	}
-	// A successful agent return does not approve a pending validation.
-	if prev.run == o.run && prev.state == decision && (o.state == complete || o.state == running) {
+	// Progress, retries and successful returns cannot approve a validation.
+	if prev.run == o.run && prev.state == decision && (o.state == complete || o.state == running || o.state == waiting || o.state == stale) {
 		return
 	}
 	if o.state == complete && o.child == "" && unseen {
