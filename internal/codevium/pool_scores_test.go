@@ -26,10 +26,48 @@ func TestPoolRoleScores(t *testing.T) {
 }
 
 func TestGemmaScores(t *testing.T) {
+	checkGemmaScores(t)
+}
+
+func checkGemmaScores(t *testing.T) [][]string {
+	t.Helper()
+	return checkExpandedScores(t, "gemma-scores.csv", "B", map[string]int{"pass": 19, "false-pass": 2, "failed": 3},
+		[4][2]int{{5, 3}, {5, 5}, {6, 6}, {5, 5}})
+}
+
+func TestQwenScores(t *testing.T) {
+	qwen := checkExpandedScores(t, "qwen-scores.csv", "A", map[string]int{"pass": 14, "false-pass": 8, "failed": 2},
+		[4][2]int{{6, 4}, {6, 4}, {4, 3}, {6, 3}})
+	gemma := checkGemmaScores(t)
+	// Both tables have already matched the same ordered fixture IDs.
+	var both int
+	var qwenOnly, gemmaOnly, neither []string
+	for i, row := range qwen {
+		q, g := row[3] == "pass", gemma[i][3] == "pass"
+		switch {
+		case q && g:
+			both++
+		case q:
+			qwenOnly = append(qwenOnly, row[2])
+		case g:
+			gemmaOnly = append(gemmaOnly, row[2])
+		default:
+			neither = append(neither, row[2])
+		}
+	}
+	if both != 13 || !slices.Equal(qwenOnly, []string{"signed-even"}) ||
+		!slices.Equal(gemmaOnly, []string{"cost-bundle", "time-shift", "time-bus", "time-rest", "digit-gray", "digit-flips"}) ||
+		!slices.Equal(neither, []string{"signed-floor", "signed-ceil", "cost-seats", "digit-alt"}) {
+		t.Fatal("paired outcomes changed", both, qwenOnly, gemmaOnly, neither)
+	}
+}
+
+func checkExpandedScores(t *testing.T, file, side string, counts map[string]int, families [4][2]int) [][]string {
+	t.Helper()
 	cases := gemmaCases()
-	rows := checkRoleScores(t, "gemma-scores.csv", cases, []roleBlock{{"implementation", "B"}}, []map[string]int{{"pass": 19, "false-pass": 2, "failed": 3}})
+	rows := checkRoleScores(t, file, cases, []roleBlock{{"implementation", side}}, []map[string]int{counts})
 	// Compare first-example and full acceptance within each family.
-	for i, want := range [][2]int{{5, 3}, {5, 5}, {6, 6}, {5, 5}} {
+	for i, want := range families {
 		var got [2]int
 		for _, row := range rows[i*6 : i*6+6] {
 			switch row[3] {
@@ -44,6 +82,7 @@ func TestGemmaScores(t *testing.T) {
 			t.Fatal("family scores changed", cases[i*6].id, got)
 		}
 	}
+	return rows
 }
 
 func checkRoleScores(t *testing.T, file string, cases []roleCase, blocks []roleBlock, want []map[string]int) [][]string {

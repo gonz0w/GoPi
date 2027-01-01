@@ -183,7 +183,10 @@ func TestPoolRoleTrial(t *testing.T) {
 		t.Skip("requires one offline MTPLX checkpoint and a pinned Go image")
 	}
 	cases := roleCases
-	if block == "GemmaExpanded" {
+	switch block {
+	case "QwenExpanded":
+		block, cases = "Aimplementation", gemmaCases()
+	case "GemmaExpanded":
 		block, cases = "Bimplementation", gemmaCases()
 	}
 	for _, b := range roleBlocks {
