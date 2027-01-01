@@ -101,7 +101,7 @@ func (rt *Runtime) modelTelemetry(ag agent.Agent) (provider, providerModel strin
 	return profile.Provider, profile.Model
 }
 
-func (rt *Runtime) NewSession(ctx context.Context, agentName string) (*session.Session, error) {
+func (rt *Runtime) NewSession(ctx context.Context, agentName string, held ...string) (*session.Session, error) {
 	ag, err := rt.Agents.Get(agentName)
 	if err != nil {
 		return nil, ferr.Config("agent", err.Error())
@@ -116,7 +116,7 @@ func (rt *Runtime) NewSession(ctx context.Context, agentName string) (*session.S
 	rt.Events.Publish(event.New(event.SessionCreated, "session", "", sess.ID, map[string]any{
 		"agent": ag.Name, "model": ag.Model,
 	}))
-	if err := rt.Store.PruneSessions(ctx, rt.Cfg.Sessions.Retain, sess.ID); err != nil {
+	if err := rt.Store.PruneSessions(ctx, rt.Cfg.Sessions.Retain, sess.ID, held...); err != nil {
 		slog.Warn("prune sessions", "session_id", sess.ID, "error", err)
 	}
 	return sess, nil

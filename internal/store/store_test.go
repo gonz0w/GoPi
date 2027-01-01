@@ -151,6 +151,14 @@ func TestPruneSessions(t *testing.T) {
 			t.Fatal(err)
 		}
 		protect := ids[0]
+		if err := st.PruneSessions(ctx, 3, protect, empty.ID, ids[1]); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []string{empty.ID, ids[1]} {
+			if s, err := st.LoadSession(ctx, id); err != nil || s == nil || s.PinnedAt != nil {
+				t.Fatal("temporary protection lost a draft owner or created a pin")
+			}
+		}
 		if err := st.PruneSessions(ctx, 3, protect); err != nil {
 			t.Fatal(err)
 		}

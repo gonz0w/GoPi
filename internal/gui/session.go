@@ -126,10 +126,19 @@ func (a *App) loadSessionID(id string) {
 }
 
 func (a *App) newSessionAsync() {
-	if a.busyReject("new session") {
+	if a.busyReject("new session") || !a.canLeaveDraft() {
 		return
 	}
 	rt, agentName, current := a.rt, a.agent, a.sess
+	// Snapshot on the UI thread. The outgoing composer can still receive
+	// edits before switchSession stashes it, even in a chat with no messages.
+	held := make([]string, 0, len(a.drafts)+1)
+	if current != nil {
+		held = append(held, current.ID)
+	}
+	for owner := range a.drafts {
+		held = append(held, owner.id)
+	}
 	a.worker(func(ctx context.Context) {
 		if current != nil {
 			if err := rt.Sessions.Save(ctx, current); err != nil {
@@ -137,7 +146,7 @@ func (a *App) newSessionAsync() {
 				return
 			}
 		}
-		sess, err := rt.NewSession(ctx, agentName)
+		sess, err := rt.NewSession(ctx, agentName, held...)
 		a.post(func() {
 			if err != nil {
 				a.announceError(err.Error())
@@ -328,9 +337,14 @@ func (a *App) submitSessionDelete(value string) {
 	name := a.sessionConfirm
 	active := a.sess != nil && a.sess.ID == id
 	a.closeOverlay()
+	if active {
+		// The confirmed deletion owns this composer until the result arrives.
+		a.busy, a.editor.ReadOnly, a.status = true, true, "deleting session"
+	}
 	rt, agentName := a.rt, a.agent
 	a.worker(func(ctx context.Context) {
 		err := rt.DeleteSession(ctx, id)
+		deleted := err == nil
 		var list []*session.Session
 		var replacement *session.Session
 		if err == nil {
@@ -347,6 +361,23 @@ func (a *App) submitSessionDelete(value string) {
 			}
 		}
 		a.post(func() {
+			if active {
+				a.busy, a.editor.ReadOnly, a.status = false, false, "ready"
+			}
+			if deleted && a.rt == rt {
+				for owner := range a.drafts {
+					if owner.id == id {
+						delete(a.drafts, owner)
+					}
+				}
+				if a.queued != nil && a.queued.owner.sess.ID == id {
+					a.queued = nil
+				}
+				if a.SessionID() == id {
+					a.clearFeedback()
+					a.setDraft(composerDraft{})
+				}
+			}
 			if err != nil {
 				a.announceError(err.Error())
 				return

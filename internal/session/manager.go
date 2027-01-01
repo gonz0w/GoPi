@@ -13,7 +13,7 @@ type Store interface {
 	LatestSession(ctx context.Context) (*Session, error)
 	ListSessions(ctx context.Context, limit int) ([]*Session, error)
 	DeleteSession(ctx context.Context, id string) error
-	PruneSessions(ctx context.Context, keep int, protect string) error
+	PruneSessions(ctx context.Context, keep int, protect string, held ...string) error
 }
 
 type Manager struct {

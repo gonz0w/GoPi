@@ -52,6 +52,8 @@ const (
 	pickProvider pickKind = iota
 	pickDiscovered
 	pickAttachment
+	pickDraft
+	pickDraftAction
 	pickAuth
 	pickModel
 	pickTheme
@@ -139,6 +141,9 @@ type App struct {
 	turn                         *turnTicket
 	queued                       *followup
 	queueBtn                     widget.Clickable
+	drafts                       map[draftOwner][]composerDraft
+	draftIndex                   int
+	draftBtn                     widget.Clickable
 	attach                       attachmentPicker
 	refs                         []runtime.Attachment
 	attachBtn                    widget.Clickable
@@ -633,8 +638,9 @@ func (a *App) closeOverlay() {
 		a.plan = nil
 		a.releasePreview()
 	}
-	if a.pickKind == pickCopy || a.pickKind == pickAttachment {
+	if a.pickKind == pickCopy || a.pickKind == pickAttachment || a.pickKind == pickDraft || a.pickKind == pickDraftAction {
 		a.pickItems = nil
+		a.pickTitle = ""
 	}
 	if a.overlay == overlaySessions {
 		a.sessionSearch = false

@@ -68,6 +68,35 @@ After a successful run, Forge checks the original session, agent, mode, model, p
 
 The queue holds one message in memory. It excludes commands, attachments and review feedback. Closing Forge clears the queue.
 
+### Save a draft
+
+Select **Drafts** below the composer or press Cmd-Shift-D (Ctrl-Shift-D on Linux).
+Use the shortcut during a chat or workflow run.
+Choose **Stash current draft** to save the text and attachment references.
+The composer clears. The active run and any queued follow-up continue unchanged.
+
+Use the arrow keys and Enter to select a draft and an action.
+Choose **Restore and edit** to put it in the composer.
+If the composer already contains text or references, they take the selected draft’s place.
+Choose **Move up** or **Move down** to reorder the list.
+Choose **Discard draft** to remove it. Press Esc to go back.
+
+Review the restored text, mode, agent and model before you send.
+Forge checks references again at send time. A draft grants no permission.
+Commands and attachments cannot enter the automatic follow-up queue.
+Finish or remove line review feedback before you stash a draft or switch sessions.
+
+Each session holds up to eight drafts. Each window holds up to 32.
+Each draft accepts 16 KiB of text and up to four [attachments](#attach-context).
+Diagnostic attachments retain only the selected excerpt.
+If a limit prevents a stash or swap, the composer stays intact.
+
+When you switch sessions, Forge stashes unfinished text and attachments in the original session.
+Return to that session and select the draft to restore it.
+Drafts stay in memory and never enter input history through a stash or restore.
+Session deletion removes that session’s drafts. Closing the window clears all drafts.
+Reconnects and replayed events never send a saved draft.
+
 ### Attach context
 
 Type `@` at the start of a prompt or after a space. You can also select **+ Attach**. Type a search term or workspace path. Choose a file, symbol, task or recent file artifact. Compare the path and line when symbols share a name. File and symbol suggestions use the existing project graph. Enter an exact file path if the graph lacks an entry.

@@ -112,6 +112,7 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "N", Required: key.ModShortcut},
 		key.Filter{Name: "K", Required: key.ModShortcut},
 		key.Filter{Name: "M", Required: key.ModShortcut | key.ModShift},
+		key.Filter{Name: "D", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "C", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "J", Required: key.ModShortcut},
 		key.Filter{Name: "B", Required: key.ModShortcut},
@@ -247,6 +248,9 @@ func (a *App) onKey(ke key.Event) {
 	case ke.Name == "M" && mod.Contain(key.ModShortcut|key.ModShift) && a.overlay == overlayNone:
 		a.cycleMode()
 		return
+	case ke.Name == "D" && mod.Contain(key.ModShortcut|key.ModShift) && a.overlay == overlayNone:
+		a.openDrafts()
+		return
 	case ke.Name == "K" && mod.Contain(key.ModShortcut):
 		a.startCommandPick()
 		return
@@ -289,6 +293,11 @@ func (a *App) onKey(ke key.Event) {
 			return
 		}
 		if a.overlay != overlayNone {
+			if a.overlay == overlayPick && a.pickKind == pickDraftAction {
+				a.closeOverlay()
+				a.openDrafts()
+				return
+			}
 			if a.overlay == overlayPick && a.pickKind == pickView && a.pview.picking {
 				a.restoreHostView()
 				return

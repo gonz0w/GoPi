@@ -73,6 +73,9 @@ func (a *App) profileCaption() (string, string) {
 }
 
 func (a *App) layoutIntent(gtx layout.Context) layout.Dimensions {
+	if a.draftBtn.Clicked(gtx) && a.overlay == overlayNone {
+		a.openDrafts()
+	}
 	label, command := a.profileCaption()
 	if a.attachBtn.Clicked(gtx) && a.overlay == overlayNone {
 		a.openAttachments(false)
@@ -102,6 +105,17 @@ func (a *App) layoutIntent(gtx layout.Context) layout.Dimensions {
 			return a.attachBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Inset{Right: 10, Left: 4}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 					return a.label(gtx, 14, a.pal.Accent, attach, font.Medium, 1)
+				})
+			})
+		}),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return a.draftBtn.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+					label := "Drafts"
+					if n := len(a.drafts[ownerOf(a.sess)]); n > 0 {
+						label += fmt.Sprintf(" · %d", n)
+					}
+					return a.label(gtx, 12, a.pal.Accent, label, font.Medium, 1)
 				})
 			})
 		}),
