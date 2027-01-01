@@ -14,7 +14,7 @@ See [graph selection results](graph-comparison.md) for the paired declaration an
 
 The [local review experiment](local-review.md) compares all five strategies and records planned and actual role use.
 
-See the [independent implementation trial](isolated-pair.md) for matched controls and the missing second checkpoint.
+See the [independent implementation trial](isolated-pair.md) for matched controls, selection results and missed solutions.
 
 ## Test framework and setup
 

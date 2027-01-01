@@ -39,14 +39,11 @@ func TestPairScores(t *testing.T) {
 	defer f.Close()
 	rows, err := csv.NewReader(f).ReadAll()
 	n := len(holdouts) * 3
-	if err != nil || (len(rows) != 3*n+1 && len(rows) != 4*n+1) || strings.Join(rows[0], ",") != "arm,id,round,result,uncached_input,output,model_us,sandbox_us,total_us,visible" {
+	if err != nil || len(rows) != 4*n+1 || strings.Join(rows[0], ",") != "arm,id,round,result,uncached_input,output,model_us,sandbox_us,total_us,visible" {
 		t.Fatal("incomplete comparison", err)
 	}
 	var sides [2][]pairScore
 	for block, arm := range []string{"writer", "review", "A", "B"} {
-		if block == 3 && len(rows) == 3*n+1 {
-			break
-		}
 		var total pairGrades
 		var counters [5]int64
 		for i, r := range rows[1+block*n : 1+(block+1)*n] {
@@ -88,17 +85,27 @@ func TestPairScores(t *testing.T) {
 		if arm == "review" {
 			want = pairGrades{passes: 45, falsePasses: 9, invalid: 3}
 		}
-		if arm != "B" && total != want {
+		if arm == "B" {
+			want = pairGrades{passes: 51, falsePasses: 3, invalid: 3}
+		}
+		if total != want {
 			t.Fatalf("%s grades differ from the report: %+v", arm, total)
 		}
 		t.Logf("%s %+v uncached=%d output=%d model_us=%d sandbox_us=%d total_us=%d", arm, total, counters[0], counters[1], counters[2], counters[3], counters[4])
 	}
 	result, ok := comparePair(sides[0], sides[1])
-	if !ok {
-		t.Log("No second checkpoint. Pair results are unavailable.")
-		return
+	want := pairComparison{both: 39, onlyA: 9, onlyB: 12, best: 60, missed: 3, pickedB: 9, ties: 45, selected: pairGrades{passes: 57, falsePasses: 3}}
+	if !ok || result != want {
+		t.Fatalf("paired results differ from the report: %+v", result)
 	}
 	t.Logf("pair %+v", result)
+	for i, a := range sides[0] {
+		b := sides[1][i]
+		pick := choosePair(a.rank, b.rank)
+		if a.result != "pass" || b.result != "pass" {
+			t.Logf("%s round %d A=%s B=%s selected=%s", holdouts[i%len(holdouts)].ID, i/len(holdouts)+1, a.result, b.result, []string{"A", "B"}[pick])
+		}
+	}
 }
 
 type pairComparison struct {
