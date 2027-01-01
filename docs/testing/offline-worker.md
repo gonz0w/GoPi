@@ -65,6 +65,34 @@ After verification, bind the same local image to a separate executable.
 go build -trimpath -buildvcs=false -ldflags="$pin" -o "$work/forge" ./cmd/forge
 ```
 
+## Test the pooled CLI
+
+Use the same image pin for the test executable and the CLI.
+The [pooled submission test](../../internal/codevium/offline_pools_test.go) runs the built CLI with `codevium submit --worker-pools`.
+It uses the real Docker check, three loopback HTTP fixtures and a synthetic repair assignment.
+The test executable acts as the Codevium client. No live service, model or operator token is required.
+
+```sh
+FORGE_TEST_POOL_CLI="$work/forge" "$work/check" -test.v -test.run '^TestOfflinePoolCLI$' -test.timeout 6m
+docker ps -a --filter 'name=^/forge-'
+```
+
+Require all three cases to pass. A skipped test supplies no evidence.
+The fixture asks the worker to double an integer. Its `TestDouble` requires 14 for input 7.
+
+| Case | Expected observation |
+| --- | --- |
+| Correct body | Both advisers respond. The client records one claim, one checkpoint and one proposal with the exact expected tree. |
+| Wrong body | The candidate adds two. The isolated test fails before either adviser or any mutation. |
+| Unavailable review | The local check passes. The review endpoint returns HTTP 503. The worker stops before claim. |
+
+The test verifies the call order, role credentials, proposal output and fixed diagnostics.
+It checks that each run leaves the checkout parent and temporary directory empty.
+The workflow also checks for leftover containers. Keep only the compact test result and image identity after cleanup.
+These checks do not measure model quality or prove independent acceptance.
+
+## Use the verified worker
+
 Use that executable for [Codevium work](../guides/codevium.md) with the same Docker daemon.
 The pin is a full `sha256:` image ID. Docker cannot pull it or fall back to another image.
 Each check uses a separate writable source copy, no network, two CPUs and 2048 MiB.
