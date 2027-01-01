@@ -7,6 +7,17 @@ on:
       - go.mod
       - go.sum
       - internal/codevium/offline_test.go
+      - internal/codevium/offline_pools_test.go
+      - internal/codevium/pools.go
+      - internal/codevium/pools_test.go
+      - internal/codevium/cli.go
+      - internal/codevium/client.go
+      - internal/codevium/client_test.go
+      - internal/codevium/prepare.go
+      - internal/codevium/submit.go
+      - internal/codevium/submit_test.go
+      - internal/codevium/check.go
+      - cmd/forge/main.go
       - internal/codevium/agent.go
       - internal/sandbox/container.go
   push:
@@ -45,6 +56,20 @@ jobs:
           go test -c -o "$RUNNER_TEMP/check" -ldflags="-X forge/internal/codevium.offlineImageID=$image" ./internal/codevium
           FORGE_TEST_OFFLINE_EXPORT="$RUNNER_TEMP/source" "$RUNNER_TEMP/check" -test.v -test.run '^TestOfflineWorker$' -test.timeout 6m | tee "$RUNNER_TEMP/check.log"
           grep -q '^--- PASS: TestOfflineWorker ' "$RUNNER_TEMP/check.log"
+      - name: Install native dependencies for the Forge CLI
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            gcc pkg-config libwayland-dev libx11-xcb-dev libxkbcommon-x11-dev \
+            libgles2-mesa-dev libegl1-mesa-dev libffi-dev libvulkan-dev libxcursor-dev libxfixes-dev
+      - name: Check pooled submissions through the pinned CLI
+        shell: bash
+        run: |
+          image=$(docker image inspect --format '{{.Id}}' "$(cat "$RUNNER_TEMP/image")")
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          go build -trimpath -buildvcs=false -ldflags="-X forge/internal/codevium.offlineImageID=$image" -o "$RUNNER_TEMP/forge" ./cmd/forge
+          FORGE_TEST_POOL_CLI="$RUNNER_TEMP/forge" "$RUNNER_TEMP/check" -test.v -test.run '^TestOfflinePoolCLI$' -test.timeout 6m | tee "$RUNNER_TEMP/pool.log"
+          grep -q '^--- PASS: TestOfflinePoolCLI ' "$RUNNER_TEMP/pool.log"
       - name: Verify container cleanup
         if: always()
         run: |
