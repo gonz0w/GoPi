@@ -16,6 +16,8 @@ The [local review experiment](local-review.md) compares all five strategies and 
 
 See the [independent implementation trial](isolated-pair.md) for matched controls, selection results and missed solutions.
 
+The [incremental handoff study](incremental-handoff.md) compares transfer size and model input after a checkpoint switch.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
