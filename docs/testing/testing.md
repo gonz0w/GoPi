@@ -18,6 +18,8 @@ See the [independent implementation trial](isolated-pair.md) for matched control
 
 The [incremental handoff study](incremental-handoff.md) compares transfer size and model input after a checkpoint switch.
 
+See the [worker pool benchmark](worker-pool-benchmark.md) for isolated implementation, testing and review results.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
