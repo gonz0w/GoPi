@@ -8,6 +8,7 @@ Global options include `--config`, `--model`, `--agent`, `--workspace`,
 | `forge [--workspace DIR] tools` | Inspect detected stacks, tool versions, enabled Go commands and available install plans offline. Use the GUI `/setup` to approve an install. |
 | `forge codevium <action>` | [Prepare work, submit proposals and verify acceptance](../guides/codevium.md) |
 | `forge codevium submit` with `--context-files` | [Add scoped Go references to one verified edit](../guides/codevium.md#select-cross-file-go-context) |
+| `forge codevium submit --worker-pools` | [Use separate local models on a headless worker](../guides/codevium.md#use-worker-model-pools) |
 | `forge codevium submit` or `propose` with `--metrics` | [Report timing and token observations on stderr](../guides/codevium.md#measure-the-worker) |
 | `forge` or `forge chat` | Open the GUI |
 | `forge prompt <text>` | Run one headless prompt |

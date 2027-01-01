@@ -28,6 +28,7 @@ type worker struct {
 	model  model.Model
 	check  func(context.Context, string) error
 	advice *advisor
+	pools  *workerPools
 }
 
 const goImage = "golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe"
@@ -128,6 +129,12 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 	if w.advice != nil && !w.advice.policy.allowed(s) {
 		return empty, denied
 	}
+	if w.pools != nil {
+		if !w.pools.permits(s, w.client, a) || w.advice != nil {
+			return empty, blockedPool("implementation")
+		}
+		w.model = w.pools.implementation
+	}
 	ctx, cancel := context.WithDeadline(ctx, time.Unix(s.Task.Checkpoint.Grant.Deadline, 0))
 	defer cancel()
 	base, candidate, trial := filepath.Join(tmp, "base"), filepath.Join(tmp, "candidate"), filepath.Join(tmp, "trial")
@@ -202,6 +209,9 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 		}
 		body, err := fill(ctx, w.model, editGoal(a.name, a.intent), fragment, repair...)
 		if err != nil {
+			if w.pools != nil {
+				return empty, blockedPool("implementation")
+			}
 			return empty, err
 		}
 		plan := planGo(ctx, base, a, files, s)
@@ -226,7 +236,15 @@ func (w worker) propose(ctx context.Context, a assignment) (proposal, error) {
 			metric.SandboxUS = &us
 		}
 		if err == nil {
+			if w.pools != nil {
+				if err := w.adviseCandidate(ctx, s, a, fragment, body, unchanged); err != nil {
+					return empty, err
+				}
+			}
 			break
+		}
+		if w.pools != nil {
+			return empty, err
 		}
 		var failure failedTest
 		if attempt >= 2 || !errors.As(err, &failure) || (attempt == 1 && w.advice == nil) {

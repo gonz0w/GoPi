@@ -94,6 +94,84 @@ forge codevium lookup --client "$BIN/codevium-client" \
   --project "$PROJECT" --incarnation "$INCARNATION" --receipt "$PUBLISH_ID"
 ```
 
+## Use worker model pools
+
+Use `--worker-pools` on the headless worker for one function in one verified assignment.
+The worker uses an implementation model, a test adviser and a review adviser in sequence.
+Each role requires a separate local endpoint. The desktop can change models or disconnect.
+The worker still needs the Codevium client, current authority, local inference and Docker.
+
+Choose trusted, unmetered services on the worker. Verify that each service keeps source local and honors token limits.
+Forge connects directly to `http://127.0.0.1:PORT/v1` without redirects or environment proxies.
+It cannot verify a service's downstream behavior. Do not use a tunnel or a paid service.
+
+Create `~/.forge` and `~/.forge/worker` with mode `0700` under the worker account.
+Keep them outside every project. Save [the profile](../schemas/codevium-worker-pools-v1.schema.yaml) as `~/.forge/worker/pools.yaml` with mode `0600`.
+Use one YAML document of at most 16 KiB. Replace all example identities, routes and the expired deadline.
+Use the authenticated server incarnation and exact assignment baseline.
+
+```yaml
+project: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+incarnation: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+task: "cccccccccccccccccccccccccccccccc"
+baseline: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+target: "pkg/quota.go:Double"
+expires_unix: 1
+disclosure: local-source
+spend: zero
+implementation:
+  - {model: local-writer, port: 8201, max_tokens: 2048, credential: writer}
+testing:
+  - {model: local-tester, port: 8202, max_tokens: 48}
+review:
+  - {model: local-reviewer, port: 8203, max_tokens: 64}
+```
+
+The optional `credential: writer` selects `~/.forge/worker/writer.token` for that route alone.
+Use a private `0600` file with one visible ASCII bearer token of at most 4096 bytes.
+An omitted or empty reference selects no authentication. Never put tokens in YAML, intent or command arguments.
+
+Each role lists one to eight routes. An omitted or zero `max_tokens` disables that route.
+Forge selects the first enabled route per role at startup. Change the relevant list before the next invocation.
+No two roles can share a port. An unavailable credential or selected service blocks that role.
+Forge never retries another route, borrows a pool or reads the desktop provider settings.
+One private directory permits one pooled submission at a time. This limit applies only to that worker directory.
+
+Use the same operator inputs as for a verified submission. This command can publish a proposal.
+
+```sh
+forge codevium submit --worker-pools --client "$BIN/codevium-client" \
+  --config "$AGENT_PROFILE" --work "$WORK" --agent agent-a \
+  --project "$PROJECT" --incarnation "$INCARNATION" \
+  --import-commit "$COMMIT" --parent "$PRIVATE_OUTPUT" \
+  --targets pkg/quota.go:Double --intent "Return twice the input"
+```
+
+Omit `--model`, `--port`, `--context-files`, `--metrics` and `--timings`.
+The command has a five-minute limit. An earlier profile expiry or grant deadline shortens it.
+Each role gets one request. The implementation limit is 2048 output tokens. Each adviser has a ceiling of 64.
+The implementation model receives the intent and the selected function with bounded helpers from the same file.
+A failed local check stops the run without a repair attempt.
+
+After local checks pass, each adviser receives the intent, original fragment and proposed body.
+Neither receives check logs, private verifier data or the other adviser's reply.
+The test adviser suggests a test category. The review adviser identifies a concern.
+Pool diagnostics contain fixed labels and route positions. For example, `testing slot 1 advisory: boundary` suggests a boundary test.
+An invalid reply stops the run before a claim. No label changes source or proves acceptance.
+The original publication and recovery rules still apply.
+
+### Fixture results
+
+The [isolated tests](../../internal/codevium/pools_test.go) use loopback servers, a synthetic client and a local check double.
+Implementation slot 1, testing slot 2 and review slot 1 completed a synthetic proposal after desktop shutdown.
+Replacement of the testing endpoint preserved the other routes. Revocation and provider failure prevented publication.
+The tests do not qualify real hosts, measure model quality or exercise a live grant.
+[Codevium O01](https://github.com/gonz0w/codevium/issues/22) owns multi-host qualification.
+
+```sh
+go test -count=1 ./internal/codevium -run '^Test(WorkerPools|PoolApproval|PoolAuthority)$'
+```
+
 ## Select cross-file Go context
 
 For one CLI `submit` target, add the following flags to the verified submission above

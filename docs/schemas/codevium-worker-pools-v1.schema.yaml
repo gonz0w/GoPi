@@ -1,0 +1,36 @@
+$schema: "https://json-schema.org/draft/2020-12/schema"
+$id: "./codevium-worker-pools-v1.schema.yaml"
+title: Forge Codevium worker pools
+x-forge-kind: codevium-worker-pools
+x-forge-schema-version: "1.0.0"
+type: object
+additionalProperties: false
+required: [project, incarnation, task, baseline, target, expires_unix, disclosure, spend, implementation, testing, review]
+properties:
+  project: { $ref: "#/$defs/id" }
+  incarnation: { $ref: "#/$defs/digest" }
+  task: { $ref: "#/$defs/id" }
+  baseline: { $ref: "#/$defs/digest" }
+  target: { type: string, minLength: 1 }
+  expires_unix: { type: integer, minimum: 1 }
+  disclosure: { const: local-source }
+  spend: { const: zero }
+  implementation: { $ref: "#/$defs/pool" }
+  testing: { $ref: "#/$defs/pool" }
+  review: { $ref: "#/$defs/pool" }
+$defs:
+  id: { type: string, pattern: "^[a-f0-9]{32}$" }
+  digest: { type: string, pattern: "^[a-f0-9]{64}$" }
+  pool:
+    type: array
+    minItems: 1
+    maxItems: 8
+    items:
+      type: object
+      additionalProperties: false
+      required: [model, port]
+      properties:
+        model: { type: string, pattern: "^[a-zA-Z0-9_./:-]{1,128}$" }
+        port: { type: integer, minimum: 1, maximum: 65535 }
+        credential: { type: string, pattern: "^[a-zA-Z0-9_-]{0,64}$", default: "" }
+        max_tokens: { type: integer, minimum: 0, maximum: 2048, default: 0 }

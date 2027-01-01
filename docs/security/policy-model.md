@@ -199,6 +199,17 @@ Forge accepts only a full local SHA-256 image ID for this override. Docker canno
 The candidate cannot supply an image, module cache, build recipe or host credential through this option.
 Tests can read the image. Include only dependencies and build inputs safe to disclose to the candidate.
 
+The [worker pools](../guides/codevium.md#use-worker-model-pools) option requires an explicit `--worker-pools` submission and a private profile.
+The profile binds local disclosure at zero spend to one project, server incarnation, task, baseline, target and expiry.
+Forge checks the current grant before each role. The profile cannot extend that grant.
+Project files and model replies cannot select routes or credentials.
+
+Trust each loopback service with the selected source and its own optional bearer token.
+Forge disables redirects and proxies. It cannot verify whether a service forwards data or incurs charges.
+Use only unmetered services that keep data local. The directory lock covers one worker directory on one host.
+An unavailable role stops the run before a claim. Forge never switches to another role or the desktop.
+The advisers receive the proposed body after local checks pass. Their labels cannot change source or grant acceptance.
+
 Remote advice requires a private user approval and explicit invocation.
 The provider receives a fixed prompt and a topic from a closed list.
 The model cannot set the endpoint, spend limit or request scope.

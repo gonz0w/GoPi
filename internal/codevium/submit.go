@@ -22,9 +22,16 @@ type Job struct {
 type target struct{ file, name string }
 
 func (j Job) Submit(ctx context.Context) (proposal, error) {
+	if j.Port < 1 || j.Port > 65535 || strings.TrimSpace(j.Model) == "" {
+		return proposal{}, errors.New("local model, port and intent required")
+	}
+	return j.submit(ctx, worker{model: openai.NewLoopback(j.Model, uint16(j.Port))})
+}
+
+func (j Job) submit(ctx context.Context, w worker) (proposal, error) {
 	var empty proposal
-	if j.Port < 1 || j.Port > 65535 || strings.TrimSpace(j.Model) == "" || strings.TrimSpace(j.Intent) == "" || len(j.Intent) > 512 {
-		return empty, errors.New("local model, port and intent required")
+	if strings.TrimSpace(j.Intent) == "" || len(j.Intent) > 512 {
+		return empty, errors.New("intent required")
 	}
 	var targets []target
 	seen := map[string]bool{}
@@ -44,8 +51,8 @@ func (j Job) Submit(ctx context.Context) (proposal, error) {
 	}
 	// Submit owns this fresh checkout. Client request journals live elsewhere.
 	defer os.RemoveAll(filepath.Dir(workspace.Path))
-	c := localClient{agent: j.Agent, work: j.Work, selection: &j.Selection, prepared: workspace}
-	w := worker{client: c, model: openai.NewLoopback(j.Model, uint16(j.Port)), check: checkGo}
+	w.client = localClient{agent: j.Agent, work: j.Work, selection: &j.Selection, prepared: workspace}
+	w.check = checkGo
 	return w.propose(ctx, assignment{baseline: workspace.Path, file: targets[0].file, name: targets[0].name, others: targets[1:], reads: j.Reads, contextFiles: j.ContextFiles, intent: j.Intent})
 }
 
