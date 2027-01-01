@@ -26,7 +26,9 @@ update status and timestamp. Event and checkpoint writes are separate calls.
 
 Creating a session prunes root sessions. `sessions.retain` defaults to 30 root
 conversations that contain a non-empty user message and protects the active and
-pinned sessions. Loading a session is read-only and does not change its update
+pinned sessions. When a GUI window creates a session, it also protects the outgoing session and sessions with drafts in that window.
+That protection applies to one pruning pass. It writes no pins or draft text.
+Loading a session is read-only and does not change its update
 time. Root listings order pinned sessions by newest pin first, followed by
 unpinned sessions by newest update. Graph agent invocations use child sessions,
 which are hidden from normal session listing and do not consume retention slots.

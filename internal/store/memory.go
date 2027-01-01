@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"sort"
 	"sync"
 
@@ -108,7 +109,7 @@ func (m *Memory) DeleteSession(_ context.Context, id string) error {
 	return nil
 }
 
-func (m *Memory) PruneSessions(_ context.Context, keep int, protect string) error {
+func (m *Memory) PruneSessions(_ context.Context, keep int, protect string, held ...string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if keep < 0 {
@@ -131,7 +132,7 @@ func (m *Memory) PruneSessions(_ context.Context, keep int, protect string) erro
 	})
 	kept := 0
 	for _, r := range all {
-		if r.pinned {
+		if r.pinned || slices.Contains(held, r.id) {
 			continue
 		}
 		if r.id == protect {

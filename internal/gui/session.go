@@ -130,6 +130,15 @@ func (a *App) newSessionAsync() {
 		return
 	}
 	rt, agentName, current := a.rt, a.agent, a.sess
+	// Snapshot on the UI thread. The outgoing composer can still receive
+	// edits before switchSession stashes it, even in a chat with no messages.
+	held := make([]string, 0, len(a.drafts)+1)
+	if current != nil {
+		held = append(held, current.ID)
+	}
+	for owner := range a.drafts {
+		held = append(held, owner.id)
+	}
 	a.worker(func(ctx context.Context) {
 		if current != nil {
 			if err := rt.Sessions.Save(ctx, current); err != nil {
@@ -137,7 +146,7 @@ func (a *App) newSessionAsync() {
 				return
 			}
 		}
-		sess, err := rt.NewSession(ctx, agentName)
+		sess, err := rt.NewSession(ctx, agentName, held...)
 		a.post(func() {
 			if err != nil {
 				a.announceError(err.Error())

@@ -273,3 +273,30 @@ func TestDraftSurvivesFollowupPause(t *testing.T) {
 		}
 	}
 }
+
+func TestNewSessionKeepsUnsentDrafts(t *testing.T) {
+	a := queueApp(t)
+	defer func() {
+		if a.unsub != nil {
+			a.unsub()
+		}
+	}()
+	first := a.SessionID()
+	a.editor.SetText("unfinished")
+	for range 2 {
+		a.newSessionAsync()
+		drainSessionWorkers(a)
+		stored, err := a.rt.LoadSession(t.Context(), first)
+		if err != nil {
+			t.Fatal("pruned draft owner", err)
+		}
+		if len(stored.Messages)+len(stored.History) != 0 || stored.PinnedAt != nil {
+			t.Fatal("persisted draft or pin")
+		}
+	}
+	a.loadSessionID(first)
+	drainSessionWorkers(a)
+	if !a.changeDraft("restore", 0) || a.editor.Text() != "unfinished" {
+		t.Fatal("lost unsent draft")
+	}
+}

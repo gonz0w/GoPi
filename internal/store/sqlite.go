@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"forge/internal/event"
@@ -273,7 +274,7 @@ SELECT id FROM descendants
 	return tx.Commit()
 }
 
-func (s *SQLite) PruneSessions(ctx context.Context, keep int, protect string) error {
+func (s *SQLite) PruneSessions(ctx context.Context, keep int, protect string, held ...string) error {
 	if keep < 0 {
 		keep = 0
 	}
@@ -308,7 +309,7 @@ ORDER BY s.pinned_at DESC, s.updated_at DESC, s.id ASC
 	}
 	kept := 0
 	for _, r := range all {
-		if r.pinned {
+		if r.pinned || slices.Contains(held, r.id) {
 			continue
 		}
 		if r.id == protect {

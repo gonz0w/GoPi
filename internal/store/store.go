@@ -37,7 +37,7 @@ type Store interface {
 	LatestSession(ctx context.Context) (*session.Session, error)
 	ListSessions(ctx context.Context, limit int) ([]*session.Session, error)
 	DeleteSession(ctx context.Context, id string) error
-	PruneSessions(ctx context.Context, keep int, protect string) error
+	PruneSessions(ctx context.Context, keep int, protect string, held ...string) error
 
 	SaveRun(ctx context.Context, r Run) error
 	LoadRun(ctx context.Context, id string) (*Run, error)
