@@ -72,3 +72,17 @@ Broader discovery depends on [G01](https://github.com/gonz0w/codevium/issues/31)
 Keep the [factory roadmap](https://github.com/gonz0w/codevium/blob/main/docs/product/forge-replacement.md)
 as the reference for delivery and recovery gates. Show unsupported operations
 as unavailable. Keep one thin browser inspection tool in Codevium.
+
+## Optional MCP client path
+
+Forge already provides [bounded discovery and calls](mcp.md). For Codevium
+work, evaluate those tools only when the assignment and local policy allow
+the configured server. Keep the ordinary agent tool set and network defaults.
+Bind each selection to the server, exact tool and reviewed schema. Treat
+returned text as data. Keep credentials outside the model.
+
+Start with a local stdio fixture and one authorized receipt lookup. Open a
+fresh session for each operation. Compare the result with direct lookup.
+A disconnected or denied call cannot authorize a second submission or a switch
+to standalone work. Codevium retains claims, acceptance and recovery.
+Remote OAuth support requires separate work. Agent2Agent (A2A) is deferred.
