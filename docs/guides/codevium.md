@@ -223,6 +223,30 @@ Keep error logs private. Check the exit status and original receipt before furth
 See the [local replay](../testing/codevium-reuse.md) for a synthetic comparison.
 The [task brief replay](../testing/codevium-brief.md) compares prompt cost and hidden test results.
 
+### Check interruption and diagnostic cost
+
+Run the client fixture from the repository root.
+
+```bash
+go test -count=1 -run '^TestInterruptedClientMetrics$' ./internal/codevium
+```
+
+The fixture cancels a local client double after it emits a synthetic receipt.
+The model stream stays `complete`, but the worker reports `interrupted`.
+Client time counts toward the total. Verification stays unknown.
+The recovery error retains the receipt. The JSON report and timing rows omit it.
+
+Compare the same synthetic stream across four modes.
+
+```bash
+go test -run '^$' -bench '^BenchmarkWorkerDiagnostics$' -benchmem -count=3 ./internal/codevium
+```
+
+Subtract the median `disabled` time from the median `collect` time to estimate collection cost per attempt.
+The `json` and `timings` modes each include collection and their own output format.
+Each run uses one text event, one usage update and one completion event.
+The benchmark excludes inference, client processes, sandbox checks and terminal output.
+
 ## Interpret Go checks
 
 With `--metrics`, the attempt that reaches candidate preparation includes
