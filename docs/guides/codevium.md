@@ -129,9 +129,9 @@ review:
 
 The optional `credential: writer` selects `~/.forge/worker/writer.token` for that route alone.
 Use a private `0600` file with one visible ASCII bearer token of at most 4096 bytes.
-Omit the reference for an endpoint without authentication. Never put tokens in YAML, intent or command arguments.
+An omitted or empty reference selects no authentication. Never put tokens in YAML, intent or command arguments.
 
-Each role lists up to eight routes. Set `max_tokens` to zero to disable a route.
+Each role lists one to eight routes. An omitted or zero `max_tokens` disables that route.
 Forge selects the first enabled route per role at startup. Change the relevant list before the next invocation.
 No two roles can share a port. An unavailable credential or selected service blocks that role.
 Forge never retries another route, borrows a pool or reads the desktop provider settings.

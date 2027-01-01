@@ -43,6 +43,34 @@ func savePools(t *testing.T, dir string, v poolProfile) {
 	}
 }
 
+func TestPoolRouteDefaults(t *testing.T) {
+	dir, v := poolHome(t)
+	raw, err := yaml.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The first route lacks a token budget. The second needs no credential.
+	before, _, ok := strings.Cut(string(raw), "review:")
+	if !ok {
+		t.Fatal("missing review pool")
+	}
+	profile := before + `review:
+  - {model: disabled, port: 8014, credential: missing}
+  - {model: reader, port: 8013, credential: "", max_tokens: 32}
+`
+	if err := os.WriteFile(filepath.Join(dir, "pools.yaml"), []byte(profile), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p, lock, err := openPools(io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Close()
+	if p.review.slot != 2 || p.review.ID() != "reader" || p.review.limit != 32 {
+		t.Fatal("unexpected route defaults")
+	}
+}
+
 func TestPoolApproval(t *testing.T) {
 	for _, mode := range []string{"expired", "spend", "disclosure", "absent", "disabled", "shared", "reference", "credential", "permissions", "unknown", "extra", "busy", "symlink"} {
 		t.Run(mode, func(t *testing.T) {
