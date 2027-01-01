@@ -22,6 +22,14 @@ func TestMain(m *testing.M) {
 	if len(os.Args) < 3 || os.Args[1] != "local" {
 		os.Exit(m.Run())
 	}
+	if os.Args[2] == "propose" && slices.Contains(os.Args, "--private-interrupt") {
+		fmt.Fprintln(os.Stderr, "publication receipt 0123456789abcdef0123456789abcdef pending")
+		if err := os.WriteFile("started", nil, 0o600); err != nil {
+			os.Exit(2)
+		}
+		time.Sleep(15 * time.Second) // Bound the child if the parent exits early.
+		os.Exit(2)
+	}
 	arg := func(flag string) string {
 		i := slices.Index(os.Args, flag)
 		if i < 0 || i+1 >= len(os.Args) {
