@@ -26,6 +26,8 @@ The [paired Qwen comparison](qwen-comparison.md) uses the same 24 tasks and repo
 
 The [single correction trial](one-repair.md) measures recovery and extra cost after a failed edit.
 
+The [two-file comparison](multi-file-comparison.md) tests coordinated edits and compatibility with an unchanged caller.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
