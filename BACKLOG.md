@@ -9,6 +9,12 @@ See [project policy](PROJECT.md) for selection and verification.
 closed with [project access](https://github.com/gonz0w/GoPi/issues/31),
 [worker proposals](https://github.com/gonz0w/GoPi/issues/32) and
 [recovery evidence](https://github.com/gonz0w/GoPi/issues/33).
+
+For [headless work (#8)](https://github.com/gonz0w/GoPi/issues/8),
+[Forge #186](https://github.com/gonz0w/GoPi/issues/186) covers model routing and pool isolation.
+[Codevium O01](https://github.com/gonz0w/codevium/issues/22) must verify
+[pool independence](docs/codevium-console.md#independent-server-side-model-pools) across hosts.
+
 Deferred milestones depend on Codevium contracts for
 [v1.4 ship checks](https://github.com/gonz0w/GoPi/issues/8),
 [v1.6 work lanes](https://github.com/gonz0w/GoPi/issues/10) and
