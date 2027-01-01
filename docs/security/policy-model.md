@@ -75,6 +75,9 @@ The verifier has no product write permission.
 The workflow database reserves each loop once for the current claim owner.
 A diagnostic can select a declaration only through the executor read policy.
 A failed tool batch cannot settle the claim.
+The harness binds each pass to the attempt, check name, command, allowed hosts and evidence.
+Only the Go process holds that proof. Tool JSON and stored evidence cannot supply it.
+The planning service checks the complete set inside the settlement transaction before it writes any evidence.
 
 The stock executor can write, patch, format and diagnose files.
 It has no shell, read or navigation tools. The graph retains the lifecycle

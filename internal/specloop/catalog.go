@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"sort"
 
+	"forge/internal/checkrun"
 	"forge/internal/ferr"
 	"forge/internal/planning"
 	"gopkg.in/yaml.v3"
@@ -177,21 +177,5 @@ func (c *Catalog) ForStage(stage string) []planning.PlannedCheck {
 
 // Union preserves catalog order and rejects changes to an existing check.
 func Union(catalog, task []planning.PlannedCheck) ([]planning.PlannedCheck, error) {
-	var out []planning.PlannedCheck
-	seen := make(map[string]planning.PlannedCheck)
-	for _, group := range [][]planning.PlannedCheck{catalog, task} {
-		for _, row := range group {
-			if prior, ok := seen[row.Name]; ok {
-				if !slices.Equal(prior.Command, row.Command) || !slices.Equal(prior.Hosts, row.Hosts) {
-					return nil, ferr.Lifecycle("checks", "conflicting named checks")
-				}
-				continue
-			}
-			row.Command = slices.Clone(row.Command)
-			row.Hosts = slices.Clone(row.Hosts)
-			seen[row.Name] = row
-			out = append(out, row)
-		}
-	}
-	return out, nil
+	return checkrun.Union(catalog, task)
 }

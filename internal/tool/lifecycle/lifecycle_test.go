@@ -344,63 +344,8 @@ func TestChecksTaskUnionCallsRunChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service, err := planning.Open(filepath.Join(t.TempDir(), "workflow.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = service.Close() })
-	registry := tool.NewRegistry()
-	Register(registry, func(context.Context) (planning.API, error) { return service, nil }, cat)
-	runtime := &countingRuntime{workspace: t.TempDir()}
-	agentCtx := authz.WithPrincipal(context.Background(), authz.Principal{AgentID: "executor", SessionID: "session-1", RunID: "run-1"})
-	verifierCtx := authz.WithPrincipal(context.Background(), authz.Principal{AgentID: "verifier", SessionID: "session-1", RunID: "run-2"})
-
-	execute := func(ctx context.Context, name string, input any, target any) {
-		t.Helper()
-		raw, err := json.Marshal(input)
-		if err != nil {
-			t.Fatal(err)
-		}
-		result, err := registry.Execute(ctx, name, raw, runtime)
-		if err != nil || result.IsError {
-			t.Fatalf("%s result=%+v err=%v", name, result, err)
-		}
-		if target != nil {
-			if err := json.Unmarshal(result.Data, target); err != nil {
-				t.Fatalf("decode %s: %v", name, err)
-			}
-		}
-	}
-
-	execute(agentCtx, "lifecycle.project", map[string]any{"action": "start", "name": "Example"}, nil)
-	var question planning.Question
-	execute(agentCtx, "lifecycle.project", map[string]any{"action": "add_question", "prompt": "Who uses it?"}, &question)
-	execute(agentCtx, "lifecycle.project", map[string]any{"action": "answer_question", "question_id": question.ID, "answer": "Operators"}, nil)
-	execute(agentCtx, "lifecycle.project", map[string]any{"action": "save_brief", "body": "Build the lifecycle"}, nil)
-	execute(agentCtx, "lifecycle.project", map[string]any{"action": "approve"}, nil)
-	execute(agentCtx, "lifecycle.research", map[string]any{"action": "project", "scope": "workspace", "summary": "Go and SQLite", "complete": true}, nil)
-	var batch planning.BacklogBatch
-	execute(agentCtx, "lifecycle.backlog", map[string]any{"action": "draft", "items": []map[string]any{{"title": "Build feature"}}}, &batch)
-	execute(agentCtx, "lifecycle.backlog", map[string]any{"action": "approve", "batch_id": batch.ID}, nil)
-	proposal := planning.MilestoneProposal{Title: "Release", DoneWhen: "verified", BacklogItemIDs: []string{batch.Items[0].ID}}
-	var storedProposal planning.MilestoneProposal
-	execute(agentCtx, "lifecycle.milestone", map[string]any{"action": "propose", "proposal": proposal}, &storedProposal)
-	var milestone planning.Milestone
-	execute(agentCtx, "lifecycle.milestone", map[string]any{"action": "confirm", "proposal_id": storedProposal.ID}, &milestone)
-	execute(agentCtx, "lifecycle.research", map[string]any{"action": "milestone", "milestone_id": milestone.ID, "scope": "start", "summary": "Research started"}, nil)
-	execute(agentCtx, "lifecycle.research", map[string]any{"action": "milestone", "milestone_id": milestone.ID, "scope": "complete", "summary": "Research complete", "complete": true}, nil)
-	execute(agentCtx, "lifecycle.roadmap", map[string]any{"milestone_id": milestone.ID, "phases": []map[string]any{{"title": "Core"}}}, nil)
-	execute(agentCtx, "lifecycle.roadmap", map[string]any{"action": "approve", "milestone_id": milestone.ID}, nil)
-	var phase planning.Phase
-	execute(agentCtx, "lifecycle.phase", map[string]any{"milestone_id": milestone.ID, "tasks": []map[string]any{{
-		"title": "Implement", "acceptance_criteria": []string{"works"},
-		"checks": []map[string]any{{"name": "unit", "command": []string{"echo", "ok"}}},
-	}}}, &phase)
-	var claimed planning.ClaimedTask
-	execute(agentCtx, "lifecycle.task", map[string]any{"action": "claim"}, &claimed)
-	evidence := []map[string]any{{"kind": "test", "content": "passed"}}
-	execute(agentCtx, "lifecycle.task", map[string]any{"action": "settle", "attempt_id": claimed.Attempt.ID, "summary": "implemented", "evidence": evidence}, nil)
-
+	env := bootstrapVerifyTask(t, cat, []map[string]any{{"name": "unit", "command": []string{"echo", "ok"}}})
+	registry, verifierCtx, runtime, claimed := env.registry, env.verifierCtx, env.runtime, env.claimed
 	raw, err := json.Marshal(map[string]any{"action": "task", "task_id": claimed.Task.ID})
 	if err != nil {
 		t.Fatal(err)
@@ -469,9 +414,9 @@ func (e verifyTaskEnv) execute(t *testing.T, ctx context.Context, name string, i
 	}
 }
 
-func bootstrapVerifyTask(t *testing.T, catalog *specloop.Catalog, taskChecks []map[string]any) verifyTaskEnv {
+func bootstrapClaim(t *testing.T, catalog *specloop.Catalog, taskChecks []map[string]any) verifyTaskEnv {
 	t.Helper()
-	service, err := planning.Open(filepath.Join(t.TempDir(), "workflow.db"))
+	service, err := planning.OpenWithChecks(filepath.Join(t.TempDir(), "workflow.db"), catalog.ForStage("produce"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -509,6 +454,76 @@ func bootstrapVerifyTask(t *testing.T, catalog *specloop.Catalog, taskChecks []m
 	var phase planning.Phase
 	env.execute(t, env.agentCtx, "lifecycle.phase", map[string]any{"milestone_id": env.milestone.ID, "tasks": []map[string]any{task}}, &phase)
 	env.execute(t, env.agentCtx, "lifecycle.task", map[string]any{"action": "claim"}, &env.claimed)
+	return env
+}
+
+func TestSettlementRequiresHarness(t *testing.T) {
+	for _, path := range []string{"service", "tool"} {
+		for name, evidence := range map[string][]planning.Evidence{
+			"unrelated":     {{Kind: "note", Content: "done"}},
+			"partial":       {{Kind: "check", Content: "unit exit 0\n"}},
+			"self-reported": {{Kind: "check", Content: "unit exit 0\n"}, {Kind: "check", Content: "lint exit 0\n"}},
+		} {
+			t.Run(path+"/"+name, func(t *testing.T) {
+				env := bootstrapClaim(t, nil, []map[string]any{
+					{"name": "unit", "command": []string{"echo", "unit"}},
+					{"name": "lint", "command": []string{"echo", "lint"}},
+				})
+				id := env.claimed.Attempt.ID
+				var err error
+				if path == "service" {
+					_, err = env.service.SettleAttempt(env.agentCtx, env.claimed.Attempt.Actor, planning.AttemptSettlement{AttemptID: id, Summary: "done", Evidence: evidence})
+				} else {
+					raw, marshalErr := json.Marshal(map[string]any{"action": "settle", "attempt_id": id, "summary": "done", "evidence": evidence})
+					if marshalErr != nil {
+						t.Fatal(marshalErr)
+					}
+					_, err = env.registry.Execute(env.agentCtx, "lifecycle.task", raw, env.runtime)
+				}
+				if err == nil {
+					t.Fatal("settled without harness results")
+				}
+				assertTaskStatus(t, env, planning.TaskClaimed)
+			})
+		}
+	}
+}
+
+func TestSettlementCatalogBoundary(t *testing.T) {
+	cat := loadStageBothCatalog(t)
+	for _, conflict := range []bool{false, true} {
+		var checks []map[string]any
+		if conflict {
+			checks = []map[string]any{{"name": "gofmt", "command": []string{"echo", "changed"}}}
+		}
+		env := bootstrapClaim(t, cat, checks)
+		id := env.claimed.Attempt.ID
+		raw, err := json.Marshal(map[string]any{"action": "settle", "attempt_id": id, "summary": "done", "evidence": inspectEvidence()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := env.registry.Execute(env.agentCtx, "lifecycle.task", raw, env.runtime)
+		if err == nil || !result.IsError || len(env.runtime.calls) != 0 {
+			t.Fatalf("settlement result=%+v err=%v", result, err)
+		}
+		if conflict && !strings.Contains(err.Error(), "conflicting named checks") {
+			t.Fatal(err)
+		}
+		assertTaskStatus(t, env, planning.TaskClaimed)
+	}
+}
+
+func bootstrapVerifyTask(t *testing.T, catalog *specloop.Catalog, taskChecks []map[string]any) verifyTaskEnv {
+	env := bootstrapClaim(t, catalog, taskChecks)
+	if len(catalog.ForStage("produce"))+len(taskChecks) > 0 {
+		RegisterLoop(env.registry, func(context.Context) (planning.API, error) { return env.service, nil }, specloop.Coordinator{
+			Catalog: catalog, RunExecutor: func(context.Context, string, string) (string, error) { return "done", nil },
+		})
+		env.execute(t, env.agentCtx, "lifecycle.loop", map[string]any{"attempt_id": env.claimed.Attempt.ID}, nil)
+		assertTaskStatus(t, env, planning.TaskImplemented)
+		env.runtime.calls = nil
+		return env
+	}
 	evidence := []map[string]any{{"kind": "test", "content": "passed"}}
 	env.execute(t, env.agentCtx, "lifecycle.task", map[string]any{"action": "settle", "attempt_id": env.claimed.Attempt.ID, "summary": "implemented", "evidence": evidence}, nil)
 	return env
@@ -596,7 +611,7 @@ func TestChecksMilestoneForStageOnly(t *testing.T) {
 
 func TestChecksTaskNameCannotReplaceCatalog(t *testing.T) {
 	packDir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(packDir, "checks.yaml"), []byte("checks:\n  - id: unit\n    argv: [echo, catalog]\n    stage: both\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(packDir, "checks.yaml"), []byte("checks:\n  - id: unit\n    argv: [echo, catalog]\n    stage: verify\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	cat, err := specloop.Load(specloop.LoadOptions{PackDirs: []string{packDir}})

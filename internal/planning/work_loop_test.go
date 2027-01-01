@@ -69,4 +69,7 @@ func TestBeginLoopRejectsReplay(t *testing.T) {
 	if _, err := s.BeginLoop(ctx, agent, claim.Attempt.ID); !errors.Is(err, ErrConflict) {
 		t.Fatal(err)
 	}
+	if _, err := s.SettleAttempt(ctx, agent, AttemptSettlement{AttemptID: claim.Attempt.ID, Summary: "manual", Evidence: evidence()}); err == nil {
+		t.Fatal("reserved loop settled without named checks")
+	}
 }
