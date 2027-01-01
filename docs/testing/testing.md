@@ -14,6 +14,8 @@ See [graph selection results](graph-comparison.md) for the paired declaration an
 
 The [local review experiment](local-review.md) compares all five strategies and records planned and actual role use.
 
+See the [independent implementation trial](isolated-pair.md) for matched controls and the missing second checkpoint.
+
 ## Test framework and setup
 
 Forge uses Go's standard `testing` package. Tests are colocated with the code as
