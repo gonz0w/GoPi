@@ -13,3 +13,11 @@ Deferred milestones depend on Codevium contracts for
 [v1.4 ship checks](https://github.com/gonz0w/GoPi/issues/8),
 [v1.6 work lanes](https://github.com/gonz0w/GoPi/issues/10) and
 [v1.7 source operations](https://github.com/gonz0w/GoPi/issues/11).
+
+## Suite service reuse
+
+Apply these boundaries when the corresponding deferred milestone opens. Preserve
+existing client contracts and milestone order.
+
+- [#10](https://github.com/gonz0w/GoPi/issues/10) Use Codevium as the authority for project scope, revisions and durable receipts. Forge projects authorized state and submits bounded proposals. Verify revoked access and stale revisions without introducing a second work queue.
+- [#8](https://github.com/gonz0w/GoPi/issues/8) Recover interrupted work through Codevium receipts before resubmission. Keep ship checks advisory. Do not grant workers cloud, network or storage administration. Preserve the standalone preview.
