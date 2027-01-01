@@ -112,6 +112,7 @@ func (a *App) handleKeys(gtx layout.Context) {
 		key.Filter{Name: "N", Required: key.ModShortcut},
 		key.Filter{Name: "K", Required: key.ModShortcut},
 		key.Filter{Name: "M", Required: key.ModShortcut | key.ModShift},
+		key.Filter{Name: "Y", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "D", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "C", Required: key.ModShortcut | key.ModShift},
 		key.Filter{Name: "J", Required: key.ModShortcut},
@@ -128,6 +129,9 @@ func (a *App) handleKeys(gtx layout.Context) {
 	}
 	if a.busy {
 		filters = append(filters, key.Filter{Name: "C", Required: key.ModShortcut})
+	}
+	if a.side != nil && a.side.answer != "" {
+		filters = append(filters, key.Filter{Name: "E", Required: key.ModShortcut | key.ModShift})
 	}
 	switch a.overlay {
 	case overlayPick:
@@ -223,6 +227,23 @@ func (a *App) applyFocus(gtx layout.Context) {
 
 func (a *App) onKey(ke key.Event) {
 	mod := ke.Modifiers
+	if ke.Name == "Y" && mod.Contain(key.ModShortcut|key.ModShift) {
+		a.sideAction()
+		return
+	}
+	if a.side != nil {
+		if ke.Name == "E" && mod.Contain(key.ModShortcut|key.ModShift) {
+			a.copySideFinding(a.side)
+			return
+		}
+		if ke.Name == key.NameEscape {
+			a.closeOverlay()
+			return
+		}
+		if mod.Contain(key.ModShortcut) && ke.Name != "Q" && ke.Name != "W" {
+			return
+		}
+	}
 	if a.preview != nil && a.preview.review != nil && mod.Contain(key.ModShortcut) && a.reviewKey(ke.Name) {
 		return
 	}

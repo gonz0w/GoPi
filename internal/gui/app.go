@@ -67,6 +67,7 @@ const (
 	pickSession
 	pickSessionAction
 	pickAttention
+	pickSide
 	pickAgent
 	pickCommand
 	pickSettings
@@ -97,6 +98,7 @@ const (
 	inputWorkspace
 	inputQuote
 	inputDiagnostic
+	inputSide
 	inputProjectPath
 )
 
@@ -138,6 +140,7 @@ type statusNotice struct {
 }
 
 type App struct {
+	side                         *sideDialog
 	attention                    attentionView
 	inference                    inferenceView
 	turn                         *turnTicket
@@ -635,6 +638,12 @@ func (a *App) launchItems() []pack.LaunchItem {
 }
 
 func (a *App) closeOverlay() {
+	if a.side != nil {
+		a.side.cancel()
+		a.side = nil
+		a.helpTopic = help.Topic{}
+		a.secretEd = widget.Editor{SingleLine: true, Submit: true}
+	}
 	a.attach.stop()
 	if a.overlay == overlayInspector {
 		a.evidence = nil

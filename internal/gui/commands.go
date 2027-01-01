@@ -645,6 +645,9 @@ func (a *App) switchSession(sess *session.Session) {
 	if a.queued != nil && a.queued.owner.sess != sess {
 		a.queued.paused = "Session changed"
 	}
+	if a.side != nil {
+		a.closeOverlay()
+	}
 	a.sess = sess
 	a.readCompletion(sess.ID)
 	if sess.Agent != "" {

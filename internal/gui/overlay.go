@@ -222,6 +222,11 @@ func (a *App) layoutInputModal(gtx layout.Context) layout.Dimensions {
 	}
 	title := "Connect"
 	switch a.inputKind {
+	case inputSide:
+		title = "Side question · local only · 2 KiB"
+		if a.busy {
+			title = "Parent busy · press Enter when idle"
+		}
 	case inputQuote:
 		title = "Quote an answer · current session " + a.SessionID()
 	case inputDiagnostic:
@@ -249,7 +254,7 @@ func (a *App) layoutInputModal(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(layout.Spacer{Height: unit.Dp(12)}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return a.fieldBox(gtx, a.pal.Modal, a.pal.Modal, gtx.Focused(&a.secretEd), func(gtx layout.Context) layout.Dimensions {
-				if a.inputKind == inputDiagnostic {
+				if a.inputKind == inputDiagnostic || a.inputKind == inputSide {
 					gtx.Constraints.Max.Y = min(gtx.Constraints.Max.Y, gtx.Dp(200))
 				}
 				return ed.Layout(gtx)
@@ -283,7 +288,23 @@ func (a *App) layoutHelpModal(gtx layout.Context) layout.Dimensions {
 		}),
 		layout.Rigid(layout.Spacer{Height: unit.Dp(10)}.Layout),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-			return a.label(gtx, 11, a.pal.Muted, "esc back", font.Normal, 1)
+			if s := a.side; s != nil && !s.pending {
+				if s.answer != "" {
+					if s.copyFinding.Clicked(gtx) {
+						a.copySideFinding(s)
+					}
+					return a.button(gtx, &s.copyFinding, btnSoft, "Append to draft · Cmd/Ctrl-Shift-E", a.pal.Modal, a.pal.Accent)
+				}
+				if s.write.Clicked(gtx) {
+					a.sideAction()
+				}
+				return a.button(gtx, &s.write, btnSoft, "Write question · Cmd/Ctrl-Shift-Y", a.pal.Modal, a.pal.Accent)
+			}
+			footer := "esc back"
+			if a.side != nil {
+				footer = "Esc to cancel"
+			}
+			return a.label(gtx, 11, a.pal.Muted, footer, font.Normal, 2)
 		}),
 	)
 }
@@ -294,6 +315,10 @@ func (a *App) activatePick() {
 		return
 	}
 	it := items[a.pickIdx]
+	if a.pickKind == pickSide {
+		a.openExcerptInput(it.ID)
+		return
+	}
 	if a.pickKind == pickAttention {
 		a.attentionAction(it.ID, time.Now())
 		return
@@ -334,6 +359,13 @@ func (a *App) activatePick() {
 }
 
 func (a *App) submitInput() {
+	if a.side != nil {
+		a.submitSideInput()
+		return
+	}
+	if a.inputKind == inputSide {
+		return
+	}
 	if a.inputKind == inputQuote || a.inputKind == inputDiagnostic {
 		a.previewExcerpt(a.inputKind, a.secretEd.Text())
 		return
