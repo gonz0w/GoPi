@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"forge/internal/provider/openai"
@@ -19,7 +20,7 @@ func Run(ctx context.Context, args []string, out io.Writer) error {
 }
 func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 	var metrics, timings bool
-	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT --model ID --port PORT [--reads PATHS] [--context-files PATHS] [--metrics | --timings]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics | --timings]]")
+	usage := errors.New("usage: forge codevium prepare|submit|lookup --client ABS --config ABS --agent SLOT --work ABS --project ID --incarnation ID [--repair ID] [--receipt ID | --import-commit SHA --parent ABS [--targets FILE:FUNC,... --intent TEXT [--reads PATHS] [--worker-pools | --model ID --port PORT [--context-files PATHS] [--metrics | --timings]]]]\n       forge codevium inspect|propose|recover --client ABS --state ABS --agent agent-a|agent-b [--work ABS] [--receipt ID | --baseline ABS --file PATH --function NAME --intent TEXT --model ID --port PORT [--reads PATHS] [--advice] [--metrics | --timings]]")
 	if len(args) == 0 {
 		return usage
 	}
@@ -50,6 +51,7 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 	}
 	if args[0] == "prepare" || args[0] == "submit" || args[0] == "lookup" {
 		var job Job
+		var pools bool
 		p := &job.Selection
 		var receipt string
 		f := flag.NewFlagSet(args[0], flag.ContinueOnError)
@@ -58,6 +60,7 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 			f.StringVar(field, name, "", "")
 		}
 		if args[0] == "submit" {
+			f.BoolVar(&pools, "worker-pools", false, "")
 			f.BoolVar(&metrics, "metrics", false, "")
 			f.BoolVar(&timings, "timings", false, "")
 			f.StringVar(&job.Targets, "targets", "", "")
@@ -77,7 +80,14 @@ func run(ctx context.Context, args []string, out, diagnostics io.Writer) error {
 		var err error
 		switch args[0] {
 		case "submit":
-			workspace, err = runWorker(ctx, metrics, timings, diagnostics, job.Submit)
+			if pools {
+				if metrics || timings || job.Model != "" || job.Port != 0 || job.ContextFiles != "" || strings.Contains(job.Targets, ",") {
+					return errors.New("worker pools require one target without model, port, context files, metrics or timings")
+				}
+				workspace, err = job.submitPooled(ctx, diagnostics)
+			} else {
+				workspace, err = runWorker(ctx, metrics, timings, diagnostics, job.Submit)
+			}
 		case "lookup":
 			workspace, err = p.lookup(ctx, receipt)
 		default:

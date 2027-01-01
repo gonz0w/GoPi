@@ -73,3 +73,4 @@ Normal return removes those copies. Inspect interrupted runs for private `forge-
 Keep the original Codevium request files until their outcomes are resolved.
 The optional [advice profile](../guides/codevium.md#optional-frontier-advice) lives at `~/.forge/codevium-advice.yaml`.
 The private file `~/.forge/advice-<task>.used` reserves one request before dispatch.
+The private [worker pools](../guides/codevium.md#use-worker-model-pools) directory holds `~/.forge/worker/pools.yaml` and optional `*.token` files.

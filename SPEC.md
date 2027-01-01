@@ -355,6 +355,13 @@ An explicit repair ID selects a Codevium repair under the same project and agent
 Forge checks the claim and resumes publication with the latest verified checkpoint receipt.
 The `codevium lookup` command verifies a publication receipt without a new submission.
 
+The opt-in CLI [worker pools](docs/guides/codevium.md#use-worker-model-pools) mode accepts one target and a private task profile.
+It requires current assignment authority and explicit local disclosure at zero spend.
+Each role uses one approved loopback route and one bounded request. No desktop or cross-role fallback applies.
+The implementation has no repair retry. Only a successful isolated check permits test and review advice.
+The advisers return fixed categories. They cannot edit files, supply acceptance or authorize release.
+Pool failure stops the run before the claim. Existing publication fences and receipt recovery still apply.
+
 The single-function `propose` command uses the installed local state.
 For `codevium.local-go-work/v1`, only agent A can propose against the original task.
 Verification requires one exact member and the controller check `TestCodeviumContract`.
