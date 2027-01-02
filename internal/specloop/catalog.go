@@ -33,10 +33,11 @@ type catalogFile struct {
 }
 
 type catalogRow struct {
-	ID    string   `yaml:"id"`
-	Argv  []string `yaml:"argv"`
-	Stage string   `yaml:"stage"`
-	Hosts []string `yaml:"hosts"`
+	ID    string    `yaml:"id"`
+	Argv  []string  `yaml:"argv"`
+	Stage string    `yaml:"stage"`
+	Class yaml.Node `yaml:"class"`
+	Hosts []string  `yaml:"hosts"`
 }
 
 // Load overlays pack, home, and optionally trusted project checks.yaml files.
@@ -125,6 +126,9 @@ func validateLayer(path string, rows []catalogRow) error {
 				return ferr.Config("validation", path+": empty host")
 			}
 		}
+		if !row.Class.IsZero() && (row.Class.ShortTag() != "!!str" || (row.Class.Value != "test" && row.Class.Value != "quality")) {
+			return ferr.Config("validation", path+": unknown check class")
+		}
 		switch row.Stage {
 		case "produce", "verify", "both":
 		case "":
@@ -142,6 +146,7 @@ func (c *Catalog) overlay(rows []catalogRow) {
 			ID:    row.ID,
 			Argv:  append([]string(nil), row.Argv...),
 			Stage: row.Stage,
+			Class: row.Class,
 			Hosts: append([]string(nil), row.Hosts...),
 		}
 		replaced := false
@@ -156,6 +161,21 @@ func (c *Catalog) overlay(rows []catalogRow) {
 			c.rows = append(c.rows, stored)
 		}
 	}
+}
+
+// Union rejects conflicting task definitions, so an active catalog ID
+// identifies the exact check that ran. Verify-only IDs cannot classify tasks.
+func (c *Catalog) produceQualityIDs() map[string]bool {
+	if c == nil {
+		return nil
+	}
+	ids := make(map[string]bool)
+	for _, row := range c.rows {
+		if row.Class.Value == "quality" && (row.Stage == "produce" || row.Stage == "both") {
+			ids[row.ID] = true
+		}
+	}
+	return ids
 }
 
 // ForStage returns checks whose stage is the requested produce/verify stage or both.

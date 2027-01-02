@@ -30,12 +30,16 @@ func failureLocation(output string) Location {
 }
 
 type Report struct {
-	Counts        tool.CheckSummary `json:"-"`
-	Failure       Location
-	AllRan        bool
-	AllPass       bool
-	Evidence      []planning.Evidence
-	FailingHashes []string
+	Counts   tool.CheckSummary `json:"-"`
+	Failure  Location
+	AllRan   bool
+	AllPass  bool
+	Evidence []planning.Evidence
+	failures []checkFailure
+}
+
+type checkFailure struct {
+	name, hash string
 }
 
 func RunChecks(ctx context.Context, rt tool.Runtime, checks []planning.PlannedCheck) Report {
@@ -84,7 +88,7 @@ func runChecks(ctx context.Context, rt tool.Runtime, attemptID string, checks []
 			}
 			report.AllPass = false
 			if r.Failure != "" {
-				report.FailingHashes = append(report.FailingHashes, r.Failure)
+				report.failures = append(report.failures, checkFailure{name: check.Name, hash: r.Failure})
 			}
 		}
 	}

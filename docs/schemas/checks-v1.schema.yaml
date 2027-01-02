@@ -4,7 +4,7 @@ title: Forge Checks
 description: Version 1 Forge check catalog YAML.
 type: object
 x-forge-kind: checks
-x-forge-schema-version: "1.0.0"
+x-forge-schema-version: "1.1.0"
 properties:
   checks:
     type: array
@@ -21,6 +21,11 @@ properties:
             - produce
             - verify
             - both
+        class:
+          type: string
+          enum: [quality, test]
+          default: test
+          description: Failure budget for standalone produce checks.
         hosts:
           type: array
           items:

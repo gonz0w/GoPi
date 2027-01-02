@@ -1,11 +1,14 @@
 checks:
   - id: gofmt
+    class: quality
     argv: ["make", "check-format"]
     stage: both
   - id: vet
+    class: quality
     argv: ["go", "vet", "./..."]
     stage: both
   - id: test
+    class: test
     argv: ["go", "test", "-count=1", "./..."]
     stage: verify
   - id: govulncheck

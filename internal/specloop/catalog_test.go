@@ -146,6 +146,21 @@ func slogAttr(args []any, key string) any {
 	return nil
 }
 
+func TestQualityClassFollowsTrustedReplacement(t *testing.T) {
+	pack, workspace := t.TempDir(), t.TempDir()
+	writePackChecks(t, pack, "checks: [{id: unit, argv: [go, test], stage: produce, class: quality}]\n")
+	writeForgeChecks(t, workspace, "checks: [{id: unit, argv: [go, test], stage: produce}]\n")
+	for _, trusted := range []bool{false, true} {
+		cat, err := Load(LoadOptions{PackDirs: []string{pack}, Workspace: workspace, TrustProjectCommands: trusted})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cat.produceQualityIDs()["unit"] == trusted {
+			t.Fatalf("trust=%v, expected only the trusted replacement to clear the class", trusted)
+		}
+	}
+}
+
 func TestCatalogOverlayLaterWins(t *testing.T) {
 	t.Run("later layer replaces whole row", func(t *testing.T) {
 		packDir := t.TempDir()
@@ -245,6 +260,9 @@ func TestCatalogInvalidRowRejectsLayer(t *testing.T) {
 		name string
 		body string
 	}{
+		{"unknown class", "checks:\n" + validSibling + "    class: lint\n"},
+		{"empty class", "checks:\n" + validSibling + "    class: \"\"\n"},
+		{"null class", "checks:\n" + validSibling + "    class: null\n"},
 		{"missing id", "checks:\n" + validSibling + "  - argv: [echo, bad]\n    stage: produce\n"},
 		{"empty argv nil", "checks:\n" + validSibling + "  - id: other\n    stage: produce\n"},
 		{"empty argv", "checks:\n" + validSibling + "  - id: other\n    argv: []\n    stage: produce\n"},

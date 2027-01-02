@@ -146,6 +146,18 @@ Identical definitions run once. Conflicting definitions block the loop.
 Checks at the `verify` stage alone do not enter this set.
 The loop blocks if the set is empty.
 
+In `checks.yaml`, set `class: quality` for checks such as formatting and vet.
+The stock catalog marks both as quality. Use `class: test` for tests.
+Task-only checks and catalog rows without a class count as tests.
+An overlay replaces the entire row, so repeat the class to keep it.
+Update the binary and pack together. Older strict loaders reject the new field.
+
+Forge counts distinct failure hashes separately for each class across the attempt.
+For example, formatting, vet and one unit test failing together count as two quality failures and one test failure.
+That leaves one repair available if Forge can locate the failure. Every required check must still pass.
+Three distinct failures in either class block the attempt, even if the other class has none.
+The summary names the exhausted class or both classes in quality then test order. It omits diagnostic text.
+
 Use `lifecycle.loop` for an attempt with required checks.
 The planning service requires a matching harness pass for each check before it marks the task `implemented`.
 Direct `lifecycle.task` settlement remains available only when no checks apply and no loop has started.
