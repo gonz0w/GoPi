@@ -120,6 +120,21 @@ At claim start, Forge uses the task and criteria to locate declarations.
 FTS5 and personalized PageRank select candidates. Indexed outlines and up to two call edges supply context.
 Each card cites a relative path and line range and includes the declaration signature and body.
 Only whole cards fit into the frozen context.
+
+Eligible declarations include `span_id` and `node_type` within that same budget.
+The ID refers to the entire syntax node, including its signature.
+The host keeps the canonical path, file digest and byte range.
+An ID stays stable for the same declaration and file contents within one attempt.
+Forge rejects the ID if the current file differs from the selected version.
+
+Read-only cards and graph neighbors selected only by name have no edit ID.
+A direct selection keeps its ID even when a graph neighbor lists it first.
+Repair tracks same-name declarations by line within each file.
+To refresh an ID, the path, name, line, node type and exact declaration header must still match.
+Forge also compares the file preamble and, for nested declarations, all preceding source.
+Without a syntax body field, the entire declaration must match.
+A diagnostic alone cannot add an edit target.
+Span resolution does not change the executor tool contract or write files.
 The executor has no shell or navigation tools. The harness runs the named checks.
 
 Each fill makes one model request. The executor sends edits in one tool batch.

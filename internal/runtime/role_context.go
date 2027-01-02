@@ -94,6 +94,7 @@ func (rt *Runtime) roleContext(ctx context.Context, ag agent.Agent, budget int, 
 		if err != nil || needed && rt.RebuildKnowledge(ctx) != nil {
 			return "", nil, true
 		}
+		locator = rt.executorLocator(ctx, ag, false)
 		locator.Graph = store
 		p.include(locator.Locate(ctx, query, p.remaining()))
 	case "verifier", "phase-planner", "roadmap-planner", "project-researcher", "milestone-researcher":

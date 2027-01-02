@@ -79,8 +79,9 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 	}
 	qualityIDs := c.Catalog.produceQualityIDs()
 	qualityFailures, testFailures := make(map[string]struct{}), make(map[string]struct{})
-	scope := &executionScope{task: claim.Task}
-	execCtx := context.WithValue(ctx, scopeKey{}, scope)
+	scope := &executionScope{task: claim.Task, attempt: claim.Attempt.ID}
+	execCtx, cancel := context.WithCancel(context.WithValue(ctx, scopeKey{}, scope))
+	defer cancel()
 	var last []planning.Evidence
 	for i := 0; i <= maxRepairs; i++ {
 		if err := ctx.Err(); err != nil {

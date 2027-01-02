@@ -12,10 +12,76 @@ import (
 // The coordinator owns this scope. Only references survive settlement.
 type scopeKey struct{}
 type executionScope struct {
+	attempt  string
+	order    []string
+	spans    map[string]SpanRef
 	task     planning.Task
 	fill     Fill
 	mu       sync.Mutex
 	snippets []planning.Evidence
+}
+
+// SpanRef is a lookup hint for a fitted card. Resolution must still check
+// the active claim, path policy and exact source identity.
+type SpanRef struct {
+	Identity   [32]byte
+	Path, Name string
+	Line       int
+}
+
+func ExecutionAttempt(ctx context.Context) string {
+	s, _ := ctx.Value(scopeKey{}).(*executionScope)
+	if s == nil || ctx.Err() != nil {
+		return ""
+	}
+	return s.attempt
+}
+
+func RecordSpan(ctx context.Context, id string, ref SpanRef) {
+	s, _ := ctx.Value(scopeKey{}).(*executionScope)
+	if s == nil || id == "" || s.attempt == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.spans == nil {
+		s.spans = make(map[string]SpanRef)
+	}
+	if prior, ok := s.spans[id]; !ok {
+		s.order = append(s.order, id)
+	} else if prior != ref {
+		// Keep a conflicting ID unusable for the rest of this attempt.
+		ref = SpanRef{}
+	}
+	s.spans[id] = ref
+}
+
+func ExecutionSpan(ctx context.Context, id string) (SpanRef, bool) {
+	s, _ := ctx.Value(scopeKey{}).(*executionScope)
+	if s == nil || ctx.Err() != nil {
+		return SpanRef{}, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ref := s.spans[id]
+	return ref, ref.Line > 0
+}
+
+// SelectedSpans keeps fitted order and line identity separate from snippet evidence.
+func SelectedSpans(ctx context.Context) []SpanRef {
+	s, _ := ctx.Value(scopeKey{}).(*executionScope)
+	if s == nil || ctx.Err() != nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var refs []SpanRef
+	for _, id := range s.order {
+		if ref := s.spans[id]; ref.Line > 0 {
+			refs = append(refs, ref)
+		}
+	}
+	return refs
 }
 
 func ExecutionTask(ctx context.Context) (planning.Task, bool) {
