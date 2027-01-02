@@ -39,9 +39,7 @@ func (rt *Runtime) prepareFill(ctx context.Context, child *session.Session, ag a
 
 func (rt *Runtime) repairContext(ctx context.Context, ag agent.Agent, fill *specloop.Fill) (string, error) {
 	loc := fill.Failure
-	locator := codeintel.Locator{Catalog: rt.Intel, Allow: func(path string) bool {
-		return rt.Policies != nil && rt.Policies.CheckPath(ag.Policy, path, "read") == nil
-	}}
+	locator := rt.executorLocator(ctx, ag, true)
 	p := rolePack{budget: rt.repositoryContextBudget()}
 	if !p.add(fmt.Sprintf("Repair the failed check at %s:%d in one batch. Earlier tool pairs omitted: %d. Current declarations below supersede frozen versions.", loc.Path, loc.Line, fill.Omitted)) {
 		return "", fmt.Errorf("repair budget exhausted")
@@ -78,6 +76,10 @@ func (rt *Runtime) repairContext(ctx context.Context, ag agent.Agent, fill *spec
 		if !p.add(card.Text()) {
 			return "", fmt.Errorf("repair declarations exceed budget")
 		}
+		p.cards = append(p.cards, card)
+	}
+	for _, card := range p.cards {
+		specloop.RecordSpan(ctx, card.SpanID, spanRef(card.Symbol))
 		specloop.RecordSnippet(ctx, card.Symbol.File, card.Symbol.Name)
 	}
 	return p.text.String(), nil

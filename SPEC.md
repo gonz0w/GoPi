@@ -18,6 +18,9 @@ Related guides distinguish current behavior, hardening contracts, and limitation
 **Requirement/Current:** The interviewer receives a policy-filtered repository summary before inference without navigation tools.
 Prime Directive lists role skill IDs and descriptions. Additional bodies require strict gains in both recall metrics and live completion.
 The executor receives bounded, cited source cards for its claim.
+Eligible executor cards include a claim-specific `span_id` and tree-sitter `node_type`.
+Forge resolves only fitted IDs against the current claim, policy and exact file contents.
+Resolution identifies one complete declaration. It performs no write.
 Each standalone claim permits one executor request and one repair request after a located check failure.
 Before repair, Forge blocks the attempt if either quality checks or tests reach three distinct failure hashes.
 It counts each hash once per class across the attempt. Only a trusted, active catalog definition can select quality.

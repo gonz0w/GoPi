@@ -73,6 +73,13 @@ does not match the current task or milestone. The graph runs checks and records 
 The verifier has no product write permission.
 
 The workflow database reserves each loop once for the current claim owner.
+The executor must have current authority to resolve a span ID.
+Only executor cards that survive context fitting can register IDs for the attempt.
+Resolution checks the caller, active task and attempt, executor tool access, and read and write policy.
+Forge rereads the bounded workspace file and reparses the declaration with tree-sitter.
+Unknown, ambiguous, stale and cross-attempt references fail closed.
+The host retains byte offsets. Resolution grants no additional access and performs no write.
+
 A diagnostic can select a declaration only through the executor read policy.
 A failed tool batch cannot settle the claim.
 The harness binds each pass to the attempt, check name, command, allowed hosts and evidence.
