@@ -99,6 +99,9 @@ func (s *Service) PlanNextPhase(ctx context.Context, in PhasePlan) (Phase, error
 			if len(check.Command) == 0 {
 				return Phase{}, &ValidationError{Field: "checks.command", Message: "must not be empty"}
 			}
+			if check.Coverage != nil {
+				return Phase{}, &ValidationError{Field: "checks.coverage", Message: "only catalog checks support coverage"}
+			}
 			if len(check.Hosts) != 0 {
 				return Phase{}, &ValidationError{Field: "checks.hosts", Message: "only catalog checks support hosts"}
 			}
@@ -356,7 +359,7 @@ func (s *Service) validateSettlement(ctx context.Context, tx *sql.Tx, attempt At
 	if err := loadTaskChecks(ctx, tx, &task); err != nil {
 		return err
 	}
-	checks, err := checkrun.Union(s.produce, task.Checks)
+	checks, err := checkrun.Required(s.produce, task.Checks, task.ID)
 	if err != nil {
 		return err
 	}

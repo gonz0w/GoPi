@@ -166,6 +166,13 @@ Only the effective trusted `produce` or `both` row can assign a quality failure 
 Task names, model output and diagnostic text cannot assign a class.
 The class affects the repair limit for distinct failures and grants no execution or settlement authority.
 
+Only a trusted catalog can bind a coverage command to a task and its files.
+Both samples use the normal command, host and sandbox checks.
+Use an operator-controlled collector that measures the current workspace each time.
+Forge validates counts and scope. It cannot attest to a collector or detect fabricated counts from a compromised test suite.
+The receipt binds both samples to the attempt, command, hosts, task and file list.
+Neither ordinary command success nor submitted evidence text proves a gain.
+
 ## Hardening Contract
 
 The current private-preview threat model, supported-version policy, and
