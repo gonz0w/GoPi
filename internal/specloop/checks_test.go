@@ -64,7 +64,7 @@ func TestEmptyInputIsNotPass(t *testing.T) {
 		if report.AllRan {
 			t.Fatal("empty input AllRan")
 		}
-		if len(report.Evidence) != 0 || len(report.FailingHashes) != 0 {
+		if len(report.Evidence) != 0 || len(report.failures) != 0 {
 			t.Fatalf("empty input report=%+v", report)
 		}
 	}

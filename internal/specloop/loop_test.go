@@ -302,6 +302,83 @@ func TestLoopExhaustsRepairBudget(t *testing.T) {
 	}
 }
 
+func TestMixedFailuresAllowOneRepair(t *testing.T) {
+	catalog, err := Load(LoadOptions{PackDirs: []string{filepath.Join("..", "..", "packs", "prime-directive")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	planner := &fakePlanner{}
+	coord := Coordinator{
+		Planning: planner, Catalog: catalog,
+		RunExecutor: func(context.Context, string, string) (string, error) { return "implemented", nil },
+	}
+	rt := &fakeRuntime{exits: []int{1, 1, 1, 0, 0, 0}, stderrs: []string{"main.go:1: format"}}
+	claim := planning.ClaimedTask{
+		Task:    planning.Task{Checks: []planning.PlannedCheck{{Name: "unit", Command: []string{"go", "test"}}}},
+		Attempt: planning.Attempt{ID: "attempt-1"},
+	}
+	ctx := authz.WithPrincipal(context.Background(), authz.Principal{AgentID: "executor", SessionID: "session-1", RunID: "run-1"})
+	result, err := coord.Run(ctx, claim, rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != "passed" || result.RepairCount != 1 || planner.settles != 1 || len(rt.calls) != 6 {
+		t.Fatalf("status=%s summary=%q repairs=%d calls=%d", result.Status, result.Summary, result.RepairCount, len(rt.calls))
+	}
+}
+
+func TestLoopFailureBudgets(t *testing.T) {
+	const qualityRow = "  - {id: unit, argv: [go, test], stage: produce, class: quality}\n"
+	const testRow = "  - {id: lint, argv: [go, vet], stage: both, class: test}\n"
+	const verifyRow = "  - {id: lint, argv: [go, vet], stage: verify, class: quality}\n"
+	const first = "main.go:1: class: test"
+	const second = "main.go:2: class: quality"
+	const quality = "quality failure budget exhausted"
+	const tests = "test failure budget exhausted"
+	const both = "quality and test failure budgets exhausted"
+	for _, tc := range []struct {
+		name, catalog, summary string
+		output                 []string
+		task                   bool
+	}{
+		{"quality only", qualityRow, quality, []string{first, second}, false},
+		{"test only", testRow, tests, []string{first, second}, false},
+		{"verify ID on task", verifyRow, tests, []string{first, second}, true},
+		{"repeat both", qualityRow + testRow, "repair budget exhausted", []string{first, second, first, second}, false},
+		{"only quality changes", qualityRow + testRow, quality, []string{first, second, second, second}, false},
+		{"only test changes", qualityRow + testRow, tests, []string{first, second, first, first}, false},
+		{"quality first", qualityRow + testRow, both, []string{first, first, second, second}, false},
+		{"test first", testRow + qualityRow, both, []string{first, first, second, second}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writePackChecks(t, dir, "checks:\n"+tc.catalog)
+			catalog, err := Load(LoadOptions{PackDirs: []string{dir}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			planner := &fakePlanner{}
+			coord := Coordinator{
+				Planning: planner, Catalog: catalog, MaxDistinctFailures: 2,
+				RunExecutor: func(context.Context, string, string) (string, error) { return "class: quality", nil },
+			}
+			claim := planning.ClaimedTask{Attempt: planning.Attempt{ID: "attempt-1"}}
+			if tc.task {
+				claim.Task.Checks = []planning.PlannedCheck{{Name: "lint", Command: []string{"go", "vet"}}}
+			}
+			ctx := authz.WithPrincipal(context.Background(), authz.Principal{AgentID: "executor", SessionID: "session-1", RunID: "run-1"})
+			rt := &fakeRuntime{stderrs: tc.output}
+			result, err := coord.Run(ctx, claim, rt)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Summary != tc.summary || planner.blockSummary != tc.summary || planner.blocks != 1 || planner.settles != 0 || result.RepairCount != 1 || len(rt.calls) != len(tc.output) {
+				t.Fatalf("summary=%q planner=%+v repairs=%d calls=%d", result.Summary, planner, result.RepairCount, len(rt.calls))
+			}
+		})
+	}
+}
+
 func TestLoopBlocksOnDistinctHashes(t *testing.T) {
 	planner := &fakePlanner{}
 	coord := &Coordinator{
@@ -335,7 +412,7 @@ func TestLoopBlocksOnDistinctHashes(t *testing.T) {
 	if planner.blocks != 1 {
 		t.Fatalf("BlockAttempt calls=%d", planner.blocks)
 	}
-	if !strings.Contains(planner.blockSummary, "distinct failing check hashes") {
+	if planner.blockSummary != "test failure budget exhausted" {
 		t.Fatalf("block summary=%q", planner.blockSummary)
 	}
 	if result.Status != "blocked" {

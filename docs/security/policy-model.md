@@ -162,6 +162,9 @@ Project `.forge/checks.yaml` is ignored with a warning unless
 `security.trust_project_commands` is already on. A present trusted malformed
 checks catalog must stop activation, matching the hardening rule that
 security-relevant YAML errors must stop activation and produce diagnostics.
+Only the effective trusted `produce` or `both` row can assign a quality failure budget.
+Task names, model output and diagnostic text cannot assign a class.
+The class affects the repair limit for distinct failures and grants no execution or settlement authority.
 
 ## Hardening Contract
 

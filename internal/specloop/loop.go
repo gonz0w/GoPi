@@ -60,7 +60,8 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 	if maxDistinct <= 0 {
 		maxDistinct = defaultMaxDistinctFailures
 	}
-	seen := map[string]struct{}{}
+	qualityIDs := c.Catalog.produceQualityIDs()
+	qualityFailures, testFailures := make(map[string]struct{}), make(map[string]struct{})
 	scope := &executionScope{task: claim.Task}
 	execCtx := context.WithValue(ctx, scopeKey{}, scope)
 	var last []planning.Evidence
@@ -98,11 +99,21 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		if !report.AllRan {
 			return c.block(ctx, actor, claim.Attempt.ID, "named checks not run", "blocked", i, last)
 		}
-		for _, h := range report.FailingHashes {
-			seen[h] = struct{}{}
+		for _, failure := range report.failures {
+			if qualityIDs[failure.name] {
+				qualityFailures[failure.hash] = struct{}{}
+			} else {
+				testFailures[failure.hash] = struct{}{}
+			}
 		}
-		if len(seen) >= maxDistinct {
-			return c.block(ctx, actor, claim.Attempt.ID, "distinct failing check hashes", "blocked", i, last)
+		qualityFull, testsFull := len(qualityFailures) >= maxDistinct, len(testFailures) >= maxDistinct
+		switch {
+		case qualityFull && testsFull:
+			return c.block(ctx, actor, claim.Attempt.ID, "quality and test failure budgets exhausted", "blocked", i, last)
+		case qualityFull:
+			return c.block(ctx, actor, claim.Attempt.ID, "quality failure budget exhausted", "blocked", i, last)
+		case testsFull:
+			return c.block(ctx, actor, claim.Attempt.ID, "test failure budget exhausted", "blocked", i, last)
 		}
 		if i < maxRepairs {
 			if report.Failure.Line == 0 {
