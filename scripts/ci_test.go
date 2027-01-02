@@ -71,6 +71,9 @@ func TestIntegrationEvidence(t *testing.T) {
 	}
 	script := readWorkflow(t, "integration.yml").Jobs["audit"].Steps[0].Run
 	const stub = `
+sleep() {
+  printf '%s\n' "$1" >> "$GITHUB_OUTPUT.wait"
+}
 gh() {
  case "$2" in
   */commits/new) echo '{"commit":{"verification":{"verified":true},"tree":{"sha":"tree"}},"parents":[{"sha":"old"}]}' ;;
@@ -94,6 +97,15 @@ gh() {
 		}
 		response := fmt.Sprintf(`{"total_count":%d,"jobs":[%s]}`, len(jobs), strings.Join(jobs, ","))
 		fixture := strings.NewReplacer("ci.yml", file, "JOBS", response).Replace(stub)
+		// The first lookup sees a commit before GitHub publishes its signature.
+		delayed := strings.Replace(fixture, "gh() {", `gh() {
+ if [[ ! -e "$GITHUB_OUTPUT.wait" ]]; then
+   echo '{"commit":{"verification":{"verified":false}}}'
+   return
+ fi`, 1)
+		t.Run(file+"/delayed", func(t *testing.T) {
+			checkEvidence(t, file, delayed+script, "verified=true", "5")
+		})
 		for _, tc := range []struct {
 			from, to string
 			ok       bool
@@ -111,15 +123,25 @@ gh() {
 			{`"total_count":1`, `"total_count":2`, false},
 		} {
 			t.Run(file+tc.from, func(t *testing.T) {
-				out := filepath.Join(t.TempDir(), "result")
-				cmd := exec.Command("bash", "-eu", "-o", "pipefail", "-c", strings.ReplaceAll(fixture, tc.from, tc.to)+script)
-				cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "GITHUB_REPOSITORY=owner/project", "GITHUB_SHA=new", "BEFORE=old", "WORKFLOW=" + file}
-				log, err := cmd.CombinedOutput()
-				data, _ := os.ReadFile(out)
-				if err != nil || (strings.TrimSpace(string(data)) == "verified=true") != tc.ok {
-					t.Fatalf("output %q, error %v, log %s", data, err, log)
+				result, waits := "verified=false", "5\n15"
+				if tc.ok {
+					result, waits = "verified=true", ""
 				}
+				checkEvidence(t, file, strings.ReplaceAll(fixture, tc.from, tc.to)+script, result, waits)
 			})
 		}
+	}
+}
+
+func checkEvidence(t *testing.T, file, script, result, waits string) {
+	t.Helper()
+	out := filepath.Join(t.TempDir(), "result")
+	cmd := exec.Command("bash", "-eu", "-o", "pipefail", "-c", script)
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "GITHUB_OUTPUT=" + out, "GITHUB_REPOSITORY=owner/project", "GITHUB_SHA=new", "BEFORE=old", "WORKFLOW=" + file}
+	log, err := cmd.CombinedOutput()
+	data, _ := os.ReadFile(out)
+	delays, _ := os.ReadFile(out + ".wait")
+	if err != nil || strings.TrimSpace(string(data)) != result || strings.TrimSpace(string(delays)) != waits {
+		t.Fatalf("output %q, delays %q, error %v, log %s", data, delays, err, log)
 	}
 }
