@@ -182,7 +182,14 @@ func TestCoverageIDWhitespace(t *testing.T) {
 }
 
 func TestCoverageCatalogValidation(t *testing.T) {
+	// Go treats U+0085 as whitespace but preserves U+FEFF inside a quoted path.
+	home := t.TempDir()
+	writeForgeChecks(t, home, strings.Replace(coverageCatalog, "a.go", "\"\\uFEFFa.go\"", 1))
+	if _, err := Load(LoadOptions{Home: home}); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ from, to string }{
+		{"a.go", "\"\\u0085a.go\""}, {"a.go", "\"a.go\\u0085\""},
 		{"produce", "verify"}, {"produce", "both"}, {"produce", "produce\n    class: test"},
 		{coverageTask, "wrong"}, {"files:", "paths:"}, {"files:", "unknown: true\n      files:"},
 		{"[a.go, pkg/b.go]", "[]"}, {"a.go, pkg/b.go", "a.go, a.go"}, {"a.go, pkg/b.go", "../a.go"},
