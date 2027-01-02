@@ -65,9 +65,17 @@ jobs:
                 .tree.sha == $tree and [.parents[].sha] == [$base, $head]' >/dev/null || return 1
             echo "Verified $GITHUB_SHA against PR head $head and run $run"
           }
-          if match; then
-            echo "verified=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Integration evidence unavailable or different. Running the full workflow."
-            echo "verified=false" >> "$GITHUB_OUTPUT"
-          fi
+          # GitHub can deliver the push before the signed commit and PR
+          # association are visible. Recheck the same immutable identities.
+          for delay in 0 5 15; do
+            if (( delay > 0 )); then
+              echo "Integration evidence incomplete. Rechecking in $delay seconds."
+              sleep "$delay"
+            fi
+            if match; then
+              echo "verified=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "Integration evidence unavailable or different. Running the full workflow."
+          echo "verified=false" >> "$GITHUB_OUTPUT"
