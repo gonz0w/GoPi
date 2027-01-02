@@ -2,17 +2,36 @@ name: CI
 
 on:
   push:
+    branches: [main]
+    tags: ["**"]
+  workflow_dispatch:
   pull_request:
 
 permissions:
   contents: read
 
 jobs:
+  integration:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    uses: ./.github/workflows/integration.yml
+    with:
+      workflow: ci.yml
+
   test:
+    needs: integration
+    if: >-
+      always() && !cancelled() && (github.event_name != 'push' || needs.integration.result != 'success' || needs.integration.outputs.verified != 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: PR ${{ github.event.number }} preview ${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -42,10 +61,16 @@ jobs:
         run: make build-gui VERSION=ci COMMIT="$GITHUB_SHA"
 
   security:
+    needs: integration
+    if: >-
+      always() && !cancelled() && (github.event_name != 'push' || needs.integration.result != 'success' || needs.integration.outputs.verified != 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: PR ${{ github.event.number }} preview ${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod

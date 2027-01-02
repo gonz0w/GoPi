@@ -1,0 +1,73 @@
+name: Verify integration evidence
+
+on:
+  workflow_call:
+    inputs:
+      workflow:
+        type: string
+        required: true
+    outputs:
+      verified:
+        value: ${{ jobs.audit.outputs.verified }}
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      verified: ${{ steps.match.outputs.verified }}
+    steps:
+      - id: match
+        name: Match the signed squash to the reviewed workflow
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+          WORKFLOW: ${{ inputs.workflow }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          match() {
+            case "$WORKFLOW" in
+              ci.yml) required='["security","test"]' ;;
+              offline-worker.yml) required='["offline"]' ;;
+              *) return 1 ;;
+            esac
+            tree=$(gh api "$repo/commits/$GITHUB_SHA" | jq -er --arg before "$BEFORE" '
+              select(.commit.verification.verified == true and [.parents[].sha] == [$before])
+              | .commit.tree.sha') || return 1
+            pr=$(gh api "$repo/commits/$GITHUB_SHA/pulls" | jq -er --arg sha "$GITHUB_SHA" '
+              [.[] | select(.merged_at and .base.ref == "main" and .merge_commit_sha == $sha)]
+              | select(length == 1) | .[0] | [.number, .head.sha] | @tsv') || return 1
+            read -r number head <<< "$pr"
+            gh api "$repo/commits/$head" | jq -e --arg tree "$tree" '.commit.tree.sha == $tree' >/dev/null || return 1
+            run=$(gh api "$repo/actions/workflows/$WORKFLOW/runs?event=pull_request&head_sha=$head" |
+              jq -er --arg head "$head" --arg path ".github/workflows/$WORKFLOW" '
+                select(.total_count == 1 and (.workflow_runs | length) == 1) | .workflow_runs[0]
+                | select(.path == $path and .head_sha == $head and .event == "pull_request" and .conclusion == "success")
+                | .id') || return 1
+            preview=$(gh api "$repo/actions/runs/$run/jobs?per_page=100" |
+              jq -er --argjson required "$required" --arg prefix "PR $number preview " '
+                select(.total_count == (.jobs | length))
+                | [.jobs[] | select(.name as $name | $required | index($name))]
+                | select((map(.name) | sort) == $required and all(.conclusion == "success"))
+                | map([.steps[] | select(.conclusion == "success" and (.name | startswith($prefix)))
+                       | .name | ltrimstr($prefix)])
+                | select(all(length == 1)) | flatten | unique | select(length == 1) | .[0]
+                | select(test("^[0-9a-f]{40}$"))') || return 1
+            gh api "$repo/git/commits/$preview" |
+              jq -e --arg tree "$tree" --arg base "$BEFORE" --arg head "$head" '
+                .tree.sha == $tree and [.parents[].sha] == [$base, $head]' >/dev/null || return 1
+            echo "Verified $GITHUB_SHA against PR head $head and run $run"
+          }
+          if match; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Integration evidence unavailable or different. Running the full workflow."
+            echo "verified=false" >> "$GITHUB_OUTPUT"
+          fi
