@@ -26,6 +26,8 @@ type declarationSpan struct {
 	start, body, end uint
 	first, last      int
 	nodeType         string
+	headerEnd        uint
+	nested           bool
 }
 
 func spanOf(n *treesitter.Node) declarationSpan {
@@ -33,13 +35,31 @@ func spanOf(n *treesitter.Node) declarationSpan {
 	if !n.HasError() && !n.IsMissing() {
 		s.nodeType = n.Kind()
 	}
+	s.headerEnd = s.end
+	if parent := n.Parent(); parent != nil {
+		s.nested = parent.Parent() != nil
+	}
 	for _, field := range []string{"body", "value", "type"} {
 		if child := n.ChildByFieldName(field); child != nil {
 			s.body = child.StartByte()
+			if field == "body" {
+				s.headerEnd = s.body
+			}
 			break
 		}
 	}
 	return s
+}
+
+// Preserve the exact header (including any receiver) across body edits.
+// For nested declarations also bind the enclosing source conservatively.
+// Without a grammar-defined body the whole declaration must match.
+func (s declarationSpan) identity(language string, src []byte, preamble uint) [32]byte {
+	if s.nested {
+		preamble = s.start
+	}
+	key, _ := json.Marshal([]any{language, s.nodeType, s.nested, sha256.Sum256(src[:preamble]), sha256.Sum256(src[s.start:s.headerEnd])})
+	return sha256.Sum256(key)
 }
 
 // SourceSpan identifies the whole declaration, including its signature.
@@ -52,6 +72,7 @@ type SourceSpan struct {
 
 // A card occupies one JSON line so exact token fitting can remove it atomically.
 type Card struct {
+	Identity  [32]byte   `json:"-"`
 	Target    SourceSpan `json:"-"`
 	SpanID    string     `json:"span_id,omitempty"`
 	NodeType  string     `json:"node_type,omitempty"`
@@ -65,7 +86,7 @@ func (c Card) Text() string { b, _ := json.Marshal(c); return string(b) }
 
 type Locator struct {
 	SpanAttempt string
-	Editable    func(symbol Symbol, direct bool) bool
+	Editable    func(card Card, direct bool) bool
 	Catalog     *Catalog
 	Allow       func(string) bool
 	Graph       interface {
@@ -186,6 +207,14 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 		counts      map[string]int
 	}
 	docs := map[string]document{}
+	// A graph neighbor can precede the same declaration's ranked seed.
+	// Decide eligibility before deduplication without changing card order.
+	direct := make(map[Symbol]bool)
+	for _, ref := range refs {
+		if ref.Name != "" && ref.Line > 0 {
+			direct[Symbol{File: ref.File, Name: ref.Name, Line: ref.Line}] = true
+		}
+	}
 	seen := map[Symbol]bool{}
 	var cards []Card
 	used := 0
@@ -272,15 +301,18 @@ func (l Locator) Materialize(ctx context.Context, refs []Symbol, budget int) ([]
 			}
 			card := Card{Symbol: s, Citation: fmt.Sprintf("%s:%d-%d", ref.File, span.first, span.last), Signature: strings.TrimSpace(string(doc.src[span.start:span.body])), Body: string(doc.src[span.body:span.end])}
 			// Distinguish direct seeds from context-only graph neighbors.
-			if doc.occurrences[position{s.Name, s.Line}] == 1 && span.nodeType != "" && l.Editable(s, ref.Line > 0 && !byLine) {
-				path, err := fsx.AbsJoin(root.Name(), s.File)
-				if err != nil {
-					continue
+			if doc.occurrences[position{s.Name, s.Line}] == 1 && span.nodeType != "" {
+				card.Identity = span.identity(doc.language, doc.src, doc.parsed.spans[0].start)
+				if l.Editable(card, direct[Symbol{File: s.File, Name: s.Name, Line: s.Line}]) {
+					path, err := fsx.AbsJoin(root.Name(), s.File)
+					if err != nil {
+						continue
+					}
+					card.Target = SourceSpan{Path: path, Language: doc.language, NodeType: span.nodeType, Start: span.start, End: span.end, Digest: doc.digest}
+					card.NodeType = span.nodeType
+					key, _ := json.Marshal([]any{l.SpanAttempt, s, card.Target})
+					card.SpanID = fmt.Sprintf("%x", sha256.Sum256(key))
 				}
-				card.Target = SourceSpan{Path: path, Language: doc.language, NodeType: span.nodeType, Start: span.start, End: span.end, Digest: doc.digest}
-				card.NodeType = span.nodeType
-				key, _ := json.Marshal([]any{l.SpanAttempt, s, card.Target})
-				card.SpanID = fmt.Sprintf("%x", sha256.Sum256(key))
 			}
 			size := len(card.Text())
 			if len(cards) > 0 {

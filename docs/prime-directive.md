@@ -128,7 +128,11 @@ An ID stays stable for the same declaration and file contents within one attempt
 Forge rejects the ID if the current file differs from the selected version.
 
 Read-only cards and graph neighbors selected only by name have no edit ID.
-A repair can refresh a previously selected declaration at the same path, name and line.
+A direct selection keeps its ID even when a graph neighbor lists it first.
+Repair tracks same-name declarations by line within each file.
+To refresh an ID, the path, name, line, node type and exact declaration header must still match.
+Forge also compares the file preamble and, for nested declarations, all preceding source.
+Without a syntax body field, the entire declaration must match.
 A diagnostic alone cannot add an edit target.
 Span resolution does not change the executor tool contract or write files.
 The executor has no shell or navigation tools. The harness runs the named checks.

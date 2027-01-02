@@ -20,6 +20,7 @@ Prime Directive lists role skill IDs and descriptions. Additional bodies require
 The executor receives bounded, cited source cards for its claim.
 Eligible executor cards include a claim-specific `span_id` and tree-sitter `node_type`.
 Forge resolves only fitted IDs against the current claim, policy and exact file contents.
+Repair can refresh only a fitted target with the same location, declaration kind, header and enclosing context.
 Resolution identifies one complete declaration. It performs no write.
 Each standalone claim permits one executor request and one repair request after a located check failure.
 Before repair, Forge blocks the attempt if either quality checks or tests reach three distinct failure hashes.

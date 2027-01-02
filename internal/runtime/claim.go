@@ -50,6 +50,9 @@ func (rt *Runtime) repairContext(ctx context.Context, ag agent.Agent, fill *spec
 	}
 	seed := seeds[0].Symbol
 	refs := []codeintel.Symbol{seed}
+	for _, ref := range specloop.SelectedSpans(ctx) {
+		refs = append(refs, codeintel.Symbol{File: ref.Path, Name: ref.Name, Line: ref.Line})
+	}
 	if store, err := rt.knowledgeStore(ctx); err == nil {
 		names, err := store.Callees(ctx, seed.File, seed.Name, seed.Line)
 		if err != nil {
@@ -79,7 +82,7 @@ func (rt *Runtime) repairContext(ctx context.Context, ag agent.Agent, fill *spec
 		p.cards = append(p.cards, card)
 	}
 	for _, card := range p.cards {
-		specloop.RecordSpan(ctx, card.SpanID, spanRef(card.Symbol))
+		specloop.RecordSpan(ctx, card.SpanID, spanRef(card))
 		specloop.RecordSnippet(ctx, card.Symbol.File, card.Symbol.Name)
 	}
 	return p.text.String(), nil

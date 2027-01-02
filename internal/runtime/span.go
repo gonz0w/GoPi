@@ -14,8 +14,9 @@ import (
 	"forge/internal/tool"
 )
 
-func spanRef(s codeintel.Symbol) specloop.SpanRef {
-	return specloop.SpanRef{Path: s.File, Name: s.Name, Line: s.Line}
+func spanRef(card codeintel.Card) specloop.SpanRef {
+	s := card.Symbol
+	return specloop.SpanRef{Path: s.File, Name: s.Name, Line: s.Line, Identity: card.Identity}
 }
 
 // Only the claimed executor with existing write authority can select spans.
@@ -44,13 +45,14 @@ func (rt *Runtime) executorLocator(ctx context.Context, ag agent.Agent, repair b
 		return l
 	}
 	l.SpanAttempt = attempt
-	l.Editable = func(s codeintel.Symbol, direct bool) bool {
+	selected := specloop.SelectedSpans(ctx)
+	l.Editable = func(card codeintel.Card, direct bool) bool {
 		eligible := direct
 		if repair {
 			// A diagnostic can refresh a prior target but cannot grant a new one.
-			eligible = specloop.SelectedSpan(ctx, spanRef(s))
+			eligible = slices.Contains(selected, spanRef(card))
 		}
-		return eligible && rt.Policies.CheckPath(ag.Policy, s.File, "write") == nil
+		return eligible && rt.Policies.CheckPath(ag.Policy, card.Symbol.File, "write") == nil
 	}
 	return l
 }

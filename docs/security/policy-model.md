@@ -81,6 +81,8 @@ Unknown, ambiguous, stale and cross-attempt references fail closed.
 The host retains byte offsets. Resolution grants no additional access and performs no write.
 
 A diagnostic can select a declaration only through the executor read policy.
+Repair compares each candidate with the fitted declaration’s path, line, name, syntax type, header and enclosing context.
+Snippet evidence alone cannot grant edit access.
 A failed tool batch cannot settle the claim.
 The harness binds each pass to the attempt, check name, command, allowed hosts and evidence.
 Only the Go process holds that proof. Tool JSON and stored evidence cannot supply it.

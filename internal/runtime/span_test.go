@@ -83,8 +83,7 @@ func TestExecutorSpan(t *testing.T) {
 		if strings.Contains(trimmed.Metadata[repositoryContextKey], "span_id") {
 			t.Fatal("exact token budget exceeded")
 		}
-		trimmedRef := specloop.SpanRef{Path: "main.go", Name: "FixQuota", Line: 3}
-		if specloop.SelectedSpan(ctx, trimmedRef) {
+		if len(specloop.SelectedSpans(ctx)) != 0 {
 			t.Fatal("trimmed card registered")
 		}
 		child := session.NewChild("p", name, "fake")
@@ -117,6 +116,17 @@ func TestExecutorSpan(t *testing.T) {
 			return "done", nil
 		}
 		firstID = card.SpanID
+		replacement := strings.Replace(source, "func FixQuota() int {return 42}", "var FixQuota = 43", 1)
+		if err := os.WriteFile(path, []byte(replacement), 0644); err != nil {
+			t.Fatal(err)
+		}
+		changed, err := rt.repairContext(ctx, ag, &specloop.Fill{Prefix: child.Metadata[repositoryContextKey], Failure: specloop.Location{Path: "main.go", Line: 3}})
+		if err != nil || !strings.Contains(changed, "FixQuota") || strings.Contains(changed, "span_id") {
+			t.Errorf("replacement declaration: %s %v", changed, err)
+		}
+		if err := os.WriteFile(path, []byte(source), 0644); err != nil {
+			t.Fatal(err)
+		}
 		// A diagnostic can add readable context, but never select another target.
 		extra, err := rt.repairContext(ctx, ag, &specloop.Fill{Prefix: child.Metadata[repositoryContextKey], Failure: specloop.Location{Path: "main.go", Line: 4}})
 		if err != nil || !strings.Contains(extra, "func Other") || strings.Contains(extra, "span_id") || strings.Contains(extra, "func FixQuota") {
@@ -165,6 +175,7 @@ func TestExecutorSpan(t *testing.T) {
 		if _, err := rt.ResolveExecutorSpan(ctx, current.SpanID); err != nil {
 			t.Fatal(err)
 		}
+		t.Run("methods", func(t *testing.T) { testMethodRepair(t, ctx, rt, ag, path) })
 		if err := os.WriteFile(path, []byte(source), 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -190,5 +201,64 @@ func TestExecutorSpan(t *testing.T) {
 	}
 	if _, err := coord.Run(principal, *claim, roleCheck{}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func testMethodRepair(t *testing.T, ctx context.Context, rt *Runtime, ag agent.Agent, path string) {
+	const methods = "package p\nfunc (A) Read() int {return 1}\nfunc (B) Read() int {return 2}\nfunc TestOther() {}\n"
+	write := func(src string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(src), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(methods)
+	cards, err := rt.executorLocator(ctx, ag, false).Materialize(ctx, []codeintel.Symbol{{File: "main.go", Name: "Read", Line: 2}, {File: "main.go", Name: "Read", Line: 3}}, 4000)
+	if err != nil || len(cards) != 2 {
+		t.Fatal(cards, err)
+	}
+	fill := &specloop.Fill{Failure: specloop.Location{Path: "main.go", Line: 4}}
+	for _, card := range cards {
+		if card.SpanID == "" {
+			t.Fatal(card)
+		}
+		specloop.RecordSpan(ctx, card.SpanID, spanRef(card))
+		specloop.RecordSnippet(ctx, card.Symbol.File, card.Symbol.Name)
+		fill.Prefix += card.Text() + "\n"
+	}
+	write(strings.Replace(methods, "return 1", "return 100", 1))
+	delta, err := rt.repairContext(ctx, ag, fill)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, card := range cards {
+		if _, err := rt.ResolveExecutorSpan(ctx, card.SpanID); err == nil {
+			t.Fatal("stale method resolved")
+		}
+	}
+	got := map[string]bool{}
+	for _, line := range strings.Split(delta, "\n") {
+		var card codeintel.Card
+		if !strings.Contains(line, "span_id") {
+			continue
+		}
+		if err := json.Unmarshal([]byte(line), &card); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := rt.ResolveExecutorSpan(ctx, card.SpanID); err != nil {
+			t.Fatal(err)
+		}
+		got[card.Signature] = true
+	}
+	if len(got) != 2 || !got["func (A) Read() int"] || !got["func (B) Read() int"] {
+		t.Errorf("method refresh: %s", delta)
+	}
+	write(strings.Replace(methods, "(A)", "(C)", 1))
+	fill.Failure.Line = 2
+	delta, err = rt.repairContext(ctx, ag, fill)
+	_, first, _ := strings.Cut(delta, "\n")
+	first, _, _ = strings.Cut(first, "\n")
+	if err != nil || !strings.Contains(first, "(C)") || strings.Contains(first, "span_id") {
+		t.Errorf("receiver replacement: %s %v", delta, err)
 	}
 }

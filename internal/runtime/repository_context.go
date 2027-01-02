@@ -137,7 +137,7 @@ func (rt *Runtime) freezeRepositoryContext(ctx context.Context, child *session.S
 				seen[card.Symbol.File] = true
 			}
 			if ag.Name == "executor" {
-				specloop.RecordSpan(ctx, card.SpanID, spanRef(card.Symbol))
+				specloop.RecordSpan(ctx, card.SpanID, spanRef(card))
 				specloop.RecordSnippet(ctx, card.Symbol.File, card.Symbol.Name)
 			}
 		}

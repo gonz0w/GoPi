@@ -13,7 +13,7 @@ func TestSpanIdentityAndBudget(t *testing.T) {
 	root := t.TempDir()
 	const first = "func (A) Read() string {return \"α\"}"
 	const second = "func (B) Read() string {return \"β\"}"
-	const src = "package p\n// λ\n" + first + "\n" + second + "\nfunc (A) Same() {}; func (B) Same() {}\n"
+	const src = "package p\n// λ\n" + first + "\n" + second + "\nfunc (A) Same() {}; func (B) Same() {}\nfunc Helper() {}\n"
 	path := filepath.Join(root, "main.go")
 	if err := os.WriteFile(path, []byte(src), 0644); err != nil {
 		t.Fatal(err)
@@ -27,7 +27,7 @@ func TestSpanIdentityAndBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer c.Close()
-	l := Locator{Catalog: c, Allow: func(string) bool { return true }, SpanAttempt: "claim-1", Editable: func(_ Symbol, direct bool) bool { return direct }}
+	l := Locator{Catalog: c, Allow: func(string) bool { return true }, SpanAttempt: "claim-1", Editable: func(_ Card, direct bool) bool { return direct }}
 	if _, err := l.Locate(ctx, "Read", 500); err != nil {
 		t.Fatal(err)
 	}
@@ -46,6 +46,19 @@ func TestSpanIdentityAndBudget(t *testing.T) {
 			t.Fatalf("cards %v", cards)
 		}
 		return cards[0]
+	}
+	neighbor := Symbol{File: "main.go", Name: "Helper"}
+	direct := neighbor
+	direct.Line = 6
+	wantID := get("Helper", 6).SpanID
+	if wantID == "" || get("Helper", 0).SpanID != "" {
+		t.Fatal("incorrect direct or neighbor eligibility")
+	}
+	for _, refs := range [][]Symbol{{neighbor, direct}, {direct, neighbor}} {
+		cards, err := l.Materialize(ctx, refs, 500)
+		if err != nil || len(cards) != 1 || cards[0].SpanID != wantID {
+			t.Errorf("order %v: %v, %v", refs, cards, err)
+		}
 	}
 	a, b := get("Read", 3), get("Read", 4)
 	if a.SpanID == "" || b.SpanID == "" || a.SpanID == b.SpanID || get("Read", 3).SpanID != a.SpanID {
@@ -73,7 +86,20 @@ func TestSpanIdentityAndBudget(t *testing.T) {
 	if get("", 3).SpanID != "" {
 		t.Fatal("diagnostic alone produced an edit target")
 	}
-	l.Editable = func(Symbol, bool) bool { return false }
+	local := func(owner string) Card {
+		t.Helper()
+		if err := os.WriteFile(path, []byte("package p\nfunc "+owner+"() {\nvar Local = 1\n}\n"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		return get("Local", 3)
+	}
+	if a, b := local("First"), local("Other"); a.SpanID == "" || b.SpanID == "" || a.Identity == b.Identity {
+		t.Fatal("lost enclosing declaration identity")
+	}
+	if err := os.WriteFile(path, []byte(src), 0644); err != nil {
+		t.Fatal(err)
+	}
+	l.Editable = func(Card, bool) bool { return false }
 	if card := get("Read", 3); card.SpanID != "" || card.NodeType != "" || card.Target != (SourceSpan{}) {
 		t.Fatal(card)
 	}
