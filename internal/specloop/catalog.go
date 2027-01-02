@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 
 	"forge/internal/checkrun"
 	"forge/internal/ferr"
@@ -142,6 +143,9 @@ func validateLayer(path string, rows []catalogRow) error {
 	for i := range rows {
 		row := &rows[i]
 		if !row.Coverage.IsZero() {
+			if strings.TrimSpace(row.ID) != row.ID {
+				return ferr.Config("validation", path+": coverage check id has surrounding whitespace")
+			}
 			row.scope = coverageScope(row.Coverage)
 			if row.Stage != "produce" || !row.Class.IsZero() || !row.scope.Valid() {
 				return ferr.Config("validation", path+": invalid coverage check")

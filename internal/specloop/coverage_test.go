@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -155,6 +156,28 @@ func TestCoverageStagesAndTrust(t *testing.T) {
 				t.Fatalf("got %+v calls %v err %v", got, calls, err)
 			}
 		})
+	}
+}
+
+func TestCoverageIDWhitespace(t *testing.T) {
+	for _, id := range []string{" delta", "delta ", "  ", "\tdelta", "delta\n", "\u00a0delta", "delta\u0085"} {
+		home := t.TempDir()
+		writeForgeChecks(t, home, strings.Replace(coverageCatalog, "id: delta", "id: "+strconv.Quote(id), 1))
+		if _, err := Load(LoadOptions{Home: home}); err == nil {
+			t.Errorf("accepted coverage ID %q", id)
+		}
+	}
+
+	home := t.TempDir()
+	body := strings.Replace(coverageCatalog, "id: delta", "id: statement delta", 1)
+	writeForgeChecks(t, home, body+"  - {id: ' ordinary ', argv: [go, test], stage: produce}\n")
+	cat, err := Load(LoadOptions{Home: home})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := cat.ForStage("produce")
+	if len(checks) != 2 || checks[0].Name != "statement delta" || checks[1].Name != " ordinary " {
+		t.Fatalf("unexpected IDs: %+v", checks)
 	}
 }
 

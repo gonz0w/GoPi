@@ -198,7 +198,8 @@ checks:
       files: [parser.go, internal/token/read.go]
 ```
 
-Use a unique check ID. Omit `class`. Only the named task runs this row.
+Use a unique coverage check ID without leading or trailing whitespace.
+Omit `class`. Only the named task runs this row.
 An incorrect task ID can leave the intended task without a coverage requirement.
 Use exact, distinct paths relative to the workspace. Forge does not expand patterns or infer files from model output.
 Use forward slashes. Omit dot segments, colons and outer whitespace.
