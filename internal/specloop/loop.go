@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"forge/internal/authz"
+	"forge/internal/checkrun"
 	"forge/internal/planning"
 	"forge/internal/tool"
 )
@@ -47,14 +48,30 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 	actor := planning.Actor{
 		RunID: principal.RunID, SessionID: principal.SessionID, AgentID: principal.AgentID, Human: principal.Human,
 	}
-	checks, err := Union(c.Catalog.ForStage("produce"), claim.Task.Checks)
+	required, err := checkrun.Required(c.Catalog.ForStage("produce"), claim.Task.Checks, claim.Task.ID)
 	if err != nil {
 		return c.block(ctx, actor, claim.Attempt.ID, "conflicting named checks", "blocked", 0, nil)
 	}
-	if len(checks) == 0 {
+	if len(required) == 0 {
 		return c.block(ctx, actor, claim.Attempt.ID, "named checks missing", "blocked", 0, []planning.Evidence{{
 			Kind: "check", Content: "named checks missing",
 		}})
+	}
+	var checks []planning.PlannedCheck
+	var baselines []*checkrun.Baseline
+	for _, check := range required {
+		if check.Coverage == nil {
+			checks = append(checks, check)
+			continue
+		}
+		baseline := checkrun.StartCoverage(ctx, rt, claim.Attempt.ID, check)
+		if err := ctx.Err(); err != nil {
+			return Result{}, err
+		}
+		if baseline == nil {
+			return c.block(ctx, actor, claim.Attempt.ID, "coverage baseline unavailable", "blocked", 0, nil)
+		}
+		baselines = append(baselines, baseline)
 	}
 	maxDistinct := c.MaxDistinctFailures
 	if maxDistinct <= 0 {
@@ -76,12 +93,25 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		if execErr != nil {
 			return c.block(ctx, actor, claim.Attempt.ID, "executor failed", "blocked", i, last)
 		}
-		report := runChecks(ctx, rt, claim.Attempt.ID, checks)
+		report := Report{AllRan: true, AllPass: true}
+		if len(checks) > 0 {
+			report = runChecks(ctx, rt, claim.Attempt.ID, checks)
+		}
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}
 		last = report.Evidence
 		if report.AllPass {
+			for _, baseline := range baselines {
+				r := baseline.Compare(ctx, rt)
+				if err := ctx.Err(); err != nil {
+					return Result{}, err
+				}
+				report.Evidence = append(report.Evidence, planning.Evidence{Kind: "check", Content: r.Content, URI: r.URI, Pass: r.Pass})
+				if !r.Passed {
+					return c.block(ctx, actor, claim.Attempt.ID, "claimed coverage gain not verified", "blocked", i, report.Evidence)
+				}
+			}
 			summary := "named checks passed"
 			scope.mu.Lock()
 			report.Evidence = append(report.Evidence, scope.snippets...)

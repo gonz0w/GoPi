@@ -172,3 +172,97 @@ func TestSettlementChecksCurrentAttempt(t *testing.T) {
 		}
 	}
 }
+
+type sampleRuntime struct {
+	settlementRuntime
+	stdout string
+}
+
+func (rt sampleRuntime) Run(context.Context, []string, tool.ExecOpts) (tool.ExecResult, error) {
+	return tool.ExecResult{Stdout: rt.stdout}, nil
+}
+
+func TestSettlementRequiresClaimedCoverage(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "workflow.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, items := readyProject(t, s, "Feature")
+	m, _ := activeWithRoadmap(t, s, items, 1)
+	tasks := oneTask("task")
+	def := PlannedCheck{Name: "delta", Command: []string{"go", "cover-fixture"}, Coverage: &checkrun.CoverageScope{Files: []string{"a.go"}}}
+	tasks[0].Checks = []PlannedCheck{def}
+	if _, err = s.PlanNextPhase(ctx, PhasePlan{MilestoneID: m.ID, Tasks: tasks}); err == nil {
+		t.Fatal("accepted task coverage")
+	}
+	phase, err := s.PlanNextPhase(ctx, PhasePlan{MilestoneID: m.ID, Tasks: oneTask("task")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	planned, err := s.ListTasks(ctx, phase.ID)
+	if err != nil || len(planned) != 1 {
+		t.Fatal(planned, err)
+	}
+	def.Coverage.TaskID = planned[0].ID
+	if err = s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	s, err = OpenWithChecks(path, []PlannedCheck{def})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	claim, err := s.ClaimNextTask(ctx, agent)
+	if err != nil || claim == nil {
+		t.Fatal(err)
+	}
+	id := claim.Attempt.ID
+	settle := func(r checkrun.Result) error {
+		_, err := s.SettleAttempt(ctx, agent, AttemptSettlement{AttemptID: id, Summary: "done", Evidence: []Evidence{{Kind: "check", Content: r.Content, URI: r.URI, Pass: r.Pass}}})
+		return err
+	}
+	ordinary := def
+	ordinary.Coverage = nil
+	plain := checkrun.Run(ctx, settlementRuntime{}, id, ordinary)
+	if err := settle(plain); err == nil {
+		t.Fatal("manual settlement accepted")
+	}
+	if _, err = s.BeginLoop(ctx, agent, id); err != nil {
+		t.Fatal(err)
+	}
+	proof := func(attempt string, check PlannedCheck) checkrun.Result {
+		b := checkrun.StartCoverage(ctx, sampleRuntime{stdout: "a.go\t0\t2\nb.go\t0\t2\n"}, attempt, check)
+		if b == nil {
+			t.Fatal("missing baseline")
+		}
+		return b.Compare(ctx, sampleRuntime{stdout: "a.go\t1\t2\nb.go\t1\t2\n"})
+	}
+	good := proof(id, def)
+	changed := good
+	changed.URI = "edited"
+	otherFile := def
+	otherFile.Coverage = &checkrun.CoverageScope{TaskID: def.Coverage.TaskID, Files: []string{"b.go"}}
+	otherTask := def
+	otherTask.Coverage = &checkrun.CoverageScope{TaskID: "task-00000000000000000000000000000000", Files: []string{"a.go"}}
+	for name, r := range map[string]checkrun.Result{
+		"ordinary": plain, "edited": changed, "other attempt": proof("old", def), "other files": proof(id, otherFile), "other task": proof(id, otherTask),
+	} {
+		var invalid *ValidationError
+		if r.Pass == nil || !errors.As(settle(r), &invalid) {
+			t.Fatalf("%s: expected invalid proof", name)
+		}
+	}
+	if err := settle(good); err != nil {
+		t.Fatal(err)
+	}
+	stored, err := s.ListTasks(ctx, phase.ID)
+	if err != nil || len(stored) != 1 || stored[0].Status != TaskImplemented || len(stored[0].Evidence) != 1 {
+		t.Fatal(stored, err)
+	}
+	ev := stored[0].Evidence[0]
+	if ev.Content != good.Content || ev.URI != good.URI || ev.AttemptID != id || ev.TaskID != def.Coverage.TaskID || ev.Pass != nil {
+		t.Fatal(ev)
+	}
+}

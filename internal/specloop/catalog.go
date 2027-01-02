@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 
 	"forge/internal/checkrun"
@@ -33,11 +34,13 @@ type catalogFile struct {
 }
 
 type catalogRow struct {
-	ID    string    `yaml:"id"`
-	Argv  []string  `yaml:"argv"`
-	Stage string    `yaml:"stage"`
-	Class yaml.Node `yaml:"class"`
-	Hosts []string  `yaml:"hosts"`
+	Coverage yaml.Node `yaml:"coverage"`
+	scope    *checkrun.CoverageScope
+	ID       string    `yaml:"id"`
+	Argv     []string  `yaml:"argv"`
+	Stage    string    `yaml:"stage"`
+	Class    yaml.Node `yaml:"class"`
+	Hosts    []string  `yaml:"hosts"`
 }
 
 // Load overlays pack, home, and optionally trusted project checks.yaml files.
@@ -103,9 +106,47 @@ func (c *Catalog) loadFile(path string) error {
 	return nil
 }
 
+// Decode explicitly because YAML otherwise coerces booleans and numbers to paths.
+func coverageScope(node yaml.Node) *checkrun.CoverageScope {
+	if node.Kind != yaml.MappingNode || node.ShortTag() != "!!map" {
+		return nil
+	}
+	scope := &checkrun.CoverageScope{}
+	for i := 0; i < len(node.Content); i += 2 {
+		key, value := node.Content[i], node.Content[i+1]
+		switch key.Value {
+		case "task_id":
+			if value.Kind != yaml.ScalarNode || value.ShortTag() != "!!str" || scope.TaskID != "" || value.Value == "" {
+				return nil
+			}
+			scope.TaskID = value.Value
+		case "files":
+			if value.Kind != yaml.SequenceNode || value.ShortTag() != "!!seq" || len(value.Content) == 0 || len(scope.Files) != 0 {
+				return nil
+			}
+			for _, file := range value.Content {
+				if file.Kind != yaml.ScalarNode || file.ShortTag() != "!!str" {
+					return nil
+				}
+				scope.Files = append(scope.Files, file.Value)
+			}
+		default:
+			return nil
+		}
+	}
+	return scope
+}
+
 func validateLayer(path string, rows []catalogRow) error {
 	seen := make(map[string]struct{}, len(rows))
-	for _, row := range rows {
+	for i := range rows {
+		row := &rows[i]
+		if !row.Coverage.IsZero() {
+			row.scope = coverageScope(row.Coverage)
+			if row.Stage != "produce" || !row.Class.IsZero() || !row.scope.Valid() {
+				return ferr.Config("validation", path+": invalid coverage check")
+			}
+		}
 		if row.ID == "" {
 			return ferr.Config("validation", path+": missing id")
 		}
@@ -143,6 +184,7 @@ func validateLayer(path string, rows []catalogRow) error {
 func (c *Catalog) overlay(rows []catalogRow) {
 	for _, row := range rows {
 		stored := catalogRow{
+			scope: row.scope,
 			ID:    row.ID,
 			Argv:  append([]string(nil), row.Argv...),
 			Stage: row.Stage,
@@ -189,7 +231,11 @@ func (c *Catalog) ForStage(stage string) []planning.PlannedCheck {
 	var out []planning.PlannedCheck
 	for _, row := range c.rows {
 		if row.Stage == stage || row.Stage == "both" {
-			out = append(out, planning.PlannedCheck{Name: row.ID, Command: append([]string(nil), row.Argv...), Hosts: append([]string(nil), row.Hosts...)})
+			check := planning.PlannedCheck{Name: row.ID, Command: slices.Clone(row.Argv), Hosts: slices.Clone(row.Hosts)}
+			if row.scope != nil {
+				check.Coverage = &checkrun.CoverageScope{TaskID: row.scope.TaskID, Files: slices.Clone(row.scope.Files)}
+			}
+			out = append(out, check)
 		}
 	}
 	return out

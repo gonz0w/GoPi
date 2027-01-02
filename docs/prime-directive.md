@@ -139,7 +139,7 @@ Inspect any partial edits before releasing an orphaned claim and claiming again.
 
 ### Settlement evidence
 
-The harness combines task checks with catalog checks at the `produce` and `both` stages.
+The harness combines task checks with applicable catalog checks at the `produce` and `both` stages.
 Task checks specify a name and command. Planning rejects nonempty task-level `hosts` lists.
 Declare network hosts in the trusted check catalog.
 Identical definitions run once. Conflicting definitions block the loop.
@@ -180,6 +180,48 @@ Older attempts can lack snippet references.
 
 Planning and research roles receive IDs and criteria from the active directive.
 Their frozen cards omit source bodies. Their separate tool policies still apply.
+
+### Claimed-file coverage
+
+Coverage is off by default. A standalone claim identifies a task and attempt. It has no file list.
+To opt in, add a dedicated row to `~/.forge/checks.yaml` before the loop starts.
+Use the exact task ID from the workflow and list its claimed files explicitly.
+Restart Forge after a catalog change. The following example assumes an installed, authorized collector.
+
+```yaml
+checks:
+  - id: parser-delta
+    stage: produce
+    argv: ["/opt/tools/statement-counts"]
+    coverage:
+      task_id: task-0123456789abcdef0123456789abcdef
+      files: [parser.go, internal/token/read.go]
+```
+
+Use a unique check ID. Omit `class`. Only the named task runs this row.
+An incorrect task ID can leave the intended task without a coverage requirement.
+Use exact, distinct paths relative to the workspace. Forge does not expand patterns or infer files from model output.
+Use forward slashes. Omit dot segments, colons and outer whitespace.
+
+The collector must measure fresh statement coverage with the same test selection and instrumentation each time.
+Write one line per file to standard output. Separate the path, covered count and total count with tabs.
+Use unsigned 32-bit decimal counts. For example, this sample covers three of seven statements.
+
+```text
+parser.go	2	5
+internal/token/read.go	1	2
+```
+
+Forge takes the baseline before the first executor request. It keeps that baseline across the single repair.
+After all ordinary checks pass, Forge runs the same collector once more.
+Each listed file must appear in both samples with the same positive total.
+New, removed or renamed files without comparable data block the attempt.
+The sum of covered statements across the list must increase. Gains elsewhere do not count.
+
+Denied or failed commands, truncated output, duplicate paths, invalid counts and malformed rows block the attempt.
+Standard output must fit within 1 MiB and the runner limit.
+Coverage failures grant no extra repair. Evidence records aggregate counts and a digest for comparable samples.
+Older strict loaders reject `coverage`. Remove the row before a binary rollback.
 
 ## Workflow projections
 

@@ -19,9 +19,22 @@ import (
 const checkOutputLimit = 8 << 10
 
 type Definition struct {
-	Name    string   `json:"name"`
-	Command []string `json:"command"`
-	Hosts   []string `json:"hosts,omitempty"`
+	Coverage *CoverageScope `json:"-" yaml:"-"`
+	Name     string         `json:"name"`
+	Command  []string       `json:"command"`
+	Hosts    []string       `json:"hosts,omitempty"`
+}
+
+func (d Definition) clone() Definition {
+	d.Coverage = d.Coverage.clone()
+	d.Command = slices.Clone(d.Command)
+	d.Hosts = slices.Clone(d.Hosts)
+	return d
+}
+
+func (d Definition) matches(other Definition) bool {
+	return d.Name == other.Name && slices.Equal(d.Command, other.Command) &&
+		slices.Equal(d.Hosts, other.Hosts) && sameScope(d.Coverage, other.Coverage)
 }
 
 // Union preserves catalog order and rejects changes to an existing check.
@@ -31,13 +44,12 @@ func Union(catalog, task []Definition) ([]Definition, error) {
 	for _, group := range [][]Definition{catalog, task} {
 		for _, row := range group {
 			if prior, ok := seen[row.Name]; ok {
-				if !slices.Equal(prior.Command, row.Command) || !slices.Equal(prior.Hosts, row.Hosts) {
+				if !prior.matches(row) {
 					return nil, ferr.Lifecycle("checks", "conflicting named checks")
 				}
 				continue
 			}
-			row.Command = slices.Clone(row.Command)
-			row.Hosts = slices.Clone(row.Hosts)
+			row = row.clone()
 			seen[row.Name] = row
 			out = append(out, row)
 		}
@@ -63,8 +75,7 @@ func (p *Pass) Name() string { return p.check.Name }
 
 func (p *Pass) Matches(attemptID string, check Definition, content, uri string) bool {
 	return p != nil && attemptID != "" && p.attemptID == attemptID &&
-		p.check.Name == check.Name && slices.Equal(p.check.Command, check.Command) &&
-		slices.Equal(p.check.Hosts, check.Hosts) && p.content == content && p.uri == uri
+		p.check.matches(check) && p.content == content && p.uri == uri
 }
 
 var (
@@ -76,24 +87,12 @@ var (
 // Run records a pass only for a successful attempt check. Verification uses
 // an empty attempt ID and receives the same diagnostics without a pass.
 func Run(ctx context.Context, rt tool.Runtime, attemptID string, check Definition) Result {
-	check.Command = slices.Clone(check.Command)
-	check.Hosts = slices.Clone(check.Hosts)
-	if len(check.Command) == 0 {
-		return result(check.Name, 1, "empty command")
+	if check.Coverage != nil {
+		return result(check.Name, 1, "coverage comparison required")
 	}
-	if err := rt.AllowCommand(strings.Join(check.Command, " ")); err != nil {
-		return result(check.Name, 1, err.Error())
-	}
-	for _, host := range check.Hosts {
-		if err := rt.AllowNetwork(host); err != nil {
-			return result(check.Name, 1, err.Error())
-		}
-	}
-	if _, err := exec.LookPath(check.Command[0]); err != nil {
-		return result(check.Name, 1, err.Error())
-	}
-	res, err := rt.Run(ctx, append([]string(nil), check.Command...), tool.ExecOpts{WorkDir: rt.Workspace()})
-	if errors.Is(err, exec.ErrNotFound) {
+	check = check.clone()
+	res, ran, err := execute(ctx, rt, check)
+	if !ran {
 		return result(check.Name, 1, err.Error())
 	}
 	out := combinedOutput(res)
@@ -158,4 +157,25 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// execute is the single authorization and dispatch path for named checks and coverage samples.
+func execute(ctx context.Context, rt tool.Runtime, check Definition) (tool.ExecResult, bool, error) {
+	if len(check.Command) == 0 {
+		return tool.ExecResult{}, false, errors.New("empty command")
+	}
+	if err := rt.AllowCommand(strings.Join(check.Command, " ")); err != nil {
+		return tool.ExecResult{}, false, err
+	}
+	for _, host := range check.Hosts {
+		if err := rt.AllowNetwork(host); err != nil {
+			return tool.ExecResult{}, false, err
+		}
+	}
+	if _, err := exec.LookPath(check.Command[0]); err != nil {
+		return tool.ExecResult{}, false, err
+	}
+
+	res, err := rt.Run(ctx, append([]string(nil), check.Command...), tool.ExecOpts{WorkDir: rt.Workspace()})
+	return res, !errors.Is(err, exec.ErrNotFound), err
 }
