@@ -140,6 +140,8 @@ Inspect any partial edits before releasing an orphaned claim and claiming again.
 ### Settlement evidence
 
 The harness combines task checks with catalog checks at the `produce` and `both` stages.
+Task checks specify a name and command. Planning rejects nonempty task-level `hosts` lists.
+Declare network hosts in the trusted check catalog.
 Identical definitions run once. Conflicting definitions block the loop.
 Checks at the `verify` stage alone do not enter this set.
 The loop blocks if the set is empty.
@@ -147,6 +149,7 @@ The loop blocks if the set is empty.
 Use `lifecycle.loop` for an attempt with required checks.
 The planning service requires a matching harness pass for each check before it marks the task `implemented`.
 Direct `lifecycle.task` settlement remains available only when no checks apply and no loop has started.
+Use non-check evidence for direct settlement. Forge trims whitespace around evidence kinds before it validates and stores them.
 The usual actor and evidence requirements still apply.
 
 Existing open attempts use the current catalog and the task checks in the workflow database.

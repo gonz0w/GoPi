@@ -23,6 +23,61 @@ func (rt settlementRuntime) Run(context.Context, []string, tool.ExecOpts) (tool.
 	return tool.ExecResult{ExitCode: rt.exit}, nil
 }
 
+func TestPlanRejectsTaskCheckHosts(t *testing.T) {
+	ctx := t.Context()
+	s := openTestService(t)
+	_, items := readyProject(t, s, "Feature")
+	m, phases := activeWithRoadmap(t, s, items, 1)
+	unit := PlannedCheck{Name: "unit", Command: []string{"go", "test"}}
+	withHost := unit
+	withHost.Hosts = []string{"example.org"}
+	plan := PhasePlan{MilestoneID: m.ID, Tasks: oneTask("task"), IdempotencyKey: "plan"}
+	for _, checks := range [][]PlannedCheck{{withHost}, {unit, withHost}} {
+		plan.Tasks[0].Checks = checks
+		var invalid *ValidationError
+		if _, err := s.PlanNextPhase(ctx, plan); !errors.As(err, &invalid) || invalid.Field != "checks.hosts" {
+			t.Fatalf("expected task host rejection, got %v", err)
+		}
+		if tasks, err := s.ListTasks(ctx, phases[0].ID); err != nil || len(tasks) != 0 {
+			t.Fatalf("rejected plan left tasks: %+v err=%v", tasks, err)
+		}
+	}
+	plan.Tasks[0].Checks = []PlannedCheck{unit}
+	if _, err := s.PlanNextPhase(ctx, plan); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := s.ClaimNextTask(ctx, agent)
+	if err != nil || claim == nil || len(claim.Task.Checks) != 1 || claim.Task.Checks[0].Name != unit.Name {
+		t.Fatalf("corrected plan claim=%+v err=%v", claim, err)
+	}
+}
+
+func TestManualSettlementRejectsUnverifiedChecks(t *testing.T) {
+	ctx := t.Context()
+	s := openTestService(t)
+	_, items := readyProject(t, s, "Feature")
+	m, _ := activeWithRoadmap(t, s, items, 1)
+	if _, err := s.PlanNextPhase(ctx, PhasePlan{MilestoneID: m.ID, Tasks: oneTask("task")}); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := s.ClaimNextTask(ctx, agent)
+	if err != nil || claim == nil {
+		t.Fatalf("claim=%+v err=%v", claim, err)
+	}
+	in := AttemptSettlement{AttemptID: claim.Attempt.ID, Summary: "done"}
+	for _, kind := range []string{"check", "\tcheck "} {
+		in.Evidence = []Evidence{{Kind: kind, Content: "unverified"}}
+		var invalid *ValidationError
+		if _, err := s.SettleAttempt(ctx, agent, in); !errors.As(err, &invalid) {
+			t.Fatalf("kind %q: %v", kind, err)
+		}
+	}
+	in.Evidence = evidence()
+	if _, err := s.SettleAttempt(ctx, agent, in); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSettlementChecksCurrentAttempt(t *testing.T) {
 	ctx := t.Context()
 	lint := PlannedCheck{Name: "lint", Command: []string{"go", "vet"}, Hosts: []string{"example.org"}}
@@ -75,18 +130,19 @@ func TestSettlementChecksCurrentAttempt(t *testing.T) {
 		t.Fatalf("wrong owner: %v", err)
 	}
 	for name, ev := range map[string][]Evidence{
-		"missing catalog": {b},
-		"missing task":    {a},
-		"duplicate":       {a, a},
-		"failed":          {a, run(id, unit, 1)},
-		"skipped":         {a, run(id, PlannedCheck{Name: "unit"}, 0)},
-		"stale pass":      {a, run("older", unit, 0)},
-		"stale evidence":  {a, stale},
-		"changed command": {a, run(id, PlannedCheck{Name: "unit", Command: lint.Command}, 0)},
-		"changed hosts":   {run(id, PlannedCheck{Name: "lint", Command: lint.Command}, 0), b},
-		"edited":          {a, changed},
-		"wrong kind":      {a, wrongKind},
-		"serialized":      replay,
+		"missing catalog":    {b},
+		"missing task":       {a},
+		"duplicate":          {a, a},
+		"failed":             {a, run(id, unit, 1)},
+		"skipped":            {a, run(id, PlannedCheck{Name: "unit"}, 0)},
+		"stale pass":         {a, run("older", unit, 0)},
+		"stale evidence":     {a, stale},
+		"changed command":    {a, run(id, PlannedCheck{Name: "unit", Command: lint.Command}, 0)},
+		"changed hosts":      {run(id, PlannedCheck{Name: "lint", Command: lint.Command}, 0), b},
+		"edited":             {a, changed},
+		"wrong kind":         {a, wrongKind},
+		"padded extra check": {a, b, {Kind: " \tcheck\n", Content: "unverified"}},
+		"serialized":         replay,
 	} {
 		t.Run(name, func(t *testing.T) {
 			var invalid *ValidationError

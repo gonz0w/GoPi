@@ -99,6 +99,9 @@ func (s *Service) PlanNextPhase(ctx context.Context, in PhasePlan) (Phase, error
 			if len(check.Command) == 0 {
 				return Phase{}, &ValidationError{Field: "checks.command", Message: "must not be empty"}
 			}
+			if len(check.Hosts) != 0 {
+				return Phase{}, &ValidationError{Field: "checks.hosts", Message: "only catalog checks support hosts"}
+			}
 			raw, encErr := encodeJSON(check.Command)
 			if encErr != nil {
 				return Phase{}, encErr
@@ -363,11 +366,8 @@ func (s *Service) validateSettlement(ctx context.Context, tx *sql.Tx, attempt At
 	}
 	// A manual attempt with no named checks retains its existing evidence path.
 	// A reserved loop cannot switch to that path after interruption.
-	if len(checks) == 0 && !started {
-		return nil
-	}
 	invalid := &ValidationError{Field: "evidence", Message: "required checks must pass in the current attempt loop"}
-	if len(checks) == 0 || !started {
+	if started != (len(checks) > 0) {
 		return invalid
 	}
 	pending := make(map[string]PlannedCheck, len(checks))
@@ -378,7 +378,8 @@ func (s *Service) validateSettlement(ctx context.Context, tx *sql.Tx, attempt At
 		if ev.AttemptID != "" && ev.AttemptID != attempt.ID {
 			return invalid
 		}
-		if ev.Kind != "check" {
+		// Match the kind that insertAttemptEvidence will persist.
+		if strings.TrimSpace(ev.Kind) != "check" {
 			continue
 		}
 		if ev.Pass == nil {
