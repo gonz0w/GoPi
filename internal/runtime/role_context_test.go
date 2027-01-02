@@ -53,6 +53,15 @@ func TestRoleContextThroughSettlement(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rt.Close()
+	pack := t.TempDir()
+	if err := os.WriteFile(filepath.Join(pack, "checks.yaml"), []byte("checks:\n  - {id: lint, stage: produce, argv: [go, vet]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	catalog, err := specloop.Load(specloop.LoadOptions{PackDirs: []string{pack}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rt.Checks = catalog
 	svc, m := seedPlanningThroughRoadmap(t, rt)
 	freeze := func(ctx context.Context, name string) string {
 		t.Helper()
@@ -75,8 +84,12 @@ func TestRoleContextThroughSettlement(t *testing.T) {
 	if err != nil || claim == nil {
 		t.Fatal(err)
 	}
+	claim, err = svc.BeginLoop(ctx, actor, claim.Attempt.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	principal := authz.WithPrincipal(ctx, authz.Principal{RunID: "r", SessionID: "s", AgentID: "executor"})
-	coordinator := specloop.Coordinator{Planning: svc, RunExecutor: func(ctx context.Context, name, prompt string) (string, error) {
+	coordinator := specloop.Coordinator{Planning: svc, Catalog: rt.Checks, RunExecutor: func(ctx context.Context, name, prompt string) (string, error) {
 		got := freeze(ctx, name)
 		for _, want := range []string{"preserve limits", "main.go:2-2", "func FixQuota", "return third()"} {
 			if !strings.Contains(got, want) {

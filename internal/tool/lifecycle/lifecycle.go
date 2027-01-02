@@ -932,7 +932,7 @@ type taskTool struct{ provider Provider }
 
 func (taskTool) Name() string { return "lifecycle.task" }
 func (taskTool) Description() string {
-	return "Claim one dependency-ready task or settle the caller-owned attempt."
+	return "Claim one dependency-ready task. Use lifecycle.loop for required checks. Settle directly only when no checks apply."
 }
 func (taskTool) Schema() tool.JSONSchema {
 	return tool.ObjectSchema("Advance one execution attempt", map[string]any{

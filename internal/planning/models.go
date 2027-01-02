@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"forge/internal/checkrun"
 )
 
 type ProjectStatus string
@@ -261,11 +263,7 @@ type AcceptanceCriterion struct {
 	Position    int    `json:"position"`
 }
 
-type PlannedCheck struct {
-	Name    string   `json:"name"`
-	Command []string `json:"command"`
-	Hosts   []string `json:"hosts,omitempty"`
-}
+type PlannedCheck = checkrun.Definition
 
 type Task struct {
 	ID                 string                `json:"id"`
@@ -342,14 +340,15 @@ type AttemptSettlementRecord struct {
 }
 
 type Evidence struct {
-	ID                    string    `json:"id"`
-	TaskID                string    `json:"task_id"`
-	AttemptID             string    `json:"attempt_id,omitempty"`
-	AcceptanceCriterionID string    `json:"acceptance_criterion_id,omitempty"`
-	Kind                  string    `json:"kind"`
-	Content               string    `json:"content"`
-	URI                   string    `json:"uri,omitempty"`
-	CreatedAt             time.Time `json:"created_at"`
+	Pass                  *checkrun.Pass `json:"-" yaml:"-"`
+	ID                    string         `json:"id"`
+	TaskID                string         `json:"task_id"`
+	AttemptID             string         `json:"attempt_id,omitempty"`
+	AcceptanceCriterionID string         `json:"acceptance_criterion_id,omitempty"`
+	Kind                  string         `json:"kind"`
+	Content               string         `json:"content"`
+	URI                   string         `json:"uri,omitempty"`
+	CreatedAt             time.Time      `json:"created_at"`
 }
 
 type VerificationInput struct {

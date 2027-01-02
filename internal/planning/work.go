@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"forge/internal/checkrun"
 )
 
 func (s *Service) PlanNextPhase(ctx context.Context, in PhasePlan) (Phase, error) {
@@ -96,6 +98,9 @@ func (s *Service) PlanNextPhase(ctx context.Context, in PhasePlan) (Phase, error
 			}
 			if len(check.Command) == 0 {
 				return Phase{}, &ValidationError{Field: "checks.command", Message: "must not be empty"}
+			}
+			if len(check.Hosts) != 0 {
+				return Phase{}, &ValidationError{Field: "checks.hosts", Message: "only catalog checks support hosts"}
 			}
 			raw, encErr := encodeJSON(check.Command)
 			if encErr != nil {
@@ -344,6 +349,55 @@ func (s *Service) BeginLoop(ctx context.Context, actor Actor, attemptID string) 
 	return claim, nil
 }
 
+// Check the persisted task and trusted catalog in the settlement transaction.
+// Never run commands here or infer a pass from the caller's evidence text.
+func (s *Service) validateSettlement(ctx context.Context, tx *sql.Tx, attempt Attempt, evidence []Evidence) error {
+	task := Task{ID: attempt.TaskID}
+	if err := loadTaskChecks(ctx, tx, &task); err != nil {
+		return err
+	}
+	checks, err := checkrun.Union(s.produce, task.Checks)
+	if err != nil {
+		return err
+	}
+	_, started, err := existingReceipt(ctx, tx, "begin_loop", attempt.ID)
+	if err != nil {
+		return err
+	}
+	// A manual attempt with no named checks retains its existing evidence path.
+	// A reserved loop cannot switch to that path after interruption.
+	invalid := &ValidationError{Field: "evidence", Message: "required checks must pass in the current attempt loop"}
+	if started != (len(checks) > 0) {
+		return invalid
+	}
+	pending := make(map[string]PlannedCheck, len(checks))
+	for _, check := range checks {
+		pending[check.Name] = check
+	}
+	for _, ev := range evidence {
+		if ev.AttemptID != "" && ev.AttemptID != attempt.ID {
+			return invalid
+		}
+		// Match the kind that insertAttemptEvidence will persist.
+		if strings.TrimSpace(ev.Kind) != "check" {
+			continue
+		}
+		if ev.Pass == nil {
+			return invalid
+		}
+		name := ev.Pass.Name()
+		check, ok := pending[name]
+		if !ok || !ev.Pass.Matches(attempt.ID, check, ev.Content, ev.URI) {
+			return invalid
+		}
+		delete(pending, name)
+	}
+	if len(pending) != 0 {
+		return invalid
+	}
+	return nil
+}
+
 func (s *Service) SettleAttempt(ctx context.Context, actor Actor, in AttemptSettlement) (Attempt, error) {
 	if err := validActor(actor, false); err != nil {
 		return Attempt{}, err
@@ -376,6 +430,9 @@ func (s *Service) SettleAttempt(ctx context.Context, actor Actor, in AttemptSett
 	}
 	attempt.CreatedAt, err = parseTimestamp(created)
 	if err != nil {
+		return Attempt{}, err
+	}
+	if err = s.validateSettlement(ctx, tx, attempt, in.Evidence); err != nil {
 		return Attempt{}, err
 	}
 	now := s.now()
@@ -756,6 +813,30 @@ func (s *Service) ListTasks(ctx context.Context, phaseID string) ([]Task, error)
 	return out, nil
 }
 
+func loadTaskChecks(ctx context.Context, tx *sql.Tx, t *Task) error {
+	rows, err := tx.QueryContext(ctx, `SELECT name,command_json FROM task_checks WHERE task_id=? ORDER BY position,id`, t.ID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var check PlannedCheck
+		var commandJSON string
+		if err = rows.Scan(&check.Name, &commandJSON); err != nil {
+			rows.Close()
+			return err
+		}
+		if err = json.Unmarshal([]byte(commandJSON), &check.Command); err != nil {
+			rows.Close()
+			return fmt.Errorf("planning: decode task check command: %w", err)
+		}
+		t.Checks = append(t.Checks, check)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return rows.Close()
+}
+
 func loadTaskDetails(ctx context.Context, tx *sql.Tx, t *Task) error {
 	rows, err := tx.QueryContext(ctx, `SELECT depends_on_task_id FROM task_dependencies WHERE task_id=? ORDER BY depends_on_task_id`, t.ID)
 	if err != nil {
@@ -787,25 +868,7 @@ func loadTaskDetails(ctx context.Context, tx *sql.Tx, t *Task) error {
 	if err = rows.Close(); err != nil {
 		return err
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT id,task_id,name,command_json,position FROM task_checks WHERE task_id=? ORDER BY position,id`, t.ID)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var check PlannedCheck
-		var id, taskID, commandJSON string
-		var position int
-		if err = rows.Scan(&id, &taskID, &check.Name, &commandJSON, &position); err != nil {
-			rows.Close()
-			return err
-		}
-		if err = json.Unmarshal([]byte(commandJSON), &check.Command); err != nil {
-			rows.Close()
-			return fmt.Errorf("planning: decode task check command: %w", err)
-		}
-		t.Checks = append(t.Checks, check)
-	}
-	if err = rows.Close(); err != nil {
+	if err = loadTaskChecks(ctx, tx, t); err != nil {
 		return err
 	}
 	rows, err = tx.QueryContext(ctx, `SELECT id,task_id,COALESCE(attempt_id,''),COALESCE(acceptance_criterion_id,''),kind,content,uri,created_at FROM evidence WHERE task_id=? ORDER BY created_at,id`, t.ID)

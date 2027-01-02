@@ -373,7 +373,7 @@ func (rt *Runtime) planningService(ctx context.Context) (planning.API, error) {
 	if err := project.RequireWrite(workspace); err != nil {
 		return nil, err
 	}
-	service, err := planning.Open(filepath.Join(project.Dir(workspace), "workflow.db"))
+	service, err := planning.OpenWithChecks(filepath.Join(project.Dir(workspace), "workflow.db"), rt.Checks.ForStage("produce"))
 	if err != nil {
 		return nil, err
 	}

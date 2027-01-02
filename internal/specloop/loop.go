@@ -75,7 +75,7 @@ func (c *Coordinator) Run(ctx context.Context, claim planning.ClaimedTask, rt to
 		if execErr != nil {
 			return c.block(ctx, actor, claim.Attempt.ID, "executor failed", "blocked", i, last)
 		}
-		report := RunChecks(ctx, rt, checks)
+		report := runChecks(ctx, rt, claim.Attempt.ID, checks)
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
 		}

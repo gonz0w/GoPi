@@ -24,6 +24,10 @@ A workflow receipt prevents a checkpoint replay from resetting this budget.
 The verifier receives a check summary and claimed snippets. It has no model tools.
 Research and planning packs carry IDs and criteria.
 For standalone Prime Directive, only the workflow database owns claims and evidence.
+Before settlement, Forge requires a harness pass for every task check and every catalog check at the `produce` or `both` stage.
+Each pass must match the current attempt and check definition. Submitted text cannot establish a pass.
+Only catalog checks support host lists. Settlement validates the same trimmed evidence kind that SQLite stores.
+Rejection leaves the task claimed and records no settlement evidence.
 See [role context](docs/prime-directive.md#role-context).
 
 ## Product purpose and users

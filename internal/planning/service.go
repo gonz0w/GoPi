@@ -12,19 +12,30 @@ import (
 	"strings"
 	"time"
 
+	"forge/internal/checkrun"
 	"forge/internal/id"
 	_ "modernc.org/sqlite"
 )
 
 type Service struct {
-	db  *sql.DB
-	now func() time.Time
+	produce []PlannedCheck
+	db      *sql.DB
+	now     func() time.Time
 }
 
 var _ API = (*Service)(nil)
 var _ DirectiveEngine = (*Service)(nil)
 
 func Open(path string) (*Service, error) {
+	return OpenWithChecks(path, nil)
+}
+
+// OpenWithChecks fixes the trusted produce catalog for this service lifetime.
+func OpenWithChecks(path string, produce []PlannedCheck) (*Service, error) {
+	checks, err := checkrun.Union(produce, nil)
+	if err != nil {
+		return nil, err
+	}
 	if err := required("path", path); err != nil {
 		return nil, err
 	}
@@ -47,7 +58,7 @@ func Open(path string) (*Service, error) {
 	}
 	db.SetMaxOpenConns(8)
 	db.SetMaxIdleConns(8)
-	s := &Service{db: db, now: func() time.Time { return time.Now().UTC() }}
+	s := &Service{produce: checks, db: db, now: func() time.Time { return time.Now().UTC() }}
 	if err := s.migrate(context.Background()); err != nil {
 		_ = db.Close()
 		return nil, err
