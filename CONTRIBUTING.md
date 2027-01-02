@@ -57,6 +57,20 @@ make test
 
 The pull request must pass the repository CI workflow. Both tests and the vulnerability scan must pass.
 
+### Verification after merge
+
+Run CI on pull requests. A feature branch push alone no longer starts another build.
+Use a manual dispatch for an explicit checkpoint. Tags retain the general build.
+Offline worker checks still follow their path filter.
+
+On main, each workflow checks the signed squash against the previous main commit and one merged PR.
+The required jobs must have passed on the same preview, with the expected base, head and tree.
+The audit reads GitHub metadata without checking out code.
+GitHub can publish evidence after the push. The audit checks immediately, then waits five and fifteen seconds between attempts.
+If evidence remains missing, ambiguous or mismatched, the applicable build runs again.
+Review the audit and any fallback results before accepting the integration.
+A skipped build alone supplies no evidence.
+
 ## Security Review Triggers
 
 Request security review before merge when a change affects any of these boundaries:
